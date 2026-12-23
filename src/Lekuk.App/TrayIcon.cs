@@ -9,22 +9,23 @@ public sealed class TrayIcon : IDisposable
     private readonly Forms.NotifyIcon _icon;
     private readonly Drawing.Icon _image = Draw();
 
-    public TrayIcon(NotchWindow window, Action exit)
+    public TrayIcon(NotchWindow window, SettingsService settings, Action openSettings, Action exit)
     {
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Sematkan / lepas notch", null, (_, _) => window.TogglePin());
+        menu.Items.Add("Pengaturan…", null, (_, _) => openSettings());
 
         var trigger = new Forms.ToolStripMenuItem("Buka dengan");
-        AddChoice(trigger, "Arahkan mouse", () => window.Controller.Trigger == NotchTrigger.Hover,
-            () => SetTrigger(window, NotchTrigger.Hover));
-        AddChoice(trigger, "Klik", () => window.Controller.Trigger == NotchTrigger.Click,
-            () => SetTrigger(window, NotchTrigger.Click));
+        AddChoice(trigger, "Arahkan mouse", () => settings.Current.Trigger == NotchTrigger.Hover,
+            () => settings.Update(s => s.Trigger = NotchTrigger.Hover));
+        AddChoice(trigger, "Klik", () => settings.Current.Trigger == NotchTrigger.Click,
+            () => settings.Update(s => s.Trigger = NotchTrigger.Click));
         menu.Items.Add(trigger);
 
         var fps = new Forms.ToolStripMenuItem("FPS animasi");
         foreach (int? rate in new int?[] { null, 30, 60, 120, 144 })
-            AddChoice(fps, rate?.ToString() ?? "Otomatis", () => window.RequestedFps == rate,
-                () => window.RequestedFps = rate);
+            AddChoice(fps, rate?.ToString() ?? "Otomatis", () => settings.Current.Fps == rate,
+                () => settings.Update(s => s.Fps = rate));
         menu.Items.Add(fps);
 
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -32,12 +33,6 @@ public sealed class TrayIcon : IDisposable
 
         _icon = new Forms.NotifyIcon { Icon = _image, Text = "Lekuk", ContextMenuStrip = menu, Visible = true };
         _icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) window.TogglePin(); };
-    }
-
-    private static void SetTrigger(NotchWindow window, NotchTrigger trigger)
-    {
-        window.Controller.ForceClose();
-        window.Controller.Trigger = trigger;
     }
 
     private static void AddChoice(Forms.ToolStripMenuItem parent, string text, Func<bool> isChecked, Action select)

@@ -154,8 +154,22 @@ Hasil ukur Tahap 1 (23 Desember 2026, panel 144 Hz, skala 125%, tersambung listr
 CPU saat diam 0,31% dari satu core, memori 114 MB. Ukur ulang: `Lekuk.exe --measure <folder>`.
 Mode 60 dan 30 rata-ratanya tepat, tetapi jarak antarframe belum merata.
 
-Belum diuji: hover dan klik dengan mouse asli, menu tray, skala 100/150%, dua monitor, monitor 60 Hz,
-aplikasi layar penuh. Saat diuji, Aya Notch sedang berjalan dan menutupi posisi yang sama.
+Belum diuji: hover dan klik dengan mouse asli, menu tray, skala 100/150%, dua monitor, monitor 60 Hz. Saat diuji, Aya Notch sedang berjalan dan menutupi posisi yang sama.
+
+- [x] Tahap 2: pengaturan dan beranda (30 tes lulus)
+
+Tahap 2 mencakup pengaturan tersimpan, tema gelap/terang/ikut Windows, warna aksen, menempel/melayang,
+tinggi, kepekatan, ukuran, tiga slot idle, cincin baterai, halaman Beranda dan Sistem, serta jendela pengaturan.
+Diuji di aplikasi asli: ubah pengaturan, restart, file rusak, dan bersembunyi saat aplikasi layar penuh.
+
+Ditunda karena bergantung pada tahap lain: slot dan cincin untuk tugas dan air (Tahap 6), urutan dan
+nonaktif halaman (saat halamannya sudah banyak). Belum dibuat: gradien, pilih monitor, geser posisi,
+dan pintasan Beranda yang bisa diubah.
+
+Performa setelah Tahap 2 (panel 144 Hz, laptop sedang dipakai): 127-129 FPS, jeda terburuk 16-20 ms.
+Versi Tahap 1 dalam kondisi serupa: 132-136 FPS. CPU saat diam 0-0,2%, dengan satu lonjakan 4% yang tidak berulang.
+Pelajaran: penyimpanan JSON di thread tampilan membuat animasi macet sekitar 100 ms; sekarang di latar belakang.
+Ukur cepat: `Lekuk.exe --fps <folder>`. Gambar tampilan: `Lekuk.exe --snapshot <folder>`.
 
 ## Sumber
 

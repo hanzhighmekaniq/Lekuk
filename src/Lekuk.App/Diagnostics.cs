@@ -4,33 +4,51 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Lekuk.Core;
 
 namespace Lekuk.App;
 
-/// <summary>Pengukuran nyata animasi notch; dijalankan dengan --measure.</summary>
+/// <summary>Pengukuran nyata animasi notch; dijalankan dengan --measure atau --snapshot.</summary>
 public static class Diagnostics
 {
-    public static async Task RunAsync(NotchWindow window, string folder)
+    public static async Task RunAsync(NotchWindow window, SettingsService settings, string folder, string mode)
     {
         int exitCode = 0;
         try
         {
             Directory.CreateDirectory(folder);
-            await Task.Delay(1000);
-            SavePng(window, Path.Combine(folder, "tertutup.png"));
-
-            var results = new List<object>();
-            foreach (int? fps in new int?[] { null, 60, 30 })
+            await Task.Delay(1200);
+            if (mode == "--snapshot")
             {
-                window.RequestedFps = fps;
-                results.Add(await MeasureAsync(window, fps));
+                SavePng(window, Path.Combine(folder, "tertutup.png"));
+                window.Reveal();
+                await Task.Delay(700);
+                SavePng(window, Path.Combine(folder, "beranda.png"));
+                window.SelectPage(NotchPage.System);
+                await Task.Delay(1300);
+                SavePng(window, Path.Combine(folder, "sistem.png"));
+                var panel = new SettingsWindow(settings) { ShowActivated = false };
+                panel.Show();
+                await Task.Delay(600);
+                SavePng(panel, Path.Combine(folder, "pengaturan.png"));
+                panel.Close();
+                Application.Current.Shutdown();
+                return;
             }
 
-            window.RequestedFps = null;
-            window.Reveal();
-            await Task.Delay(700);
-            SavePng(window, Path.Combine(folder, "terbuka.png"));
-            window.TogglePin();
+            var results = new List<object>();
+            foreach (int? fps in mode == "--fps" ? new int?[] { null } : [null, 60, 30])
+            {
+                settings.Update(s => s.Fps = fps);
+                results.Add(await MeasureAsync(window, fps));
+            }
+            if (mode == "--fps")
+            {
+                File.WriteAllText(Path.Combine(folder, "hasil.json"), JsonSerializer.Serialize(results));
+                Application.Current.Shutdown();
+                return;
+            }
+            settings.Update(s => s.Fps = null);
             await Task.Delay(1000);
 
             var process = Process.GetCurrentProcess();
@@ -60,8 +78,10 @@ public static class Diagnostics
     private static async Task<object> MeasureAsync(NotchWindow window, int? requested)
     {
         var gaps = new List<double>();
+        var worstPerCycle = new List<double>();
         for (int i = 0; i < 12; i++)
         {
+            int start = gaps.Count;
             double last = window.Shape.Progress;
             TimeSpan? lastTime = null;
             var clock = Stopwatch.StartNew();
@@ -77,6 +97,7 @@ public static class Diagnostics
             window.TogglePin();
             await Task.Delay(550);
             window.Shape.ProgressChanged -= OnFrame;
+            worstPerCycle.Add(Math.Round(gaps.Skip(start).DefaultIfEmpty().Max()));
         }
         gaps.Sort();
         return new
@@ -87,6 +108,7 @@ public static class Diagnostics
             jedaP95ms = Math.Round(gaps[(int)(gaps.Count * 0.95)], 1),
             jedaTerburukMs = Math.Round(gaps[^1], 1),
             frame = gaps.Count,
+            terburukTiapGerakanMs = worstPerCycle,
         };
     }
 

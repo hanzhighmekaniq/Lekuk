@@ -6,15 +6,16 @@ namespace Lekuk.App;
 /// <summary>Bentuk notch. Satu nilai Progress (0 tertutup, 1 terbuka) menggerakkan semuanya.</summary>
 public sealed class NotchShape : FrameworkElement
 {
-    public static readonly Size ClosedSize = new(196, 34);
-    public static readonly Size OpenSize = new(520, 176);
+    public static readonly Size OpenSize = new(540, 208);
 
     public static readonly DependencyProperty ProgressProperty = DependencyProperty.Register(
         nameof(Progress), typeof(double), typeof(NotchShape),
         new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender,
             (d, _) => ((NotchShape)d).ProgressChanged?.Invoke()));
 
-    private static readonly Brush Fill = Freeze(new SolidColorBrush(Color.FromRgb(0x08, 0x08, 0x0A)));
+    private Size _closed = new(196, 34);
+    private bool _floating;
+    private Brush _fill = Brushes.Black;
 
     public double Progress
     {
@@ -24,15 +25,31 @@ public sealed class NotchShape : FrameworkElement
 
     public event Action? ProgressChanged;
 
-    protected override void OnRender(DrawingContext dc) => dc.DrawGeometry(Fill, null, Outline());
-
-    /// <summary>Tepi atas menempel ke layar lewat lengkung cekung, sudut bawah membulat.</summary>
-    public Geometry Outline()
+    public void Configure(Size closed, bool floating, Brush fill)
     {
-        double w = Lerp(ClosedSize.Width, OpenSize.Width), h = Lerp(ClosedSize.Height, OpenSize.Height);
-        double shoulder = Lerp(7, 14), r = Lerp(13, 28);
-        double left = (ActualWidth - w) / 2, right = left + w;
+        (_closed, _floating, _fill) = (closed, floating, fill);
+        InvalidateVisual();
+    }
 
+    protected override void OnRender(DrawingContext dc)
+    {
+        double w = Lerp(_closed.Width, OpenSize.Width), h = Lerp(_closed.Height, OpenSize.Height);
+        double left = (ActualWidth - w) / 2;
+        if (_floating)
+        {
+            double radius = Lerp(_closed.Height / 2, 30);
+            dc.DrawRoundedRectangle(_fill, null, new Rect(left, 0, w, h), radius, radius);
+        }
+        else
+        {
+            dc.DrawGeometry(_fill, null, AttachedOutline(left, w, h));
+        }
+    }
+
+    // Tepi atas menempel ke layar lewat lengkung cekung, sudut bawah membulat.
+    private Geometry AttachedOutline(double left, double w, double h)
+    {
+        double shoulder = Lerp(7, 14), r = Lerp(13, 28), right = left + w;
         var g = new StreamGeometry();
         using (var c = g.Open())
         {
@@ -45,14 +62,9 @@ public sealed class NotchShape : FrameworkElement
             c.LineTo(new Point(right, shoulder), false, true);
             c.QuadraticBezierTo(new Point(right, 0), new Point(right + shoulder, 0), false, true);
         }
-        return Freeze(g);
+        g.Freeze();
+        return g;
     }
 
     private double Lerp(double a, double b) => a + (b - a) * Progress;
-
-    private static T Freeze<T>(T value) where T : Freezable
-    {
-        value.Freeze();
-        return value;
-    }
 }
