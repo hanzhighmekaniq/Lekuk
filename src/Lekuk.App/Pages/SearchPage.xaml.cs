@@ -75,8 +75,9 @@ public partial class SearchPage : PageView
     private void Show()
     {
         Hint.Show(_query.Length == 0);
+        SearchResult[] elsewhere = _query.Length == 0 ? [] : [.. App.Search.Elsewhere(_query)];
         _shown = _query.Length == 0 ? [] :
-            [.. _quick.Concat(_found.Where(f => _quick.All(q => q.IconPath != f.IconPath))).OrderByDescending(r => r.Score).Take(MaxResults - 1), SearchService.Web(_query)];
+            [.. _quick.Concat(_found.Where(f => _quick.All(q => q.IconPath != f.IconPath))).OrderByDescending(r => r.Score).Take(MaxResults - elsewhere.Length), .. elsewhere];
         _selected = Math.Clamp(_selected, 0, Math.Max(0, _shown.Count - 1));
         Results.Children.Clear();
         for (int i = 0; i < _shown.Count; i++) Results.Children.Add(Row(_shown[i], i == _selected));
@@ -113,7 +114,7 @@ public partial class SearchPage : PageView
 
     private void Run(SearchResult result)
     {
-        App.CloseNotch();
+        if (!result.StaysOpen) App.CloseNotch();
         result.Run();
     }
 

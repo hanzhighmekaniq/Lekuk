@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Lekuk.App.Ui;
 using Lekuk.Core;
+using Lekuk.Core.Chat;
 using Lekuk.Core.Control;
 using Lekuk.Core.Daily;
 using Lekuk.Core.Media;
@@ -41,6 +42,8 @@ public static class Diagnostics
 
     private static async Task SnapshotAsync(AppServices app, NotchWindow window, string folder)
     {
+        // LEKUK_FOTO membatasi gambar ke nama yang diawali atau memuat potongan teks ini, supaya pemeriksaan kecil tetap cepat.
+        var only = (Environment.GetEnvironmentVariable("LEKUK_FOTO") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
         Save(window, "tutup-biasa");
         window.Reveal();
         await Task.Delay(700);
@@ -68,6 +71,20 @@ public static class Diagnostics
             await Task.Delay(700);
             await Page(NotchPage.Search, kind);
         }
+        var chat = (Pages.ChatPage)window.PageHost.Children.OfType<Pages.ChatPage>().Single();
+        SampleData.Chat(app, answered: false);
+        await Page(NotchPage.Chat, "menunggu");
+        SampleData.Chat(app, answered: true);
+        await Page(NotchPage.Chat, "jawaban");
+        app.Chat.Talk.Ask("Kalau berkasnya 10 GB?", "Claude Opus 5.6");
+        app.Chat.Talk.Fail(ChatError.NoCredit);
+        app.Chat.Use(ChatProvider.Claude);
+        await Page(NotchPage.Chat, "gagal");
+        chat.Choose(true);
+        await Page(NotchPage.Chat, "model");
+        app.Chat.Use(ChatProvider.Gemini);
+        await Page(NotchPage.Chat, "model-tanpa-kunci");
+        app.Chat.Use(ChatProvider.Claude);
         app.Hud.Show(HudService.Volume(app.System.Audio));
         await Page(NotchPage.System, "indikator");
         await Page(NotchPage.Calendar, "pekan");
@@ -133,6 +150,7 @@ public static class Diagnostics
         settings.Show();
         for (int i = 0; i < settings.SectionCount; i++)
         {
+            if (!Wanted($"atur-{i:00}-{SettingsWindow.SectionTitles[i]}")) continue;
             settings.Select(i);
             await Task.Delay(250);
             Save(settings, $"atur-{i:00}");
@@ -158,22 +176,27 @@ public static class Diagnostics
             overlay.Close();
         }
 
+        bool Wanted(string name) => only.Length == 0 || only.Any(name.Contains);
+
         async Task Page(NotchPage page, string kind)
         {
+            string name = $"hal-{(int)page:00}-{page}-{kind}";
+            if (!Wanted(name)) return;
             window.SelectPage(page);
             await Task.Delay(420);
-            Save(window, $"hal-{(int)page:00}-{page}-{kind}");
+            Save(window, name);
         }
 
         void Save(Window target, string name)
         {
+            if (target is not SettingsWindow && !Wanted(name)) return;
             var dpi = VisualTreeHelper.GetDpi(target);
             int width = (int)(target.ActualWidth * dpi.DpiScaleX), height = (int)(target.ActualHeight * dpi.DpiScaleY);
             // Latar pengganti: tampilan aslinya tembus pandang.
             var back = new DrawingVisual();
             using (var dc = back.RenderOpen())
             {
-                var color = target is SettingsWindow ? (Theme.IsLight ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x20, 0x20, 0x20)) : Color.FromRgb(0x5A, 0x82, 0xAA);
+                var color = target is SettingsWindow ? (Windows.WindowsTheme.AppsUseLight() ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x20, 0x20, 0x20)) : Color.FromRgb(0x5A, 0x82, 0xAA);
                 dc.DrawRectangle(new SolidColorBrush(color), null, new Rect(0, 0, target.ActualWidth, target.ActualHeight));
             }
             var image = new RenderTargetBitmap(width, height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
@@ -256,6 +279,7 @@ internal static class SampleData
     public static void Fill(AppServices app)
     {
         Ai(app.Ai);
+        app.Chat.Set([ChatProvider.Claude, ChatProvider.OpenRouter], [new("claude-fable-5-2", "Claude Fable 5.2"), new("claude-opus-5-6", "Claude Opus 5.6"), new("claude-sonnet-5-6", "Claude Sonnet 5.6"), new("claude-haiku-5-5", "Claude Haiku 5.5")]);
         app.System.Set(new(0.64f, false, new("a", "Speaker", false)), 70, new(true, "Rumah 5G", true, 4), new(true, false), false);
         app.Notices.Set([
             new(1, "WhatsApp", "", "Rani", "Jadi ketemu jam 7 malam ini?", DateTimeOffset.Now.AddMinutes(-4)),
@@ -325,6 +349,32 @@ internal static class SampleData
         app.Weather.Set(new(DateTimeOffset.Now, "Jakarta", 28.4, 32.1, 84, 9, Sky.PartlyCloudy, true,
             [.. Enumerable.Range(0, 24).Select(i => new HourForecast(hour.AddHours(i), 28 - i % 5, skies[i % 8], i % 2 == 0, i * 13 % 90))],
             [.. Enumerable.Range(0, 7).Select(i => new DayForecast(now.Date.AddDays(i), 32 - i % 3, 24 - i % 2, skies[(i + 1) % 8], i * 17 % 95, now.Date.AddHours(5.6), now.Date.AddHours(18.1)))], 25200));
+    }
+
+    public static void Chat(AppServices app, bool answered)
+    {
+        var talk = app.Chat.Talk;
+        talk.Clear();
+        talk.Ask("Bagaimana cara membaca berkas teks baris demi baris di C#? Jelaskan singkat.", "Claude Opus 5.6");
+        if (answered)
+        {
+            talk.Append("""
+                Pakai **`File.ReadLines`**. Berkas dibaca bertahap, jadi memori tetap hemat walau isinya besar.
+
+                ```csharp
+                foreach (string baris in File.ReadLines("catatan.txt"))
+                    Console.WriteLine(baris);
+                ```
+
+                Pilihan lain:
+
+                - `ReadAllLines` memuat semuanya sekaligus, cocok untuk berkas kecil.
+                - `ReadLinesAsync` tidak menahan tampilan aplikasi.
+                1. Rinciannya ada di [dokumentasi .NET](https://learn.microsoft.com/dotnet).
+                """);
+            talk.Finish();
+        }
+        app.Chat.Use(ChatProvider.Claude); // memberi tahu halamannya
     }
 
     private static void Ai(AiMonitor ai)

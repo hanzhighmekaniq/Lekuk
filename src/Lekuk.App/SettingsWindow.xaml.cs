@@ -15,7 +15,7 @@ public partial class SettingsWindow : Window
     public static readonly string[] SectionTitles =
     [
         "Tampilan", "Bilah tertutup", "Halaman", "Beranda", "Interaksi", "Pusat Kontrol", "Indikator", "Pintasan", "Tangkapan dan pencarian", "Notifikasi", "Peringatan",
-        "Waktu", "Harian", "Kalender", "Ibadah", "Lokasi dan cuaca", "Rak dan clipboard", "Musik dan lirik", "AI coding",
+        "Waktu", "Harian", "Kalender", "Ibadah", "Lokasi dan cuaca", "Rak dan clipboard", "Musik dan lirik", "Tanya AI", "AI coding",
     ];
 
     public SettingsWindow(AppServices app)
@@ -28,7 +28,7 @@ public partial class SettingsWindow : Window
         Action[] build =
         [
             BuildLook, BuildBar, BuildPages, BuildHome, BuildInteraction, BuildControl, BuildHud, BuildHotkeys, BuildCapture, BuildNotifications, BuildAlerts,
-            BuildTime, BuildDaily, BuildCalendar, BuildWorship, BuildPlace, BuildShelf, BuildMusic, BuildAi,
+            BuildTime, BuildDaily, BuildCalendar, BuildWorship, BuildPlace, BuildShelf, BuildMusic, BuildChat, BuildAi,
         ];
         _sections = [.. SectionTitles.Zip(build)];
         foreach (var (title, _) in _sections) Sections.Items.Add(T(title));

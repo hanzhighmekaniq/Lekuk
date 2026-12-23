@@ -228,6 +228,20 @@ Yang perlu diketahui:
 Belum diuji: mematikan dan menyalakan Wi-Fi, Bluetooth, dan hotspot sungguhan (akan memutus koneksi pengguna); headset dicabut;
 pengisi daya dicabut; kunci, tidur, mulai ulang, dan matikan; memilih area dengan mouse sungguhan; dua monitor.
 
+- [x] Tahap 9: Tanya AI lewat API key untuk Claude, OpenAI, Gemini, dan OpenRouter (268 tes lulus)
+
+Claude memakai SDK resmi Anthropic; OpenAI dan OpenRouter memakai Responses API, Gemini memakai Interactions API. Kunci disimpan di
+Windows Credential Manager. Obrolan hanya ada di memori. OpenAI dan Gemini diminta tidak menyimpan percakapan (`store: false`).
+Diuji di aplikasi asli dengan server tiruan: kunci salah ditolak, kunci benar tersimpan, jawaban mengalir, tombol berhenti memutus sambungan,
+ganti model, pemberitahuan saat notch tertutup, dan server mati. Kunci dan isi obrolan tidak ditemukan di berkas data mana pun.
+Balasan untuk kunci palsu dicek ke server asli keempat penyedia; Gemini ternyata membalas kode 400, bukan 401 seperti di dokumentasinya.
+
+Yang perlu diketahui:
+- Model bawaan Claude adalah Claude Opus 5.6, yang mewajibkan penyimpanan data 30 hari di Anthropic. Model lain bisa dipilih di halamannya.
+- Bila pengaman Claude menolak, permintaan yang sama dicoba dengan model pengganti pilihan Anthropic (`fallbacks: "default"`).
+
+Belum diuji: jawaban dari model sungguhan, karena butuh API key berbayar milik pengguna.
+
 ## Sumber
 
 - Claude Code hooks: https://code.claude.com/docs/en/hooks
@@ -242,3 +256,7 @@ pengisi daya dicabut; kunci, tidur, mulai ulang, dan matikan; memilih area denga
 - Lirik LRCLIB: https://lrclib.net/docs
 - Format clipboard yang dikecualikan: https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats
 - FPS animasi WPF: https://learn.microsoft.com/en-us/dotnet/api/system.windows.media.animation.timeline.desiredframerate
+- SDK C# Anthropic: https://github.com/anthropics/anthropic-sdk-csharp
+- OpenAI Responses API: https://developers.openai.com/api/docs/guides/streaming-responses
+- Gemini Interactions API: https://ai.google.dev/gemini-api/docs/streaming
+- OpenRouter: https://openrouter.ai/docs/api-reference/streaming

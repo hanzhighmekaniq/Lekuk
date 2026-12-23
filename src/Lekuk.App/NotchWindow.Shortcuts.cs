@@ -36,6 +36,7 @@ public partial class NotchWindow
             case HotkeyAction.PinNotch: TogglePin(); break;
             case HotkeyAction.Capture or HotkeyAction.CaptureArea: _app.CloseNotch(); _ = _app.Capture.AreaAsync(); break;
             case HotkeyAction.CaptureFull: _ = _app.Capture.FullAsync(); break;
+            case HotkeyAction.AskAi: ToggleByKey(NotchPage.Chat); break;
             case HotkeyAction.Search: ToggleByKey(NotchPage.Search); break;
             case HotkeyAction.ControlCenter: ToggleByKey(NotchPage.Control); break;
             case HotkeyAction.Shelf: ToggleByKey(NotchPage.Shelf); break;

@@ -1,0 +1,58 @@
+<local:PageView x:Class="Lekuk.App.Pages.ChatPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Lekuk.App.Ui"
+                xmlns:local="clr-namespace:Lekuk.App.Pages">
+    <DockPanel Margin="24,2,24,14">
+        <DockPanel DockPanel.Dock="Top" Height="34" Margin="-8,0,-6,6">
+            <Button x:Name="NewChat" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE710;"
+                    ToolTip="{ui:T 'Obrolan baru'}" AutomationProperties.Name="{ui:T 'Obrolan baru'}" />
+            <Button x:Name="Picker" HorizontalAlignment="Left" Padding="10,6" ToolTip="{ui:T 'Ganti penyedia atau model'}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="ModelName" Style="{StaticResource Strong}" FontSize="14" MaxWidth="380" />
+                    <TextBlock x:Name="Arrow" Style="{StaticResource Icon}" FontSize="10" Text="&#xE70D;" Margin="8,2,0,0" />
+                </StackPanel>
+            </Button>
+        </DockPanel>
+
+        <Grid x:Name="Composer" DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <TextBox x:Name="Box" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="112" Padding="12,11,46,11" MaxLength="100000"
+                     VerticalScrollBarVisibility="Auto" Tag="{ui:T 'Tulis pertanyaan'}" AutomationProperties.Name="{ui:T 'Tulis pertanyaan'}" />
+            <Button x:Name="Send" Style="{StaticResource IconButton}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,6,7" Foreground="{DynamicResource Accent}" />
+        </Grid>
+
+        <Grid>
+            <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-12,0">
+                <StackPanel x:Name="List" Margin="0,0,12,0" />
+            </ScrollViewer>
+
+            <StackPanel x:Name="Start" Margin="2,2,0,0">
+                <TextBlock x:Name="StartText" Style="{StaticResource Dim}" TextWrapping="Wrap" />
+                <StackPanel x:Name="ClipPart" Margin="0,14,0,0">
+                    <TextBlock Style="{StaticResource Dim}" Text="{ui:T 'Dengan teks yang terakhir disalin:'}" />
+                    <TextBlock x:Name="ClipText" FontSize="13" Margin="0,3,0,9" TextTrimming="CharacterEllipsis" />
+                    <WrapPanel x:Name="Ideas" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel x:Name="NoKey" VerticalAlignment="Center" Margin="2,0,0,0">
+                <TextBlock x:Name="NoKeyTitle" Style="{StaticResource Strong}" />
+                <TextBlock Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="0,5,0,14"
+                           Text="{ui:T 'Buat kuncinya di situs penyedia, lalu tempel di pengaturan. Pemakaian ditagih penyedia ke akun Anda.'}" />
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="EnterKey" Style="{StaticResource PrimaryButton}" Content="{ui:T 'Masukkan API key'}" />
+                    <Button x:Name="CreateKey" Style="{StaticResource SoftButton}" Margin="8,0,0,0" />
+                </StackPanel>
+            </StackPanel>
+
+            <DockPanel x:Name="Models" LastChildFill="True">
+                <WrapPanel x:Name="Providers" DockPanel.Dock="Top" Margin="-2,0,0,8" />
+                <TextBox x:Name="Filter" DockPanel.Dock="Top" Padding="12,8" Margin="0,0,0,6" Tag="{ui:T 'Cari model'}" AutomationProperties.Name="{ui:T 'Cari model'}" />
+                <Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-12,0"><StackPanel x:Name="ModelList" Margin="0,0,12,0" /></ScrollViewer>
+                    <TextBlock x:Name="ModelNote" Style="{StaticResource Dim}" TextWrapping="Wrap" Margin="2,6,0,0" />
+                </Grid>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</local:PageView>

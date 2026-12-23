@@ -1,3 +1,4 @@
+using Lekuk.Core.Chat;
 using Lekuk.Core.Control;
 using Lekuk.Core.Daily;
 
@@ -7,7 +8,7 @@ public enum NotchTheme { Windows, Dark, Light }
 public enum NotchStyle { Attached, Floating }
 public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram, Tasks, Water }
 public enum StatusRing { None, Battery, Water, Tasks }
-public enum NotchPage { Home, Control, Search, Music, Timer, Tasks, Calendar, Water, Shelf, Prayer, Weather, Reminders, Notifications, Money, Ai, System }
+public enum NotchPage { Home, Control, Search, Chat, Music, Timer, Tasks, Calendar, Water, Shelf, Prayer, Weather, Reminders, Notifications, Money, Ai, System }
 public enum MusicStyle { Cover, Cassette }
 public enum PomodoroStyle { Blocks, Wheel }
 public enum ShelfStyle { Bento, Classic }
@@ -20,6 +21,9 @@ public enum AlertDuration { Short, Normal, Long }
 
 /// <param name="Glyph">Ikon dari huruf ikon Windows; null berarti memakai ikon asli tujuannya.</param>
 public sealed record ShortcutItem(string Name, string Target, string? Glyph = null);
+
+/// <summary>Model pilihan pengguna untuk satu penyedia AI.</summary>
+public sealed record ChatPick(ChatProvider Provider, string Id, string Name);
 
 /// <summary>
 /// Semua pengaturan pengguna. <see cref="Normalize"/> menjaga nilainya tetap wajar.
@@ -163,6 +167,11 @@ public sealed class AppSettings
 
     public bool SearchFiles { get; set; } = true;
 
+    public ChatProvider ChatProvider { get; set; } = ChatProvider.Claude;
+    public ChatPick[] ChatModels { get; set; } = [];
+    /// <summary>Petunjuk tambahan yang ikut dikirim ke AI.</summary>
+    public string ChatInstructions { get; set; } = "";
+
     public bool QuietMode { get; set; }
     public AlertSound AlertSound { get; set; } = AlertSound.Bell;
     public int AlertVolume { get; set; } = 60;
@@ -210,6 +219,8 @@ public sealed class AppSettings
         Hotkeys = Hotkey.Normalize(Hotkeys);
         MutedApps = [.. (MutedApps ?? []).Where(a => !string.IsNullOrWhiteSpace(a)).Distinct().Take(100)];
         CaptureFolder = (CaptureFolder ?? "").Trim();
+        ChatModels = [.. (ChatModels ?? []).Where(m => m is { Id.Length: > 0, Name.Length: > 0 }).DistinctBy(m => m.Provider)];
+        ChatInstructions = (ChatInstructions ?? "").Trim() is { Length: <= 2000 } instructions ? instructions : ChatInstructions![..2000];
         var modules = Enum.GetValues<ControlModule>();
         ControlModules = [.. (ControlModules ?? []).Concat(modules.Except(KnownModules ?? [])).Distinct()];
         KnownModules = modules;

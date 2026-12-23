@@ -43,6 +43,7 @@ public sealed class AppServices : IDisposable
         Input = new(Settings);
         Notices = new(Settings, Alerts);
         Capture = new(Settings, Alerts, Shelf);
+        Chat = new(Settings, Secrets, Alerts, folder == DefaultFolder ? null : Environment.GetEnvironmentVariable("LEKUK_AI")) { OpenPage = () => OpenPage(NotchPage.Chat) };
         Search = new(this);
         _timer.Tick += (_, _) => { Schedule(); OnTick(); };
     }
@@ -72,6 +73,7 @@ public sealed class AppServices : IDisposable
     public NotificationService Notices { get; }
     public CaptureService Capture { get; }
     public SearchService Search { get; }
+    public ChatService Chat { get; }
     public SystemStats Stats { get; } = new();
 
     /// <summary>Menempel clipboard ke aplikasi yang dipakai pengguna sebelum menyentuh notch.</summary>
@@ -160,6 +162,7 @@ public sealed class AppServices : IDisposable
         Media.Dispose();
         Shelf.Dispose();
         Input.Dispose();
+        Chat.Dispose();
         System.Dispose();
         Prayer.StopSound();
         Settings.Flush();

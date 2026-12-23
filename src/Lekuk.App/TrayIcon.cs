@@ -17,6 +17,7 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(T("Pengaturan…"), null, (_, _) => app.OpenSettings());
 
         menu.Items.Add(T("Cari"), null, (_, _) => app.OpenPage(Core.NotchPage.Search));
+        menu.Items.Add(T("Tanya AI"), null, (_, _) => app.OpenPage(Core.NotchPage.Chat));
         menu.Items.Add(T("Tangkap layar"), null, (_, _) => _ = app.Capture.AreaAsync());
 
         var quiet = new Forms.ToolStripMenuItem(T("Mode tenang"), null, (_, _) => settings.Update(s => s.QuietMode = !s.QuietMode));

@@ -11,6 +11,7 @@ public static class PageCatalog
         new(NotchPage.Home, "Beranda", "\uE80F", a => new HomePage(a)),
         new(NotchPage.Control, "Pusat Kontrol", "\uE9E9", a => new ControlPage(a)),
         new(NotchPage.Search, "Cari", "\uE721", a => new SearchPage(a)),
+        new(NotchPage.Chat, "Tanya AI", "\uE8F2", a => new ChatPage(a)),
         new(NotchPage.Music, "Musik", "\uE8D6", a => new MusicPage(a)),
         new(NotchPage.Timer, "Waktu", "\uE916", a => new TimerPage(a)),
         new(NotchPage.Tasks, "Tugas", "\uE9D5", a => new TasksPage(a)),

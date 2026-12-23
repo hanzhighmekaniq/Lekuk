@@ -29,6 +29,20 @@ public static class Make
         return button;
     }
 
+    /// <summary>Tombol salin yang berubah menjadi centang sesaat setelah berhasil.</summary>
+    public static Button CopyButton(Func<bool> copy)
+    {
+        Button button = null!;
+        button = IconButton("\uE8C8", T("Salin"), async () =>
+        {
+            if (!copy()) return;
+            (button.Content, button.ToolTip) = ("\uE73E", T("Disalin"));
+            await Task.Delay(1600);
+            (button.Content, button.ToolTip) = ("\uE8C8", T("Salin"));
+        }, true);
+        return button;
+    }
+
     public static Button Button(string label, Action click, bool primary = false)
     {
         var button = new Button { Content = label };
