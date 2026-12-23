@@ -11,7 +11,7 @@ namespace Lekuk.App;
 /// <summary>Pengukuran nyata animasi notch; dijalankan dengan --measure atau --snapshot.</summary>
 public static class Diagnostics
 {
-    public static async Task RunAsync(NotchWindow window, SettingsService settings, string folder, string mode)
+    public static async Task RunAsync(NotchWindow window, SettingsService settings, AiMonitor ai, string folder, string mode)
     {
         int exitCode = 0;
         try
@@ -27,7 +27,24 @@ public static class Diagnostics
                 window.SelectPage(NotchPage.System);
                 await Task.Delay(1300);
                 SavePng(window, Path.Combine(folder, "sistem.png"));
-                var panel = new SettingsWindow(settings) { ShowActivated = false };
+                window.SelectPage(NotchPage.Ai);
+                await Task.Delay(300);
+                SavePng(window, Path.Combine(folder, "ai-kosong.png"));
+                void Send(string id, string name, string? tool = null, string? task = null) =>
+                    ai.Apply(new(name, id) { Project = id, Tool = tool, TaskId = task });
+                Send("Situs Contoh", "UserPromptSubmit");
+                Send("Situs Contoh", "Stop");
+                Send("API Contoh", "UserPromptSubmit");
+                foreach (string t in new[] { "1", "2", "3", "4", "5", "6", "7" }) Send("API Contoh", "TaskCreated", task: t);
+                foreach (string t in new[] { "1", "2", "3" }) Send("API Contoh", "TaskCompleted", task: t);
+                Send("API Contoh", "PreToolUse", "Edit");
+                Send("Toko Contoh", "PermissionRequest", "Bash");
+                await Task.Delay(400);
+                SavePng(window, Path.Combine(folder, "ai.png"));
+                window.Controller.ForceClose();
+                await Task.Delay(700);
+                SavePng(window, Path.Combine(folder, "ai-tertutup.png"));
+                var panel = new SettingsWindow(settings, ai) { ShowActivated = false };
                 panel.Show();
                 await Task.Delay(600);
                 SavePng(panel, Path.Combine(folder, "pengaturan.png"));

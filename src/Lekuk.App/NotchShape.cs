@@ -13,7 +13,11 @@ public sealed class NotchShape : FrameworkElement
         new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender,
             (d, _) => ((NotchShape)d).ProgressChanged?.Invoke()));
 
-    private Size _closed = new(196, 34);
+    public static readonly DependencyProperty ClosedWidthProperty = DependencyProperty.Register(
+        nameof(ClosedWidth), typeof(double), typeof(NotchShape),
+        new FrameworkPropertyMetadata(204.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    private double _closedHeight = 34;
     private bool _floating;
     private Brush _fill = Brushes.Black;
 
@@ -23,21 +27,27 @@ public sealed class NotchShape : FrameworkElement
         set => SetValue(ProgressProperty, value);
     }
 
+    public double ClosedWidth
+    {
+        get => (double)GetValue(ClosedWidthProperty);
+        set => SetValue(ClosedWidthProperty, value);
+    }
+
     public event Action? ProgressChanged;
 
-    public void Configure(Size closed, bool floating, Brush fill)
+    public void Configure(double closedHeight, bool floating, Brush fill)
     {
-        (_closed, _floating, _fill) = (closed, floating, fill);
+        (_closedHeight, _floating, _fill) = (closedHeight, floating, fill);
         InvalidateVisual();
     }
 
     protected override void OnRender(DrawingContext dc)
     {
-        double w = Lerp(_closed.Width, OpenSize.Width), h = Lerp(_closed.Height, OpenSize.Height);
+        double w = Lerp(ClosedWidth, OpenSize.Width), h = Lerp(_closedHeight, OpenSize.Height);
         double left = (ActualWidth - w) / 2;
         if (_floating)
         {
-            double radius = Lerp(_closed.Height / 2, 30);
+            double radius = Lerp(_closedHeight / 2, 30);
             dc.DrawRoundedRectangle(_fill, null, new Rect(left, 0, w, h), radius, radius);
         }
         else

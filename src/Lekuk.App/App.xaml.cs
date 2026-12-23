@@ -12,6 +12,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private SettingsService? _settings;
     private SettingsWindow? _settingsWindow;
+    private AiMonitor? _ai;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -21,9 +22,10 @@ public partial class App : Application
         if (e.Args is ["--measure" or "--fps" or "--snapshot", var folder])
         {
             var testSettings = new SettingsService(Path.Combine(folder, "pengaturan.json"));
-            var probe = new NotchWindow(testSettings);
+            var testAi = new AiMonitor(folder);
+            var probe = new NotchWindow(testSettings, testAi);
             probe.Show();
-            _ = Diagnostics.RunAsync(probe, testSettings, folder, e.Args[0]);
+            _ = Diagnostics.RunAsync(probe, testSettings, testAi, folder, e.Args[0]);
             return;
         }
 
@@ -36,11 +38,15 @@ public partial class App : Application
             return;
         }
 
-        _settings = new SettingsService(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lekuk", "pengaturan.json"));
-        var window = new NotchWindow(_settings);
+        // LEKUK_DATA memindahkan folder data, misalnya untuk pengujian.
+        string data = Environment.GetEnvironmentVariable("LEKUK_DATA") is { Length: > 0 } custom ? custom
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lekuk");
+        _settings = new SettingsService(Path.Combine(data, "pengaturan.json"));
+        _ai = new AiMonitor(data);
+        var window = new NotchWindow(_settings, _ai);
         window.SettingsRequested += OpenSettings;
         window.Show();
+        _ai.Start();
         _tray = new TrayIcon(window, _settings, OpenSettings, Shutdown);
         _showWait = ThreadPool.RegisterWaitForSingleObject(_showSignal,
             (_, _) => Dispatcher.BeginInvoke(window.Reveal), null, Timeout.Infinite, false);
@@ -50,7 +56,7 @@ public partial class App : Application
     {
         if (_settingsWindow is null)
         {
-            _settingsWindow = new SettingsWindow(_settings!);
+            _settingsWindow = new SettingsWindow(_settings!, _ai!);
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow.Show();
         }
@@ -61,6 +67,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _ai?.Dispose();
         _settings?.Flush();
         _showWait?.Unregister(null);
         _tray?.Dispose();

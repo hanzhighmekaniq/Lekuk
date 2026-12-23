@@ -4,7 +4,7 @@ public enum NotchTheme { Windows, Dark, Light }
 public enum NotchStyle { Attached, Floating }
 public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram }
 public enum StatusRing { None, Battery }
-public enum NotchPage { Home, System }
+public enum NotchPage { Home, Ai, System }
 
 /// <summary>Semua pengaturan pengguna. <see cref="Normalize"/> menjaga nilainya tetap wajar.</summary>
 public sealed class AppSettings
@@ -30,6 +30,10 @@ public sealed class AppSettings
     public bool RememberLastPage { get; set; }
     public NotchPage LastPage { get; set; } = NotchPage.Home;
     public bool HideOnFullscreen { get; set; } = true;
+    public bool ShowAiInBar { get; set; } = true;
+    public bool PeekWhenAttention { get; set; } = true;
+    public bool PeekWhenDone { get; set; } = true;
+
     /// <summary>Null berarti otomatis mengikuti monitor.</summary>
     public int? Fps { get; set; }
 

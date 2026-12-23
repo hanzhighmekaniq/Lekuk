@@ -14,16 +14,19 @@ public partial class SettingsWindow : Window
     ];
 
     private readonly SettingsService _settings;
+    private readonly AiMonitor _ai;
 
-    public SettingsWindow(SettingsService settings)
+    public SettingsWindow(SettingsService settings, AiMonitor ai)
     {
+        _ai = ai;
         _settings = settings;
         ThemeMode = ThemeMode.System;
         InitializeComponent();
         Build();
         ShowStatus();
         _settings.Saved += ShowStatus;
-        Closed += (_, _) => { _settings.Saved -= ShowStatus; _settings.Flush(); };
+        _ai.ConnectionChanged += Build;
+        Closed += (_, _) => { _ai.ConnectionChanged -= Build; _settings.Saved -= ShowStatus; _settings.Flush(); };
         ResetButton.Click += (_, _) =>
         {
             if (MessageBox.Show(this, "Kembalikan semua pengaturan Lekuk ke bawaan?", "Lekuk",
@@ -70,6 +73,19 @@ public partial class SettingsWindow : Window
         Toggle("Sembunyikan saat aplikasi layar penuh", s.HideOnFullscreen, (x, v) => x.HideOnFullscreen = v);
         Choice("FPS animasi", [("Otomatis", (int?)null), .. AppSettings.FpsChoices.Select(v => ($"{v}", (int?)v))],
             s.Fps, (x, v) => x.Fps = v);
+
+        Header("AI coding");
+        var connect = new Button { Content = _ai.Connection == AiConnection.NotConnected ? "Hubungkan" : "Lepas" };
+        connect.Click += (_, _) => AiConnectDialog.Toggle(_ai, this);
+        Row("Claude Code: " + _ai.Connection switch
+        {
+            AiConnection.NotConnected => "belum terhubung",
+            AiConnection.PortBusy => $"port {ClaudeHooks.Port} dipakai aplikasi lain",
+            _ => "terhubung",
+        }, connect, connect);
+        Toggle("Tampilkan status di bilah tertutup", s.ShowAiInBar, (x, v) => x.ShowAiInBar = v);
+        Toggle("Buka sebentar saat butuh izin atau jawaban", s.PeekWhenAttention, (x, v) => x.PeekWhenAttention = v);
+        Toggle("Buka sebentar saat selesai atau gagal", s.PeekWhenDone, (x, v) => x.PeekWhenDone = v);
     }
 
     private void Header(string text) => Rows.Children.Add(new TextBlock

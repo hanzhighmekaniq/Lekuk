@@ -47,7 +47,9 @@ Lekuk.Tests    pengujian Core
 
 ### Cara kerja
 
-Claude Code mengirim event lewat HTTP hook ke Lekuk di `127.0.0.1` dengan token acak. Lekuk hanya mengamati: selalu membalas 2xx kosong, tidak pernah menyetujui atau menolak izin.
+Hook memanggil `curl.exe` bawaan Windows di latar belakang (async), yang mengirim event ke Lekuk di `127.0.0.1:47615` dengan token acak. Lekuk hanya mengamati: selalu membalas kosong, tidak pernah menyetujui atau menolak izin.
+
+HTTP hook langsung tidak dipakai karena memunculkan pesan "hook failed" pada tiap alat saat Lekuk ditutup, dan tidak mendukung `SessionStart`. Token disimpan di `%LOCALAPPDATA%\Lekuk\hook-token.txt`, bukan di pengaturan Claude Code.
 
 | Event | Status di notch |
 | --- | --- |
@@ -64,11 +66,12 @@ Claude Code mengirim event lewat HTTP hook ke Lekuk di `127.0.0.1` dengan token 
 ### Batasannya
 
 - **Tidak ada persentase progres resmi.** Angka 3/7 hanya muncul bila Claude membuat daftar tugas, dan jumlahnya bisa bertambah di tengah jalan. Selain itu yang tampil adalah status dan lama berjalan.
-- `SessionStart` tidak mendukung HTTP hook. Sesi baru dikenali dari event pertama berikutnya.
+- Tidak ada event saat izin **disetujui**. Untuk perintah yang lama, status "Perlu izin" bertahan sampai perintahnya selesai.
+- Event async bisa tiba sedikit tertukar urutannya; `AiSessions` menoleransi ini.
 - `Interrupt` butuh Claude Code 2.1.335 ke atas (terpasang: 2.1.357).
-- Bila Lekuk tidak berjalan, koneksi gagal dianggap galat yang tidak memblokir, jadi Claude Code tetap bekerja.
+- Bila Lekuk tidak berjalan, koneksi gagal dalam beberapa milidetik di latar belakang dan Claude Code tetap normal.
 - Hook ditambahkan ke pengaturan Claude Code hanya setelah pengguna setuju, dengan cadangan dan tombol lepas.
-- Isi prompt dan kode tidak disimpan. Hanya nama proyek, nama alat, judul tugas, dan waktu.
+- Isi prompt dan kode tidak disimpan. Hanya nama proyek, nama alat, nomor tugas, dan waktu, semuanya di memori.
 
 Alat lain (Codex, Cursor, Gemini CLI, dan sebagainya) **belum diperiksa**. Tidak akan ditulis "didukung" sebelum integrasinya terbukti.
 
@@ -170,6 +173,12 @@ Performa setelah Tahap 2 (panel 144 Hz, laptop sedang dipakai): 127-129 FPS, jed
 Versi Tahap 1 dalam kondisi serupa: 132-136 FPS. CPU saat diam 0-0,2%, dengan satu lonjakan 4% yang tidak berulang.
 Pelajaran: penyimpanan JSON di thread tampilan membuat animasi macet sekitar 100 ms; sekarang di latar belakang.
 Ukur cepat: `Lekuk.exe --fps <folder>`. Gambar tampilan: `Lekuk.exe --snapshot <folder>`.
+
+- [x] Tahap 3: status AI coding (60 tes lulus)
+
+Diuji dengan sesi Claude Code nyata (2.1.357): mulai, bekerja, progres tugas, perlu izin, selesai, dan sesi ditutup;
+pemasangan dan pelepasan hook lewat tombol pada folder pengaturan tiruan; Claude Code berjalan normal saat penerima mati.
+Belum diuji dengan sesi nyata: interupsi, galat API, pertanyaan pilihan, dan beberapa sesi bersamaan (baru lewat tes otomatis).
 
 ## Sumber
 

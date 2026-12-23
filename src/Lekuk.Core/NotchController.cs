@@ -58,6 +58,14 @@ public sealed class NotchController
         SetOpen(IsPinned || _pointerInside);
     }
 
+    /// <summary>Membuka sebentar tanpa diminta; mouse yang masuk membuatnya tetap terbuka.</summary>
+    public void Peek(TimeSpan now, TimeSpan duration)
+    {
+        if (IsOpen) return;
+        SetOpen(true);
+        if (!_pointerInside) Schedule(false, now + duration);
+    }
+
     public void ForceClose()
     {
         _due = null;

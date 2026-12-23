@@ -16,11 +16,12 @@
 
         <Style TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Back" Background="Transparent" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Back" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -76,6 +77,10 @@
                 <TextBlock x:Name="IdleLeft" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" />
             </StackPanel>
             <TextBlock x:Name="IdleCenter" Grid.Column="1" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" />
+            <StackPanel x:Name="IdleAi" Grid.Column="1" Orientation="Horizontal" Visibility="Collapsed">
+                <Ellipse x:Name="IdleAiDot" Width="8" Height="8" VerticalAlignment="Center" Margin="0,1,7,0" />
+                <TextBlock x:Name="IdleAiText" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" />
+            </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="4,0,14,0">
                 <TextBlock x:Name="IdleBolt" Text="&#xE945;" FontFamily="{StaticResource Icons}" FontSize="11"
                            VerticalAlignment="Center" Margin="0,0,4,0" />
@@ -92,6 +97,7 @@
 
             <StackPanel Orientation="Horizontal" Margin="22,10,0,0" VerticalAlignment="Center">
                 <Button x:Name="HomeTab" Padding="12,6" Content="Beranda" />
+                <Button x:Name="AiTab" Padding="12,6" Content="AI" />
                 <Button x:Name="SystemTab" Padding="12,6" Content="Sistem" />
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,10,22,0" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -110,6 +116,40 @@
                     <Button x:Name="FilesButton" Style="{StaticResource Shortcut}" Tag="&#xE8B7;" Content="File" />
                     <Button x:Name="CalculatorButton" Style="{StaticResource Shortcut}" Tag="&#xE8EF;" Content="Kalkulator" />
                     <Button x:Name="WindowsButton" Style="{StaticResource Shortcut}" Tag="&#xE770;" Content="Windows" />
+                </StackPanel>
+            </Grid>
+
+            <Grid x:Name="AiPage" Grid.Row="1" Margin="24,2,24,14" Visibility="Collapsed">
+                <ScrollViewer x:Name="AiScroll" VerticalScrollBarVisibility="Hidden" Focusable="False">
+                    <ItemsControl x:Name="AiList" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Height="46" Margin="10,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="22" />
+                                        <ColumnDefinition />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Ellipse Width="9" Height="9" Fill="{Binding Color}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Project}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Dim}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="16,0,0,0">
+                                        <TextBlock Text="{Binding Elapsed}" FontSize="13" TextAlignment="Right" />
+                                        <TextBlock Text="{Binding Tasks}" Style="{StaticResource Dim}" FontSize="13" TextAlignment="Right" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <StackPanel x:Name="AiEmpty" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock x:Name="AiEmptyTitle" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="AiEmptyText" Style="{StaticResource Dim}" FontSize="13" Margin="0,4,0,0" MaxWidth="420"
+                               TextWrapping="Wrap" TextAlignment="Center" />
+                    <Button x:Name="AiConnect" Padding="16,8" Margin="0,10,0,0" HorizontalAlignment="Center" FontWeight="SemiBold"
+                            Background="{DynamicResource Hover}" Content="Hubungkan Claude Code" />
                 </StackPanel>
             </Grid>
 

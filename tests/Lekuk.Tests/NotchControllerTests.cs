@@ -87,4 +87,20 @@ public class NotchControllerTests
         Assert.False(c.IsPinned);
         Assert.Equal(1, events);
     }
+
+    [Fact]
+    public void Peek_closes_by_itself_unless_pointer_enters()
+    {
+        var c = new NotchController();
+        c.Peek(Ms(0), Ms(4000));
+        c.Tick(Ms(3999));
+        Assert.True(c.IsOpen);
+        c.Tick(Ms(4000));
+        Assert.False(c.IsOpen);
+
+        c.Peek(Ms(5000), Ms(4000));
+        c.PointerEntered(Ms(6000));
+        c.Tick(Ms(20000));
+        Assert.True(c.IsOpen);
+    }
 }
