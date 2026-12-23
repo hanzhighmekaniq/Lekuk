@@ -1,0 +1,104 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Lekuk.Core;
+
+namespace Lekuk.App.Ui;
+
+/// <summary>Potongan tampilan kecil yang dibuat dari kode, memakai gaya yang sama dengan Kit.xaml.</summary>
+public static class Make
+{
+    public static TextBlock Text(string text, string? style = "Dim", double size = 0)
+    {
+        var block = new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center };
+        if (style is not null) block.SetResourceReference(FrameworkElement.StyleProperty, style);
+        if (size > 0) block.FontSize = size;
+        return block;
+    }
+
+    public static TextBlock Glyph(string icon, double size = 15) => Text(icon, "Icon", size);
+
+    public static Button IconButton(string icon, string label, Action click, bool small = false)
+    {
+        var button = new Button { Content = icon, ToolTip = label };
+        button.SetResourceReference(FrameworkElement.StyleProperty, "IconButton");
+        if (small) (button.Width, button.Height, button.FontSize) = (26, 26, 11);
+        AutomationProperties.SetName(button, label);
+        button.Click += (_, e) => { e.Handled = true; click(); };
+        return button;
+    }
+
+    public static Button Button(string label, Action click, bool primary = false)
+    {
+        var button = new Button { Content = label };
+        button.SetResourceReference(FrameworkElement.StyleProperty, primary ? "PrimaryButton" : "SoftButton");
+        button.Click += (_, e) => { e.Handled = true; click(); };
+        return button;
+    }
+
+    public static RadioButton Chip(string label, bool isChecked, Action click)
+    {
+        var chip = new RadioButton { Content = label, IsChecked = isChecked, Padding = new Thickness(10, 5, 10, 5) };
+        chip.SetResourceReference(FrameworkElement.StyleProperty, "Chip");
+        chip.Click += (_, e) => { e.Handled = true; click(); };
+        return chip;
+    }
+
+    /// <summary>Baris daftar: isi utama mengisi ruang, sisanya menempel di kanan. Tanpa aksi klik, hanya tampilan.</summary>
+    public static FrameworkElement Row(FrameworkElement main, Action? click, params FrameworkElement[] side)
+    {
+        var panel = new DockPanel { MinHeight = 38 };
+        foreach (var element in side.Reverse())
+        {
+            DockPanel.SetDock(element, Dock.Right);
+            panel.Children.Add(element);
+        }
+        panel.Children.Add(main);
+        if (click is not null) return Clickable(panel, click, "RowButton");
+        var row = new Border { Child = panel };
+        row.SetResourceReference(FrameworkElement.StyleProperty, "Row");
+        return row;
+    }
+
+    /// <summary>Isi bebas yang bertingkah sebagai tombol, termasuk untuk keyboard dan pembaca layar.</summary>
+    public static Button Clickable(FrameworkElement content, Action click, string style = "NotchButton")
+    {
+        var button = new Button { Content = content };
+        button.SetResourceReference(FrameworkElement.StyleProperty, style);
+        button.Click += (_, e) => { e.Handled = true; click(); };
+        return button;
+    }
+
+    /// <summary>Tombol pintasan dengan ikon asli aplikasi atau berkasnya.</summary>
+    public static Button Shortcut(ShortcutItem item)
+    {
+        string name = T(item.Name);
+        FrameworkElement icon;
+        if (item.Glyph is { } glyph) icon = Glyph(glyph, 21);
+        else
+        {
+            var image = new Image { Width = 26, Height = 26 };
+            LoadIcon(image, item.Target, 64);
+            icon = image;
+        }
+        icon.Height = 26;
+        var label = new TextBlock { Text = name, FontSize = 12, Margin = new Thickness(4, 6, 4, 0), HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        var content = new StackPanel();
+        content.Children.Add(icon);
+        content.Children.Add(label);
+        var button = Clickable(content, () => Shell.Open(item.Target));
+        (button.Width, button.Height, button.Padding) = (78, 68, new Thickness(0));
+        if (item.Glyph is null) button.ToolTip = item.Target.Replace(Windows.InstalledApps.Folder, "");
+        AutomationProperties.SetName(button, name);
+        return button;
+    }
+
+    public static async void LoadIcon(Image image, string path, int size) => image.Source = await IconLoader.GetAsync(path, size) ?? image.Source;
+
+    public static void Show(this UIElement element, bool visible) => element.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+
+    public static void Tint(this TextBlock text, string resource) => text.SetResourceReference(TextBlock.ForegroundProperty, resource);
+
+    public static Brush Resource(string key) => (Brush)Application.Current.Resources[key];
+}

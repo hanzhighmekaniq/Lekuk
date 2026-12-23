@@ -180,9 +180,24 @@ Diuji dengan sesi Claude Code nyata (2.1.357): mulai, bekerja, progres tugas, pe
 pemasangan dan pelepasan hook lewat tombol pada folder pengaturan tiruan; Claude Code berjalan normal saat penerima mati.
 Belum diuji dengan sesi nyata: interupsi, galat API, pertanyaan pilihan, dan beberapa sesi bersamaan (baru lewat tes otomatis).
 
+- [x] Tahap 4: musik, lirik, dan kerangka halaman (87 tes lulus)
+
+Diuji dengan sesi media Windows sungguhan (audio hening): judul, posisi, jeda, putar, geser posisi, lirik sinkron LRCLIB, dan lirik melayang.
+Dua temuan yang diperbaiki: tombol putar bisa mengenai aplikasi lain setelah lagu dijeda, dan posisi melompat balik setelah digeser.
+Judul yang tidak tampak seperti lagu (misalnya video media sosial di browser) tidak dikirim ke LRCLIB.
+Belum diuji: aplikasi Spotify sungguhan, pemutar tanpa dukungan seek.
+
+- [x] Tahap 5: timer, Pomodoro, stopwatch, rak, clipboard, peringatan, pintasan Beranda (101 tes lulus)
+
+Diuji di aplikasi asli: timer selesai memunculkan pesan, tambah 5 menit, timer lanjut setelah aplikasi dibuka ulang,
+teks bertanda rahasia tidak tercatat, klik menyalin ulang, berkas masuk rak, mengosongkan rak tidak menghapus berkas.
+Belum diuji: seret dan lepas dengan mouse asli, laptop benar-benar tidur (baru lewat tes otomatis), tempel otomatis ke aplikasi lain.
+
 ## Sumber
 
 - Claude Code hooks: https://code.claude.com/docs/en/hooks
 - Dukungan .NET: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core
 - WinRT di aplikasi desktop: https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/winrt-apis-desktop-apps
+- Lirik LRCLIB: https://lrclib.net/docs
+- Format clipboard yang dikecualikan: https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats
 - FPS animasi WPF: https://learn.microsoft.com/en-us/dotnet/api/system.windows.media.animation.timeline.desiredframerate

@@ -33,6 +33,11 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(T("Keluar"), null, (_, _) => exit());
 
         _icon = new Forms.NotifyIcon { Icon = _image, Text = "Lekuk", ContextMenuStrip = menu, Visible = true };
+        // Cadangan saat notch disembunyikan aplikasi layar penuh.
+        app.Alerts.Raised += alert =>
+        {
+            if (!window.IsVisible) _icon.ShowBalloonTip(5000, alert.Title, alert.Body.Length > 0 ? alert.Body : " ", Forms.ToolTipIcon.None);
+        };
         _icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) window.TogglePin(); };
     }
 

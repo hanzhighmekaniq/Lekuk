@@ -49,9 +49,36 @@ public static class Diagnostics
         foreach (var page in app.Settings.Current.Pages) await Page(page, "isi");
         app.Settings.Update(s => s.MusicStyle = MusicStyle.Cassette);
         await Page(NotchPage.Music, "kaset");
+        app.Settings.Update(s => (s.HomeWide, s.Shortcuts) = (true, [.. s.Shortcuts, new("Notepad", Path.Combine(Environment.SystemDirectory, "notepad.exe"))]));
+        await Page(NotchPage.Home, "lebar");
 
+        app.Timers.Change((s, t) => { s.Pomodoro.Phase = Core.Time.PomodoroPhase.Focus; s.Pomodoro.FocusDone = 2; s.Pomodoro.Clock.Start(t); s.Pomodoro.Clock.EndsAt = t.AddMinutes(16.4); });
+        foreach (var (tab, kind) in new[] { ("PomodoroTab", "pomodoro"), ("StopwatchTab", "stopwatch") })
+        {
+            window.SelectPage(NotchPage.Timer);
+            app.Timers.Change((s, t) => { if (kind == "stopwatch") { s.Stopwatch.Before = TimeSpan.FromSeconds(95.4); s.Stopwatch.Laps = [TimeSpan.FromSeconds(31.2), TimeSpan.FromSeconds(64.8)]; } });
+            ((System.Windows.Controls.RadioButton)((FrameworkElement)window.PageHost.Children.OfType<Pages.TimerPage>().Single()).FindName(tab)).IsChecked = true;
+            await Page(NotchPage.Timer, kind);
+        }
+        app.Settings.Update(s => (s.PomodoroStyle, s.ShelfStyle, s.AlertVolume) = (PomodoroStyle.Wheel, ShelfStyle.Classic, 0));
+        ((System.Windows.Controls.RadioButton)((FrameworkElement)window.PageHost.Children.OfType<Pages.TimerPage>().Single()).FindName("PomodoroTab")).IsChecked = true;
+        await Page(NotchPage.Timer, "roda");
+        await Page(NotchPage.Shelf, "klasik");
+
+        app.Alerts.Show(new(T("Sesi fokus selesai"), T("Jeda {0} menit.", 5), "\uE916") { Actions = [new(T("Mulai"), () => { }), new(T("Nanti"), () => { })] });
+        await Task.Delay(500);
+        Save(window, "pesan-kartu");
         window.Controller.ForceClose();
         await Task.Delay(700);
+        app.Settings.Update(s => s.AlertStyle = AlertStyle.Line);
+        app.Alerts.Show(new(T("Timer selesai"), T("{0} sudah berlalu.", "10 menit"), "\uE916"));
+        await Task.Delay(600);
+        Save(window, "pesan-baris");
+        window.Controller.ForceClose();
+        await Task.Delay(700);
+        Save(window, "tutup-timer");
+        app.Timers.Change((s, _) => s.Pomodoro.Reset(app.Timers.Plan));
+        await Task.Delay(400);
         Save(window, "tutup-kegiatan");
 
         app.Settings.Update(s => s.FloatingLyrics = true);
@@ -169,6 +196,12 @@ internal static class SampleData
     public static void Fill(AppServices app)
     {
         Ai(app.Ai);
+        var now = DateTimeOffset.Now;
+        app.Shelf.History.Add("https://contoh.id/dokumen/rencana-proyek", now.AddMinutes(-42));
+        app.Shelf.History.Add("Halo tim, rapat besok dipindah ke pukul 10.00 di ruang Melati. Tolong bawa catatan minggu lalu ya.", now.AddMinutes(-9));
+        app.Shelf.History.Add("SELECT nama, total FROM pesanan WHERE status = 'lunas'", now);
+        app.Shelf.History.TogglePin(app.Shelf.History.Items[^1].Id);
+        app.Shelf.AddFiles([Environment.GetFolderPath(Environment.SpecialFolder.Windows), Path.Combine(Environment.SystemDirectory, "notepad.exe"), Path.Combine(Environment.SystemDirectory, "drivers\\etc\\hosts")]);
         app.Media.Set(new MediaInfo("Spotify.exe", "Lagu Contoh yang Judulnya Cukup Panjang", "Penyanyi Contoh", "Album Contoh")
         {
             IsPlaying = true, CanSeek = true, CanNext = true, CanPrevious = true,

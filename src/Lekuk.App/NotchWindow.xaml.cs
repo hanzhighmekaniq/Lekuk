@@ -36,7 +36,10 @@ public partial class NotchWindow : Window
     private int _displayHz;
     private nint _hwnd, _previousWindow;
     private double _top, _scale = 1, _closedWidth, _canvasHeight;
-    private bool _typing;
+    private bool _typing, _restoreAfterAlert;
+    private readonly Queue<Alert> _alerts = new();
+    private readonly DispatcherTimer _alertTimer = new();
+    private Alert? _alert;
 
     public NotchController Controller { get; } = new();
     public NotchPage CurrentPage => _page;
@@ -56,6 +59,10 @@ public partial class NotchWindow : Window
         PreviewKeyDown += OnKey;
         Deactivated += (_, _) => EndTyping(false);
         NavScroll.PreviewMouseWheel += (_, e) => { NavScroll.ScrollToHorizontalOffset(NavScroll.HorizontalOffset - e.Delta); e.Handled = true; };
+        Root.DragEnter += OnDrag;
+        Root.DragOver += OnDrag;
+        Root.DragLeave += (_, _) => { Controller.PointerLeft(_time.Elapsed); ArmDelay(); };
+        Root.Drop += OnDrop;
         PinButton.Click += (_, _) => TogglePin();
         SettingsButton.Click += (_, _) => _app.OpenSettings();
 
@@ -68,6 +75,10 @@ public partial class NotchWindow : Window
         _app.FullscreenChanged += OnFullscreen;
         _app.Media.Changed += UpdateIdle;
         _app.Ai.StateChanged += OnAiChanged;
+        _app.Timers.Changed += UpdateIdle;
+        _app.Alerts.Raised += OnAlert;
+        _app.PasteIntoPrevious = PasteIntoPrevious;
+        _alertTimer.Tick += (_, _) => OnAlertTimeout();
 
         _page = app.Settings.Current.RememberLastPage ? app.Settings.Current.LastPage : app.Settings.Current.Pages[0];
         ApplySettings();
@@ -111,7 +122,7 @@ public partial class NotchWindow : Window
     /// <summary>Membuka notch sebentar pada halaman tertentu tanpa merebut fokus.</summary>
     public void Peek(NotchPage page, TimeSpan duration)
     {
-        if (Controller.IsOpen || _app.IsFullscreen || !_app.Settings.Current.Pages.Contains(page)) return;
+        if (Controller.IsOpen || _alert is not null || _app.IsFullscreen || !_app.Settings.Current.Pages.Contains(page)) return;
         Controller.Peek(_time.Elapsed, duration);
         ShowPage(page);
         ArmDelay();
@@ -228,14 +239,21 @@ public partial class NotchWindow : Window
         OpenContent.IsHitTestVisible = open;
         if (open)
         {
+            if (_restoreAfterAlert) ShowNormal();
             ShowPage(_app.Settings.Current.RememberLastPage ? _page : _app.Settings.Current.Pages[0]);
         }
         else
         {
             EndTyping(true);
             _view?.SetShown(false);
+            if (_alert is not null) CloseAlert();
         }
-        Animate(NotchShape.ProgressProperty, open ? 1 : 0, open ? 420 : 280, open ? Springy : Smooth);
+        Animate(NotchShape.ProgressProperty, open ? 1 : 0, open ? 420 : 280, open ? Springy : Smooth, done: () =>
+        {
+            if (open || Controller.IsOpen) return;
+            if (_restoreAfterAlert) ShowNormal();
+            if (_alerts.Count > 0) NextAlert();
+        });
     }
 
     private void OnGeometry()
@@ -266,7 +284,7 @@ public partial class NotchWindow : Window
         }
         _page = id;
         foreach (RadioButton tab in Nav.Children) tab.IsChecked = (NotchPage)tab.Tag == id;
-        next.SetShown(Controller.IsOpen);
+        next.SetShown(Controller.IsOpen && _alert is null);
         next.Refresh();
         Resize();
     }
@@ -283,14 +301,14 @@ public partial class NotchWindow : Window
 
     private void Resize()
     {
-        var size = _view!.PageSize;
+        var size = _alert is not null || _restoreAfterAlert ? AlertCard.PageSize : _view!.PageSize;
         (OpenContent.Width, OpenContent.Height) = (size.Width, size.Height);
         // Selagi mulai terbuka, langsung pakai ukuran akhir agar hanya ada satu gerakan.
         bool instant = !Controller.IsOpen || Shape.Progress < 0.05;
         SetCanvas(instant ? size.Height : Math.Max(_canvasHeight, size.Height));
         Animate(NotchShape.OpenWidthProperty, size.Width, instant ? 0 : 240);
         Animate(NotchShape.OpenHeightProperty, size.Height, instant ? 0 : 240,
-            done: () => { if (_view.PageSize.Height == size.Height) SetCanvas(size.Height); });
+            done: () => { if (OpenContent.Height == size.Height) SetCanvas(size.Height); });
         OnGeometry();
     }
 
@@ -306,6 +324,92 @@ public partial class NotchWindow : Window
         Timeline.SetDesiredFrameRate(animation, EffectiveFps);
         if (done is not null) animation.Completed += (_, _) => done();
         Shape.BeginAnimation(property, animation);
+    }
+
+    private void OnAlert(Alert alert)
+    {
+        if (!IsVisible) return; // notch tersembunyi; ikon tray yang menampilkannya
+        _alerts.Enqueue(alert);
+        if (_alert is null) NextAlert();
+    }
+
+    private void NextAlert()
+    {
+        if (!_alerts.TryDequeue(out var alert)) return;
+        _alert = alert;
+        _restoreAfterAlert = false;
+        EndTyping(true);
+        _view?.SetShown(false);
+        AlertCard.Show(alert, _app.Settings.Current.AlertStyle, FinishAlert);
+        Normal.Visibility = Visibility.Collapsed;
+        Controller.Peek(_time.Elapsed, TimeSpan.FromMinutes(1));
+        Controller.SetHeld(true, _time.Elapsed);
+        Resize();
+        _alertTimer.Interval = TimeSpan.FromSeconds(_app.Settings.Current.AlertDuration switch
+        { AlertDuration.Short => 4, AlertDuration.Long => 15, _ => 8 } * (alert.Persistent ? 4 : 1));
+        _alertTimer.Start();
+    }
+
+    private void OnAlertTimeout()
+    {
+        // Jangan menghilang selagi pengguna membacanya.
+        if (Root.IsMouseOver) { _alertTimer.Interval = TimeSpan.FromSeconds(1.5); return; }
+        FinishAlert();
+    }
+
+    private void FinishAlert()
+    {
+        if (_alert is null) return;
+        if (_alerts.Count > 0) { CloseAlert(); NextAlert(); return; }
+        CloseAlert();
+        if (Controller.IsPinned || Root.IsMouseOver)
+        {
+            ShowNormal();
+            _view?.SetShown(true);
+            _view?.Refresh();
+            Resize();
+        }
+        else Controller.ForceClose();
+    }
+
+    private void CloseAlert()
+    {
+        _alert = null;
+        _alertTimer.Stop();
+        _restoreAfterAlert = true;
+        Controller.SetHeld(false, _time.Elapsed);
+    }
+
+    private void ShowNormal()
+    {
+        _restoreAfterAlert = false;
+        AlertCard.Visibility = Visibility.Collapsed;
+        Normal.Visibility = Visibility.Visible;
+        if (!Controller.IsOpen) Resize();
+    }
+
+    private void OnDrag(object sender, DragEventArgs e)
+    {
+        bool files = e.Data.GetDataPresent(DataFormats.FileDrop);
+        e.Effects = files ? DragDropEffects.Link : DragDropEffects.None;
+        e.Handled = true;
+        if (!files || Controller.IsOpen || !_app.Settings.Current.Pages.Contains(NotchPage.Shelf)) return;
+        Controller.Peek(_time.Elapsed, TimeSpan.FromSeconds(20));
+        ShowPage(NotchPage.Shelf);
+        ArmDelay();
+    }
+
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) _app.Shelf.AddFiles(paths);
+        Controller.PointerEntered(_time.Elapsed);
+    }
+
+    private async void PasteIntoPrevious()
+    {
+        EndTyping(true);
+        await Task.Delay(120);
+        InputSender.Paste();
     }
 
     private void BuildNav()

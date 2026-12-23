@@ -1,0 +1,44 @@
+<local:PageView x:Class="Lekuk.App.Pages.TimerPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Lekuk.App.Ui"
+                xmlns:local="clr-namespace:Lekuk.App.Pages">
+    <Grid Margin="24,8,24,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="TimerTab" Style="{StaticResource Chip}" Content="{ui:T 'Timer'}" />
+            <RadioButton x:Name="PomodoroTab" Style="{StaticResource Chip}" Content="{ui:T 'Pomodoro'}" />
+            <RadioButton x:Name="StopwatchTab" Style="{StaticResource Chip}" Content="{ui:T 'Stopwatch'}" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="12,0,6,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid x:Name="Wheel" Width="118" Height="118" VerticalAlignment="Center">
+                <ui:RingGauge x:Name="Ring" />
+                <TextBlock x:Name="WheelDigits" Style="{StaticResource Digits}" FontSize="26" LineHeight="30" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Grid>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                <TextBlock x:Name="Digits" Style="{StaticResource Digits}" />
+                <TextBlock x:Name="Phase" Style="{StaticResource Title}" />
+                <TextBlock x:Name="Caption" Style="{StaticResource Dim}" Margin="2,3,0,0" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="Minus" Style="{StaticResource IconButton}" Content="&#xE738;" ToolTip="{ui:T 'Kurangi 1 menit'}" AutomationProperties.Name="{ui:T 'Kurangi 1 menit'}" />
+                <Button x:Name="Plus" Style="{StaticResource IconButton}" Content="&#xE710;" ToolTip="{ui:T 'Tambah 1 menit'}" AutomationProperties.Name="{ui:T 'Tambah 1 menit'}" />
+                <Button x:Name="Extra" Style="{StaticResource IconButton}" />
+                <Button x:Name="ResetTime" Style="{StaticResource IconButton}" Content="&#xE777;" ToolTip="{ui:T 'Ulang dari awal'}" AutomationProperties.Name="{ui:T 'Ulang dari awal'}" />
+                <Button x:Name="Toggle" Style="{StaticResource PrimaryButton}" MinWidth="86" Margin="10,0,0,0" />
+            </StackPanel>
+        </Grid>
+
+        <WrapPanel x:Name="Foot" Grid.Row="2" MinHeight="30" Margin="4,0,0,0" />
+    </Grid>
+</local:PageView>

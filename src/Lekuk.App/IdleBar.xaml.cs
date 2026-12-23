@@ -59,6 +59,8 @@ public partial class IdleBar : UserControl
         var now = DateTimeOffset.Now;
         var session = s.ShowAiInBar ? app.Ai.Sessions.Ordered().FirstOrDefault(x => x.NeedsAttention || x.State == AiState.Working
             || (x.State is AiState.Done or AiState.Failed && now - x.StateSince < FinishedVisible)) : null;
+        bool urgent = session is { NeedsAttention: true };
+        if (!urgent && s.ShowTimerInBar && app.Timers.RunningText(now) is { } time) return new(time, Glyph: "\uE916");
         if (session is not null) return new(AiText.Short(session, now), Dot: AiPage.StateColor(session.State));
 
         if (s.ShowMusicInBar && app.Media.Current is { IsPlaying: true } media)

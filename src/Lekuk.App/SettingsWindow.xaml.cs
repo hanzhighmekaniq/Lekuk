@@ -21,8 +21,8 @@ public partial class SettingsWindow : Window
 
         _sections =
         [
-            ("Tampilan", BuildLook), ("Bilah tertutup", BuildBar), ("Halaman", BuildPages), ("Interaksi", BuildInteraction),
-            ("Musik dan lirik", BuildMusic), ("AI coding", BuildAi),
+            ("Tampilan", BuildLook), ("Bilah tertutup", BuildBar), ("Halaman", BuildPages), ("Beranda", BuildHome), ("Interaksi", BuildInteraction),
+            ("Peringatan", BuildAlerts), ("Waktu", BuildTime), ("Rak dan clipboard", BuildShelf), ("Musik dan lirik", BuildMusic), ("AI coding", BuildAi),
         ];
         foreach (var (title, _) in _sections) Sections.Items.Add(T(title));
         Sections.SelectionChanged += (_, _) => { Build(); Scroll.ScrollToTop(); };
@@ -89,6 +89,7 @@ public partial class SettingsWindow : Window
         Header("Kegiatan di tengah");
         Note("Kegiatan yang sedang berlangsung menggantikan slot tengah untuk sementara.");
         Toggle("Status AI coding", s.ShowAiInBar, (x, v) => x.ShowAiInBar = v);
+        Toggle("Timer yang berjalan", s.ShowTimerInBar, (x, v) => x.ShowTimerInBar = v);
         Toggle("Lagu yang diputar", s.ShowMusicInBar, (x, v) => x.ShowMusicInBar = v);
     }
 
@@ -116,13 +117,53 @@ public partial class SettingsWindow : Window
             Change(next);
         }
         void Change(NotchPage[] pages) { _settings.Update(s => s.Pages = pages); Build(); }
-        static Button Move(string icon, string name, bool enabled, Action click)
+    }
+
+    private void BuildHome()
+    {
+        var s = _settings.Current;
+        Header("Beranda");
+        Choice("Lebar", [("Biasa", false), ("Melebar", true)], s.HomeWide, (x, v) => x.HomeWide = v);
+        Note("Mode melebar menambahkan teks yang terakhir disalin dan baris pintasan di bawah jam.");
+        Header("Pintasan");
+        ItemList(s.Shortcuts, x => T(x.Name), (x, v) => x.Shortcuts = v);
+        Action("Aplikasi, berkas, folder, atau alamat web", "Tambah pintasan", () =>
         {
-            var button = new Button { Content = new TextBlock { Text = icon, FontFamily = (System.Windows.Media.FontFamily)Application.Current.Resources["Icons"], FontSize = 12 }, IsEnabled = enabled, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(4, 0, 0, 0), ToolTip = T(name) };
-            AutomationProperties.SetName(button, T(name));
-            button.Click += (_, _) => click();
-            return button;
+            if (AppPicker.Pick(_app, this) is not { } item) return;
+            _settings.Update(x => x.Shortcuts = [.. x.Shortcuts, item]);
+            Build();
+        });
+    }
+
+    /// <summary>Daftar yang bisa diurutkan dan dikurangi.</summary>
+    private void ItemList<TItem>(TItem[] items, Func<TItem, string> name, Action<AppSettings, TItem[]> set)
+    {
+        for (int i = 0; i < items.Length; i++)
+        {
+            int index = i;
+            var panel = new StackPanel { Orientation = Orientation.Horizontal };
+            panel.Children.Add(Move("\uE70E", "Naikkan", index > 0, () => Swap(index - 1)));
+            panel.Children.Add(Move("\uE70D", "Turunkan", index < items.Length - 1, () => Swap(index)));
+            panel.Children.Add(Move("\uE74D", "Hapus", true, () => Commit([.. items.Where((_, n) => n != index)])));
+            Row(name(items[index]), panel, panel);
         }
+
+        void Swap(int first)
+        {
+            var next = items.ToArray();
+            (next[first], next[first + 1]) = (next[first + 1], next[first]);
+            Commit(next);
+        }
+        void Commit(TItem[] next) { _settings.Update(s => set(s, next)); Build(); }
+    }
+
+    private static Button Move(string icon, string name, bool enabled, Action click)
+    {
+        var glyph = new TextBlock { Text = icon, FontFamily = (System.Windows.Media.FontFamily)Application.Current.Resources["Icons"], FontSize = 12 };
+        var button = new Button { Content = glyph, IsEnabled = enabled, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(4, 0, 0, 0), ToolTip = T(name) };
+        AutomationProperties.SetName(button, T(name));
+        button.Click += (_, _) => click();
+        return button;
     }
 
     private void BuildInteraction()
@@ -132,6 +173,45 @@ public partial class SettingsWindow : Window
         Choice("Buka dengan", [("Arahkan mouse", NotchTrigger.Hover), ("Klik", NotchTrigger.Click)], s.Trigger, (x, v) => x.Trigger = v);
         Toggle("Ingat halaman terakhir", s.RememberLastPage, (x, v) => x.RememberLastPage = v);
         Toggle("Sembunyikan saat aplikasi layar penuh", s.HideOnFullscreen, (x, v) => x.HideOnFullscreen = v);
+    }
+
+    private void BuildAlerts()
+    {
+        var s = _settings.Current;
+        Header("Peringatan");
+        Toggle("Mode tenang", s.QuietMode, (x, v) => x.QuietMode = v);
+        Note("Suara dan pesan dimatikan. Timer dan pengingat tetap berjalan dan tercatat di aktivitas hari ini.");
+        Choice("Bentuk pesan", [("Kartu", AlertStyle.Card), ("Satu baris", AlertStyle.Line)], s.AlertStyle, (x, v) => x.AlertStyle = v);
+        Choice("Lama tampil", [("Singkat", AlertDuration.Short), ("Normal", AlertDuration.Normal), ("Lama", AlertDuration.Long)], s.AlertDuration, (x, v) => x.AlertDuration = v);
+        Choice("Nada", [("Lonceng", AlertSound.Bell), ("Lembut", AlertSound.Soft), ("Naik", AlertSound.Rise), ("Tanpa suara", AlertSound.None)], s.AlertSound,
+            (x, v) => { x.AlertSound = v; _app.Alerts.Play(v); });
+        Range("Volume nada", 0, 100, 5, "%", s.AlertVolume, (x, v) => x.AlertVolume = v);
+        Action("Contoh pesan", "Coba", () => _app.Alerts.Show(new(T("Contoh pesan"), T("Begini tampilan peringatan dari Lekuk."))));
+    }
+
+    private void BuildTime()
+    {
+        var s = _settings.Current;
+        Header("Pomodoro");
+        Choice("Tampilan", [("Angka besar", PomodoroStyle.Blocks), ("Roda", PomodoroStyle.Wheel)], s.PomodoroStyle, (x, v) => x.PomodoroStyle = v);
+        Range("Lama fokus", 5, 120, 5, T(" mnt"), s.PomodoroFocus, (x, v) => x.PomodoroFocus = v, 62);
+        Range("Jeda pendek", 1, 60, 1, T(" mnt"), s.PomodoroShort, (x, v) => x.PomodoroShort = v, 62);
+        Range("Jeda panjang", 5, 90, 5, T(" mnt"), s.PomodoroLong, (x, v) => x.PomodoroLong = v, 62);
+        Range("Jeda panjang setelah", 2, 8, 1, T(" sesi"), s.PomodoroLongEvery, (x, v) => x.PomodoroLongEvery = v, 62);
+        Toggle("Lanjut ke sesi berikutnya otomatis", s.PomodoroAutoNext, (x, v) => x.PomodoroAutoNext = v);
+    }
+
+    private void BuildShelf()
+    {
+        var s = _settings.Current;
+        Header("Rak dan clipboard");
+        Choice("Tampilan", [("Bento", ShelfStyle.Bento), ("Klasik", ShelfStyle.Classic)], s.ShelfStyle, (x, v) => x.ShelfStyle = v);
+        Toggle("Mulai dengan rak kosong", s.ShelfStartEmpty, (x, v) => x.ShelfStartEmpty = v);
+        Header("Riwayat teks");
+        Toggle("Catat teks yang disalin", s.ClipboardEnabled, (x, v) => x.ClipboardEnabled = v);
+        Note("Riwayat hanya ada di memori dan hilang saat Lekuk ditutup. Isi yang ditandai rahasia oleh pengelola kata sandi tidak dicatat.");
+        Range("Jumlah yang diingat", 5, 200, 5, "", s.ClipboardLimit, (x, v) => x.ClipboardLimit = v);
+        Toggle("Klik langsung menempel", s.ClipboardPasteOnClick, (x, v) => x.ClipboardPasteOnClick = v);
     }
 
     private void BuildMusic()
@@ -208,6 +288,13 @@ public partial class SettingsWindow : Window
         panel.Children.Add(slider);
         panel.Children.Add(value);
         return Row(label, panel, slider);
+    }
+
+    private void Action(string label, string button, Action click)
+    {
+        var element = new Button { Content = T(button) };
+        element.Click += (_, _) => click();
+        Row(label, element, element);
     }
 
     private void Toggle(string label, bool current, Action<AppSettings, bool> set)

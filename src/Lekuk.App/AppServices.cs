@@ -20,6 +20,10 @@ public sealed class AppServices : IDisposable
         Settings.Changed += () => Theme.Apply(Settings.Current); // harus pelanggan pertama
         Ai = new(folder);
         Media = new(Settings, Http, folder);
+        Alerts = new(Settings);
+        Timers = new(Settings, Alerts, folder);
+        Shelf = new(Settings, folder);
+        Apps = new();
         _timer.Tick += (_, _) => { Schedule(); OnTick(); };
     }
 
@@ -28,7 +32,14 @@ public sealed class AppServices : IDisposable
     public SettingsService Settings { get; }
     public AiMonitor Ai { get; }
     public MediaService Media { get; }
+    public AlertService Alerts { get; }
+    public TimerService Timers { get; }
+    public ShelfService Shelf { get; }
+    public AppsService Apps { get; }
     public SystemStats Stats { get; } = new();
+
+    /// <summary>Menempel clipboard ke aplikasi yang dipakai pengguna sebelum menyentuh notch.</summary>
+    public Action PasteIntoPrevious { get; set; } = () => { };
 
     /// <summary>Tepat setiap pergantian detik.</summary>
     public event Action? Tick;
@@ -51,6 +62,7 @@ public sealed class AppServices : IDisposable
     {
         Ai.Start();
         Media.Start();
+        Shelf.Start();
     }
 
     public void OpenSettings() => SettingsRequested?.Invoke();
@@ -66,6 +78,7 @@ public sealed class AppServices : IDisposable
             IsFullscreen = fullscreen;
             FullscreenChanged?.Invoke();
         }
+        Timers.Tick();
         Tick?.Invoke();
     }
 
@@ -92,6 +105,7 @@ public sealed class AppServices : IDisposable
         SystemEvents.UserPreferenceChanged -= OnPreference;
         Ai.Dispose();
         Media.Dispose();
+        Shelf.Dispose();
         Settings.Flush();
         Http.Dispose();
     }

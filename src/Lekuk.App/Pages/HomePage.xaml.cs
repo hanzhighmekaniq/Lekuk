@@ -6,23 +6,24 @@ namespace Lekuk.App.Pages;
 
 public partial class HomePage : PageView
 {
+    private const int NarrowShortcuts = 4, WideShortcuts = 9;
+    private string _built = "";
+
     public HomePage(AppServices app) : base(app)
     {
         InitializeComponent();
         Previous.Click += (_, _) => _ = App.Media.Previous();
         Play.Click += (_, _) => _ = App.Media.PlayPause();
         Next.Click += (_, _) => _ = App.Media.Next();
-        foreach (var (name, icon, target) in new[]
-            { ("File", "\uE8B7", "explorer.exe"), ("Kalkulator", "\uE8EF", "calc.exe"), ("Windows", "\uE770", "ms-settings:") })
-        {
-            var button = new Button { Content = T(name), Tag = icon };
-            button.SetResourceReference(StyleProperty, "Shortcut");
-            button.Click += (_, _) => Shell.Open(target);
-            Shortcuts.Children.Add(button);
-        }
         App.Media.Changed += ShowMusic;
-        ShowMusic();
+        App.Settings.Changed += Build;
+        App.Shelf.Changed += ShowClips;
+        Build();
     }
+
+    private bool IsWide => App.Settings.Current.HomeWide;
+
+    public override Size PageSize => IsWide ? new(780, Strip.Children.Count > 0 ? 270 : 208) : new(560, 208);
 
     public override void Refresh()
     {
@@ -31,11 +32,26 @@ public partial class HomePage : PageView
         Date.Text = now.ToString("dddd, d MMMM yyyy", Culture);
     }
 
+    private void Build()
+    {
+        var s = App.Settings.Current;
+        string signature = $"{s.HomeWide}|{s.Accent}|{string.Join('|', s.Shortcuts.Select(x => x.Name + x.Target))}";
+        if (signature == _built) return;
+        _built = signature;
+        Shortcuts.Children.Clear();
+        Strip.Children.Clear();
+        var panel = IsWide ? Strip : Shortcuts;
+        foreach (var item in s.Shortcuts.Take(IsWide ? WideShortcuts : NarrowShortcuts)) panel.Children.Add(Make.Shortcut(item));
+        ShowMusic();
+        RequestResize();
+    }
+
     private void ShowMusic()
     {
         var media = App.Media.Current;
-        Music.Visibility = media is null ? Visibility.Collapsed : Visibility.Visible;
-        Shortcuts.Visibility = media is null ? Visibility.Visible : Visibility.Collapsed;
+        Music.Show(media is not null);
+        Shortcuts.Show(media is null && !IsWide);
+        ShowClips();
         if (media is null) return;
         Cover.ImageSource = App.Media.Cover;
         Track.Text = media.Title;
@@ -43,5 +59,23 @@ public partial class HomePage : PageView
         MusicPage.ShowPlayState(Play, media.IsPlaying);
         Previous.IsEnabled = media.CanPrevious;
         Next.IsEnabled = media.CanNext;
+    }
+
+    private void ShowClips()
+    {
+        Clips.Show(IsWide);
+        SideColumn.Width = !IsWide ? GridLength.Auto : new GridLength(App.Media.Current is null ? 420 : 268);
+        if (!IsWide) return;
+        Clips.Children.Clear();
+        var heading = Make.Text(T("Terakhir disalin"));
+        heading.Margin = new Thickness(10, 0, 0, 4);
+        Clips.Children.Add(heading);
+        foreach (var item in App.Shelf.History.Items.Take(3)) Clips.Children.Add(ClipRow.Create(App, item, true));
+        if (Clips.Children.Count > 1) return;
+        var empty = Make.Text(T("Teks yang kamu salin akan muncul di sini."), "Dim");
+        empty.TextWrapping = TextWrapping.Wrap;
+        empty.Margin = new Thickness(10, 6, 0, 0);
+        empty.Tint("FgFaint");
+        Clips.Children.Add(empty);
     }
 }

@@ -11,11 +11,12 @@
         <ResourceDictionary Source="Ui/Implicit.xaml" />
     </Window.Resources>
     <!-- Root tanpa latar: hanya bentuk notch yang menangkap mouse. -->
-    <Grid x:Name="Root" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <Grid x:Name="Root" AllowDrop="True" HorizontalAlignment="Left" VerticalAlignment="Top">
         <ui:NotchShape x:Name="Shape" />
         <local:IdleBar x:Name="Idle" HorizontalAlignment="Center" VerticalAlignment="Top" />
 
         <Grid x:Name="OpenContent" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top">
+            <Grid x:Name="Normal">
             <Grid.RowDefinitions>
                 <RowDefinition Height="50" />
                 <RowDefinition />
@@ -35,6 +36,8 @@
                 </StackPanel>
             </Grid>
             <Grid x:Name="PageHost" Grid.Row="1" />
+            </Grid>
+            <local:AlertView x:Name="AlertCard" Visibility="Collapsed" />
         </Grid>
     </Grid>
 </Window>

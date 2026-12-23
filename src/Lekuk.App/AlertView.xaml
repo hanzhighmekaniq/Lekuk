@@ -1,0 +1,25 @@
+<UserControl x:Class="Lekuk.App.AlertView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Lekuk.App.Ui">
+    <Grid Margin="18,14,14,14">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Border x:Name="Badge" Width="44" Height="44" CornerRadius="12" Background="{DynamicResource Soft}" VerticalAlignment="Top">
+            <Grid>
+                <TextBlock x:Name="Icon" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Accent}" />
+                <Border CornerRadius="12"><Border.Background><ImageBrush x:Name="Picture" Stretch="UniformToFill" /></Border.Background></Border>
+            </Grid>
+        </Border>
+        <StackPanel Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center">
+            <TextBlock x:Name="Title" Style="{StaticResource Strong}" />
+            <TextBlock x:Name="Body" Style="{StaticResource Dim}" TextWrapping="Wrap" MaxHeight="36" Margin="0,2,0,0" />
+            <StackPanel x:Name="Actions" Orientation="Horizontal" Margin="0,10,0,0" />
+        </StackPanel>
+        <Button x:Name="Dismiss" Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="12" VerticalAlignment="Top"
+                ToolTip="{ui:T 'Tutup'}" AutomationProperties.Name="{ui:T 'Tutup'}" />
+    </Grid>
+</UserControl>

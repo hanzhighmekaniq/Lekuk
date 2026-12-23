@@ -4,10 +4,14 @@
                 xmlns:ui="clr-namespace:Lekuk.App.Ui"
                 xmlns:local="clr-namespace:Lekuk.App.Pages">
     <Grid Margin="34,0,24,12">
+        <Grid.RowDefinitions>
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition />
-            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition x:Name="SideColumn" Width="Auto" />
         </Grid.ColumnDefinitions>
         <StackPanel VerticalAlignment="Center">
             <TextBlock x:Name="Clock" Style="{StaticResource Digits}" />
@@ -37,5 +41,7 @@
         </Grid>
 
         <StackPanel x:Name="Shortcuts" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" />
+        <StackPanel x:Name="Clips" Grid.Column="2" VerticalAlignment="Center" Margin="24,0,0,0" />
+        <StackPanel x:Name="Strip" Grid.Row="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="-12,0,0,0" />
     </Grid>
 </local:PageView>

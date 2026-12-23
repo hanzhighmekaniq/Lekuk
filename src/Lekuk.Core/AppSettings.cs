@@ -4,8 +4,15 @@ public enum NotchTheme { Windows, Dark, Light }
 public enum NotchStyle { Attached, Floating }
 public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram }
 public enum StatusRing { None, Battery }
-public enum NotchPage { Home, Music, Ai, System }
+public enum NotchPage { Home, Music, Timer, Shelf, Ai, System }
 public enum MusicStyle { Cover, Cassette }
+public enum PomodoroStyle { Blocks, Wheel }
+public enum ShelfStyle { Bento, Classic }
+public enum AlertStyle { Card, Line }
+public enum AlertDuration { Short, Normal, Long }
+
+/// <param name="Glyph">Ikon dari huruf ikon Windows; null berarti memakai ikon asli tujuannya.</param>
+public sealed record ShortcutItem(string Name, string Target, string? Glyph = null);
 
 /// <summary>
 /// Semua pengaturan pengguna. <see cref="Normalize"/> menjaga nilainya tetap wajar.
@@ -56,6 +63,32 @@ public sealed class AppSettings
     public double? FloatingLyricsY { get; set; }
     public string MusicWebUrl { get; set; } = "";
 
+    public bool HomeWide { get; set; }
+    public ShortcutItem[] Shortcuts { get; set; } =
+    [
+        new("File", "explorer.exe", "\uE8B7"), new("Kalkulator", "calc.exe", "\uE8EF"), new("Windows", "ms-settings:", "\uE770"),
+    ];
+
+    public bool ShowTimerInBar { get; set; } = true;
+    public PomodoroStyle PomodoroStyle { get; set; } = PomodoroStyle.Blocks;
+    public int PomodoroFocus { get; set; } = 25;
+    public int PomodoroShort { get; set; } = 5;
+    public int PomodoroLong { get; set; } = 15;
+    public int PomodoroLongEvery { get; set; } = 4;
+    public bool PomodoroAutoNext { get; set; } = true;
+
+    public bool ClipboardEnabled { get; set; } = true;
+    public int ClipboardLimit { get; set; } = 30;
+    public bool ClipboardPasteOnClick { get; set; }
+    public ShelfStyle ShelfStyle { get; set; } = ShelfStyle.Bento;
+    public bool ShelfStartEmpty { get; set; }
+
+    public bool QuietMode { get; set; }
+    public AlertSound AlertSound { get; set; } = AlertSound.Bell;
+    public int AlertVolume { get; set; } = 60;
+    public AlertStyle AlertStyle { get; set; } = AlertStyle.Card;
+    public AlertDuration AlertDuration { get; set; } = AlertDuration.Normal;
+
     /// <summary>Null berarti otomatis mengikuti monitor.</summary>
     public int? Fps { get; set; }
 
@@ -69,6 +102,13 @@ public sealed class AppSettings
         if (!ScaleChoices.Contains(ScalePercent)) ScalePercent = 100;
         if (Fps is int fps && !FpsChoices.Contains(fps)) Fps = null;
         if (!AccentChoices.Contains(Accent)) Accent = AccentChoices[0];
+        Shortcuts = [.. (Shortcuts ?? []).Where(x => x is { Name.Length: > 0, Target.Length: > 0 }).Take(24)];
+        PomodoroFocus = Math.Clamp(PomodoroFocus, 5, 120);
+        PomodoroShort = Math.Clamp(PomodoroShort, 1, 60);
+        PomodoroLong = Math.Clamp(PomodoroLong, 5, 90);
+        PomodoroLongEvery = Math.Clamp(PomodoroLongEvery, 2, 8);
+        ClipboardLimit = Math.Clamp(ClipboardLimit, 5, 200);
+        AlertVolume = Math.Clamp(AlertVolume, 0, 100);
         LyricsOffsetMs = Math.Clamp(LyricsOffsetMs, -5000, 5000);
         MusicWebUrl = IsWebUrl(MusicWebUrl) ? MusicWebUrl.Trim() : "";
 

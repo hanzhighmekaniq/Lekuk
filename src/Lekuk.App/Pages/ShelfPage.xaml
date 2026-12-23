@@ -1,0 +1,41 @@
+<local:PageView x:Class="Lekuk.App.Pages.ShelfPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Lekuk.App.Ui"
+                xmlns:local="clr-namespace:Lekuk.App.Pages">
+    <Grid x:Name="Body" Margin="22,2,22,16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="TextColumn" />
+            <ColumnDefinition x:Name="Gap" Width="18" />
+            <ColumnDefinition x:Name="FileColumn" />
+        </Grid.ColumnDefinitions>
+
+        <DockPanel x:Name="TextPane">
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                <TextBox x:Name="Search" Tag="{ui:T 'Cari teks yang disalin'}" Padding="10,5" FontSize="13" AutomationProperties.Name="{ui:T 'Cari teks yang disalin'}" />
+                <Button x:Name="ClearText" Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xE74D;" Margin="4,0,0,0" ToolTip="{ui:T 'Kosongkan riwayat teks'}" AutomationProperties.Name="{ui:T 'Kosongkan riwayat teks'}" />
+            </Grid>
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="Texts" /></ScrollViewer>
+                <TextBlock x:Name="TextEmpty" Style="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="16,0" />
+            </Grid>
+        </DockPanel>
+
+        <DockPanel x:Name="FilePane" Grid.Column="2">
+            <Grid DockPanel.Dock="Top" Margin="0,0,0,8" Height="31">
+                <TextBlock Text="{ui:T 'Berkas'}" Style="{StaticResource Strong}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="AddFile" Style="{StaticResource IconButton}" Content="&#xE710;" ToolTip="{ui:T 'Pilih berkas'}" AutomationProperties.Name="{ui:T 'Pilih berkas'}" />
+                    <Button x:Name="PasteFile" Style="{StaticResource IconButton}" Content="&#xE77F;" ToolTip="{ui:T 'Tambah dari clipboard'}" AutomationProperties.Name="{ui:T 'Tambah dari clipboard'}" />
+                    <Button x:Name="ClearFiles" Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="{ui:T 'Kosongkan rak. Berkas aslinya tetap ada.'}" AutomationProperties.Name="{ui:T 'Kosongkan rak'}" />
+                </StackPanel>
+            </Grid>
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><WrapPanel x:Name="Files" /></ScrollViewer>
+                <TextBlock x:Name="FileEmpty" Style="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="16,0"
+                           Text="{ui:T 'Seret berkas atau folder ke notch untuk menyimpannya di sini.'}" />
+            </Grid>
+        </DockPanel>
+    </Grid>
+</local:PageView>
