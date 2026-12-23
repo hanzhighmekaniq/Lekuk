@@ -1,0 +1,46 @@
+<local:PageView x:Class="Lekuk.App.Pages.PrompterPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Lekuk.App.Ui"
+                xmlns:local="clr-namespace:Lekuk.App.Pages">
+    <Grid Margin="24,2,24,12">
+        <Grid x:Name="Stage">
+            <Grid.RowDefinitions>
+                <RowDefinition />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <!-- Bagian atas paling dekat dengan kamera, jadi di situlah baris yang dibaca. -->
+            <Border x:Name="Viewport" Background="Transparent" ClipToBounds="True" Margin="8,0">
+                <Canvas>
+                    <TextBlock x:Name="Script" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Fg}" TextOptions.TextHintingMode="Animated">
+                        <TextBlock.RenderTransform><TranslateTransform x:Name="Shift" /></TextBlock.RenderTransform>
+                    </TextBlock>
+                </Canvas>
+            </Border>
+            <TextBlock x:Name="Count" FontSize="96" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Fg}" IsHitTestVisible="False" />
+            <DockPanel x:Name="Controls" Grid.Row="1" Margin="0,6,0,0" LastChildFill="False">
+                <Button x:Name="Play" Style="{StaticResource PrimaryButton}" MinWidth="86" />
+                <Button x:Name="Restart" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="6,0,0,0" ToolTip="{ui:T 'Ulang dari awal'}" AutomationProperties.Name="{ui:T 'Ulang dari awal'}" />
+                <Button x:Name="Slower" Style="{StaticResource IconButton}" Content="&#xE738;" Margin="14,0,0,0" ToolTip="{ui:T 'Lebih pelan'}" AutomationProperties.Name="{ui:T 'Lebih pelan'}" />
+                <TextBlock x:Name="Speed" Style="{StaticResource Dim}" MinWidth="84" TextAlignment="Center" VerticalAlignment="Center" />
+                <Button x:Name="Faster" Style="{StaticResource IconButton}" Content="&#xE710;" ToolTip="{ui:T 'Lebih cepat'}" AutomationProperties.Name="{ui:T 'Lebih cepat'}" />
+                <Button x:Name="Smaller" Style="{StaticResource IconButton}" Content="&#xE8E7;" Margin="14,0,0,0" ToolTip="{ui:T 'Perkecil huruf'}" AutomationProperties.Name="{ui:T 'Perkecil huruf'}" />
+                <Button x:Name="Larger" Style="{StaticResource IconButton}" Content="&#xE8E8;" ToolTip="{ui:T 'Perbesar huruf'}" AutomationProperties.Name="{ui:T 'Perbesar huruf'}" />
+                <Button x:Name="Remove" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="{ui:T 'Lepas naskah'}" AutomationProperties.Name="{ui:T 'Lepas naskah'}" />
+                <Button x:Name="Edit" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE70F;" ToolTip="{ui:T 'Sunting di editor teks'}" AutomationProperties.Name="{ui:T 'Sunting di editor teks'}" />
+                <TextBlock x:Name="Left" DockPanel.Dock="Right" Style="{StaticResource Dim}" Margin="0,0,10,0" VerticalAlignment="Center" />
+            </DockPanel>
+        </Grid>
+        <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock x:Name="Heading" Style="{StaticResource Title}" HorizontalAlignment="Center" />
+            <TextBlock x:Name="Hint" Style="{StaticResource Dim}" Margin="0,4,0,16" TextWrapping="Wrap" MaxWidth="480" TextAlignment="Center" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <Button x:Name="OpenFile" Style="{StaticResource PrimaryButton}" Content="{ui:T 'Buka naskah'}" />
+                <Button x:Name="Paste" Style="{StaticResource SoftButton}" Content="{ui:T 'Tempel dari clipboard'}" Margin="8,0,0,0" />
+                <Button x:Name="Write" Style="{StaticResource SoftButton}" Content="{ui:T 'Tulis di editor teks'}" Margin="8,0,0,0" />
+            </StackPanel>
+            <TextBlock x:Name="Problem" Style="{StaticResource Dim}" Margin="0,12,0,0" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="480" TextAlignment="Center" />
+        </StackPanel>
+        <ui:UndoBar x:Name="Undo" />
+    </Grid>
+</local:PageView>

@@ -56,7 +56,10 @@ public sealed class AlertService(SettingsService settings)
         TodayChanged?.Invoke();
     }
 
-    public bool IsQuiet => settings.Current.QuietMode;
+    /// <summary>Saat naskah prompter berjalan, peringatan hanya dicatat.</summary>
+    public Func<bool> IsHeldBack { get; set; } = () => false;
+
+    public bool IsQuiet => settings.Current.QuietMode || IsHeldBack();
 
     public void Show(Alert alert)
     {

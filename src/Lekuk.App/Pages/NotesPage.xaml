@@ -1,0 +1,32 @@
+<local:PageView x:Class="Lekuk.App.Pages.NotesPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Lekuk.App.Ui"
+                xmlns:local="clr-namespace:Lekuk.App.Pages">
+    <Grid Margin="24,6,24,14">
+        <Grid x:Name="Body">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="200" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <Button x:Name="NewNote" DockPanel.Dock="Top" Style="{StaticResource SoftButton}" Content="{ui:T 'Catatan baru'}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,8,0,0"><StackPanel x:Name="List" /></ScrollViewer>
+            </DockPanel>
+            <DockPanel Grid.Column="1" Margin="14,0,0,0">
+                <DockPanel DockPanel.Dock="Bottom" Margin="4,6,0,0" Height="30">
+                    <StackPanel x:Name="Tools" DockPanel.Dock="Right" Orientation="Horizontal" />
+                    <TextBlock x:Name="Edited" Style="{StaticResource Dim}" FontSize="12.5" />
+                </DockPanel>
+                <TextBox x:Name="Editor" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MaxLength="20000"
+                         Tag="{ui:T 'Tulis catatan'}" AutomationProperties.Name="{ui:T 'Isi catatan'}" />
+            </DockPanel>
+        </Grid>
+        <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Text="{ui:T 'Belum ada catatan'}" Style="{StaticResource Title}" HorizontalAlignment="Center" />
+            <TextBlock Text="{ui:T 'Catatan tersimpan di komputer ini dan bisa ditempel di desktop.'}" Style="{StaticResource Dim}" Margin="0,4,0,14" />
+            <Button x:Name="FirstNote" Style="{StaticResource PrimaryButton}" Content="{ui:T 'Buat catatan'}" HorizontalAlignment="Center" />
+        </StackPanel>
+        <ui:UndoBar x:Name="Undo" />
+    </Grid>
+</local:PageView>

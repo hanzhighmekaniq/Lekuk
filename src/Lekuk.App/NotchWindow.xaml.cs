@@ -37,10 +37,13 @@ public partial class NotchWindow : Window
     private int _displayHz;
     private nint _hwnd, _previousWindow;
     private double _top, _scale = 1, _closedWidth, _canvasHeight;
-    private bool _typing, _restoreAfterAlert, _showAll;
+    private bool _typing, _restoreAfterAlert, _showAll, _heldByPage;
     private readonly Queue<Alert> _alerts = new();
     private readonly DispatcherTimer _alertTimer = new();
     private Alert? _alert;
+
+    /// <summary>Digambar di luar layar, untuk pemeriksa tampilan: pengguna tidak terganggu dan layar penuh tidak menyembunyikannya.</summary>
+    internal bool IsOffscreen { get; init; }
 
     public NotchController Controller { get; } = new();
     public NotchPage CurrentPage => _page;
@@ -84,6 +87,12 @@ public partial class NotchWindow : Window
         _app.Alerts.Raised += OnAlert;
         _app.PasteIntoPrevious = PasteIntoPrevious;
         _app.FocusField = box => { BeginTyping(); box.Focus(); };
+        _app.HoldNotch = held =>
+        {
+            _heldByPage = held;
+            if (!_typing && _alert is null) { Controller.SetHeld(held, _time.Elapsed); ArmDelay(); }
+        };
+        _app.AnimationFps = () => EffectiveFps;
         _alertTimer.Tick += (_, _) => OnAlertTimeout();
         InitializeShortcuts();
 
@@ -183,7 +192,7 @@ public partial class NotchWindow : Window
         _monitor = DisplayInfo.Primary();
         _displayHz = DisplayInfo.RefreshRate(_monitor.Device);
         double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        int x = _monitor.Left + (int)Math.Round((_monitor.Width - Width * dpi) / 2);
+        int x = IsOffscreen ? -20000 : _monitor.Left + (int)Math.Round((_monitor.Width - Width * dpi) / 2);
         OverlayWindow.MoveTopmost(_hwnd, x, _monitor.Top);
         UpdateIdle();
     }
@@ -222,6 +231,7 @@ public partial class NotchWindow : Window
 
     private void OnFullscreen()
     {
+        if (IsOffscreen) return;
         TakeVolumeKeys();
         if (_app.IsFullscreen)
         {
@@ -429,7 +439,7 @@ public partial class NotchWindow : Window
         _alertTimer.Stop();
         _app.Alerts.Finished();
         _restoreAfterAlert = true;
-        Controller.SetHeld(false, _time.Elapsed);
+        Controller.SetHeld(_heldByPage, _time.Elapsed);
     }
 
     private void ShowNormal()
@@ -530,7 +540,7 @@ public partial class NotchWindow : Window
         Application.Current.Resources["KeyboardMode"] = false;
         OverlayWindow.SetActivatable(_hwnd, false);
         if (restore && IsActive) OverlayWindow.Activate(_previousWindow);
-        Controller.SetHeld(false, _time.Elapsed);
+        Controller.SetHeld(_heldByPage, _time.Elapsed);
         ArmDelay();
     }
 

@@ -16,23 +16,31 @@ public static class GlobalKeys
     [DllImport("user32.dll")] private static extern bool UnregisterHotKey(nint hwnd, int id);
 }
 
-/// <summary>Memberi tahu saat Caps Lock ditekan. Tombol lain tidak dibaca lebih jauh dan tidak dicatat.</summary>
-public static class CapsLockWatch
+/// <summary>
+/// Memberi tahu tombol yang ditekan, untuk Caps Lock dan pratinjau Spasi. Tidak ada tombol yang disimpan atau dicatat,
+/// dan berbeda dari pengait keyboard, cara ini tidak pernah memperlambat ketikan.
+/// </summary>
+public static class RawKeys
 {
     public const int Message = 0x00FF; // WM_INPUT
-    private const int CapsLock = 0x14;
+    public const int CapsLock = 0x14, Escape = 0x1B, Space = 0x20, PageUp = 0x21, Down = 0x28;
 
     public static bool Start(nint hwnd) => Register(hwnd, 0x100); // tetap menerima saat aplikasi lain aktif
     public static void Stop() => Register(0, 0x1);
 
-    /// <returns>Benar bila pesan ini adalah pelepasan tombol Caps Lock.</returns>
-    public static bool IsReleased(nint lParam)
+    /// <returns>Salah bila pesannya bukan dari keyboard.</returns>
+    public static bool Read(nint lParam, out int key, out bool down)
     {
         int header = Marshal.SizeOf<RAWINPUTHEADER>(), size = Marshal.SizeOf<RAWINPUT>();
-        return GetRawInputData(lParam, 0x10000003, out var input, ref size, header) > 0 && input.Header.Type == 1 && input.Key == CapsLock && (input.Flags & 1) == 1;
+        bool ok = GetRawInputData(lParam, 0x10000003, out var input, ref size, header) > 0 && input.Header.Type == 1;
+        (key, down) = (input.Key, (input.Flags & 1) == 0);
+        return ok;
     }
 
-    public static bool IsOn() => (GetKeyState(CapsLock) & 1) == 1;
+    public static bool IsCapsLockOn() => (GetKeyState(CapsLock) & 1) == 1;
+
+    /// <summary>Ctrl, Shift, Alt, atau tombol Windows sedang ditahan.</summary>
+    public static bool HasModifier() => new[] { 0x10, 0x11, 0x12, 0x5B, 0x5C }.Any(key => GetAsyncKeyState(key) < 0);
 
     private static bool Register(nint hwnd, uint flags)
     {
@@ -46,6 +54,7 @@ public static class CapsLockWatch
     [DllImport("user32.dll")] private static extern bool RegisterRawInputDevices(ref RAWINPUTDEVICE device, uint count, int size);
     [DllImport("user32.dll")] private static extern int GetRawInputData(nint handle, uint command, out RAWINPUT data, ref int size, int header);
     [DllImport("user32.dll")] private static extern short GetKeyState(int key);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
 }
 
 /// <summary>

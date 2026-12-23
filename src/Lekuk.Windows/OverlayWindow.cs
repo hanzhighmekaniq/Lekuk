@@ -20,6 +20,32 @@ public static class OverlayWindow
     public static void MoveTopmost(nint hwnd, int x, int y) =>
         SetWindowPos(hwnd, -1, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
 
+    /// <summary>Memindahkan jendela tanpa mengubah urutannya.</summary>
+    public static void Move(nint hwnd, int x, int y) => SetWindowPos(hwnd, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+
+    public static (int X, int Y) Position(nint hwnd) => GetWindowRect(hwnd, out var r) ? (r.Left, r.Top) : default;
+
+    public static void SetTopmost(nint hwnd, bool on) => SetWindowPos(hwnd, on ? -1 : -2, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+
+    /// <summary>Menaruh jendela di bawah semua jendela lain, tepat di atas desktop.</summary>
+    public static void SendToBottom(nint hwnd) => SetWindowPos(hwnd, 1, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+
+    /// <summary>Dipakai pada WM_WINDOWPOSCHANGING: apa pun yang mengubah urutannya, jendela tetap paling bawah.</summary>
+    public static void KeepAtBottom(nint windowPos)
+    {
+        var p = Marshal.PtrToStructure<WINDOWPOS>(windowPos);
+        if ((p.Flags & SWP_NOZORDER) != 0) return;
+        p.After = 1;
+        Marshal.StructureToPtr(p, windowPos, false);
+    }
+
+    /// <summary>Sudut membulat dan bayangan bawaan Windows 11; di Windows 10 tidak berpengaruh.</summary>
+    public static void RoundCorners(nint hwnd)
+    {
+        int round = 2;
+        DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
+    }
+
     public static nint Foreground() => GetForegroundWindow();
     public static void Activate(nint hwnd) { if (hwnd != 0) SetForegroundWindow(hwnd); }
 
@@ -29,7 +55,11 @@ public static class OverlayWindow
         SetWindowLongPtr(hwnd, GWL_EXSTYLE, (nint)(on ? style | flags : style & ~flags));
     }
 
-    private const uint SWP_NOSIZE = 0x1, SWP_NOACTIVATE = 0x10;
+    private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
+    [StructLayout(LayoutKind.Sequential)] private struct WINDOWPOS { public nint Window, After; public int X, Y, Width, Height; public uint Flags; }
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out RECT rect);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, int attribute, ref int value, int size);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32.dll")] private static extern nint GetWindowLongPtr(nint hwnd, int index);

@@ -242,6 +242,24 @@ Yang perlu diketahui:
 
 Belum diuji: jawaban dari model sungguhan, karena butuh API key berbayar milik pengguna.
 
+- [x] Tahap 10: widget desktop, catatan, prompter, layar siaga, wallpaper, pratinjau Spasi, Kamera Warna (328 tes lulus)
+
+Widget: 16 jenis dalam empat ukuran, bisa digeser, dirapikan ke kisi, dikunci, diwarnai, dan ditaruh di belakang atau di depan jendela lain.
+Catatan di widget dan di halaman Catatan memakai data yang sama. Wallpaper digambar sendiri (gradasi, abstrak, foto, pola) tanpa internet.
+
+Diuji di aplikasi asli: widget berada di bawah semua jendela dan di atas desktop; posisi di luar layar dibetulkan; monitor yang dilepas tetap
+diingat; posisi dan isi catatan kembali setelah dijalankan ulang. Wallpaper dipasang lalu dipulihkan, dan keadaan Windows dibandingkan sebelum
+dan sesudahnya: berkas, gaya, dan daftar gambar terbaru sama persis. CPU diam 0,00% satu inti setelah menit pertama.
+
+Yang perlu diketahui:
+- Memasang wallpaper menggeser daftar "gambar terbaru" di Pengaturan Windows. Lekuk menyimpan daftar itu dan mengembalikannya saat dipulihkan.
+- Pembaca PDF Windows memakai Direct3D, dan driver AMD di komputer ini gagal saat dibongkar di akhir proses. Lekuk mengakhiri prosesnya
+  sendiri setelah semua data tersimpan.
+- Pratinjau Spasi membaca tombol lewat raw input, bukan penangkap tombol global, jadi tidak memperlambat ketikan. Kamera hanya menyala setelah
+  diminta dan mati saat halamannya ditinggalkan. Gambarnya tidak disimpan.
+
+Belum diuji: kamera sungguhan; suara Bahasa Indonesia (belum terpasang di komputer ini); widget di monitor kedua.
+
 ## Sumber
 
 - Claude Code hooks: https://code.claude.com/docs/en/hooks
@@ -260,3 +278,7 @@ Belum diuji: jawaban dari model sungguhan, karena butuh API key berbayar milik p
 - OpenAI Responses API: https://developers.openai.com/api/docs/guides/streaming-responses
 - Gemini Interactions API: https://ai.google.dev/gemini-api/docs/streaming
 - OpenRouter: https://openrouter.ai/docs/api-reference/streaming
+- Wallpaper per monitor: https://learn.microsoft.com/windows/win32/api/shobjidl_core/nn-shobjidl_core-idesktopwallpaper
+- Raw input: https://learn.microsoft.com/windows/win32/inputdev/about-raw-input
+- Pembaca PDF Windows: https://learn.microsoft.com/uwp/api/windows.data.pdf
+- Ruang warna OKLab: https://bottosson.github.io/posts/oklab/

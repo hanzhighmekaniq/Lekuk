@@ -32,6 +32,8 @@ public sealed class AppServices : IDisposable
         Apps = new();
         Data = new(Path.Combine(folder, "data.db"));
         Tasks = new(Settings, Alerts, Data);
+        Notes = new(Data);
+        Battery = new(Data);
         Water = new(Settings, Alerts, Data);
         Reminders = new(Alerts, folder);
         Weather = new(Settings, Http, folder);
@@ -45,6 +47,10 @@ public sealed class AppServices : IDisposable
         Capture = new(Settings, Alerts, Shelf);
         Chat = new(Settings, Secrets, Alerts, folder == DefaultFolder ? null : Environment.GetEnvironmentVariable("LEKUK_AI")) { OpenPage = () => OpenPage(NotchPage.Chat) };
         Search = new(this);
+        Wallpaper = new(Settings, folder);
+        Prompter = new(Shelf, folder);
+        Alerts.IsHeldBack = () => Prompter.IsRunning;
+        Preview = new(this);
         _timer.Tick += (_, _) => { Schedule(); OnTick(); };
     }
 
@@ -62,6 +68,9 @@ public sealed class AppServices : IDisposable
     public Store Data { get; }
     public TaskService Tasks { get; }
     public WaterService Water { get; }
+    public NoteService Notes { get; }
+    public BatteryService Battery { get; }
+    public ForegroundWatch Foreground { get; } = new();
     public ReminderService Reminders { get; }
     public WeatherService Weather { get; }
     public PrayerService Prayer { get; }
@@ -74,12 +83,20 @@ public sealed class AppServices : IDisposable
     public CaptureService Capture { get; }
     public SearchService Search { get; }
     public ChatService Chat { get; }
+    public WallpaperService Wallpaper { get; }
+    public PrompterService Prompter { get; }
+    public PreviewService Preview { get; }
     public SystemStats Stats { get; } = new();
 
     /// <summary>Menempel clipboard ke aplikasi yang dipakai pengguna sebelum menyentuh notch.</summary>
     public Action PasteIntoPrevious { get; set; } = () => { };
 
     public Action CloseNotch { get; set; } = () => { };
+    /// <summary>Menahan notch tetap terbuka selama halamannya dipakai tanpa mouse, misalnya saat prompter berjalan.</summary>
+    public Action<bool> HoldNotch { get; set; } = _ => { };
+    /// <summary>FPS animasi yang berlaku sekarang.</summary>
+    public Func<int> AnimationFps { get; set; } = () => 60;
+    public Action ShowStandby { get; set; } = () => { };
     public Action<NotchPage> OpenPage { get; set; } = _ => { };
 
     /// <summary>Memindahkan ketikan ke kolom di halaman notch.</summary>
@@ -134,6 +151,8 @@ public sealed class AppServices : IDisposable
         Hud.Tick(Stats.Power);
         Notices.Tick(now);
         Prayer.Tick(DateTimeOffset.Now);
+        Battery.Tick(now, Stats.Power.Percent, Stats.Power.PluggedIn);
+        Wallpaper.Tick(now);
         Tick?.Invoke();
     }
 
@@ -163,6 +182,8 @@ public sealed class AppServices : IDisposable
         Shelf.Dispose();
         Input.Dispose();
         Chat.Dispose();
+        Foreground.Dispose();
+        Prompter.Dispose();
         System.Dispose();
         Prayer.StopSound();
         Settings.Flush();

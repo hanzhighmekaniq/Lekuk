@@ -10,6 +10,7 @@ using Lekuk.Core.Chat;
 using Lekuk.Core.Control;
 using Lekuk.Core.Daily;
 using Lekuk.Core.Media;
+using Lekuk.Core.Widgets;
 
 namespace Lekuk.App;
 
@@ -24,7 +25,7 @@ public static class Diagnostics
             Directory.CreateDirectory(folder);
             var app = App.CreateServices(folder);
             app.Settings.Update(s => s.LyricsOnline = false); // data contoh tidak boleh memicu jaringan
-            var window = new NotchWindow(app);
+            var window = new NotchWindow(app) { IsOffscreen = mode == "--snapshot" };
             window.Show();
             app.StartClock();
             await Task.Delay(1200);
@@ -60,18 +61,17 @@ public static class Diagnostics
         await Page(NotchPage.Control, "kecil");
         app.Settings.Update(s => s.ControlSize = ControlSize.Large);
         await Page(NotchPage.Control, "besar");
-        window.SelectPage(NotchPage.Control);
-        window.PageHost.Children.OfType<Pages.ControlPage>().Single().ShowPower(true);
+        Find<Pages.ControlPage>(NotchPage.Control).ShowPower(true);
         await Page(NotchPage.Control, "daya");
         await app.Search.PrepareAsync();
-        window.SelectPage(NotchPage.Search);
         foreach (var (text, kind) in new[] { ("kal", "hasil"), ("15% dari 80rb", "hitung") })
         {
-            window.PageHost.Children.OfType<Pages.SearchPage>().Single().Search(text);
+            if (!Wanted($"Search-{kind}")) continue;
+            Find<Pages.SearchPage>(NotchPage.Search).Search(text);
             await Task.Delay(700);
             await Page(NotchPage.Search, kind);
         }
-        var chat = (Pages.ChatPage)window.PageHost.Children.OfType<Pages.ChatPage>().Single();
+        var chat = Find<Pages.ChatPage>(NotchPage.Chat);
         SampleData.Chat(app, answered: false);
         await Page(NotchPage.Chat, "menunggu");
         SampleData.Chat(app, answered: true);
@@ -85,6 +85,13 @@ public static class Diagnostics
         app.Chat.Use(ChatProvider.Gemini);
         await Page(NotchPage.Chat, "model-tanpa-kunci");
         app.Chat.Use(ChatProvider.Claude);
+        app.Prompter.Set(SampleData.Script);
+        await Page(NotchPage.Prompter, "naskah");
+        if (Wanted("Color-hidup"))
+        {
+            Find<Pages.ColorPage>(NotchPage.Color).ShowSample(SampleData.Camera());
+            await Page(NotchPage.Color, "hidup");
+        }
         app.Hud.Show(HudService.Volume(app.System.Audio));
         await Page(NotchPage.System, "indikator");
         await Page(NotchPage.Calendar, "pekan");
@@ -95,13 +102,13 @@ public static class Diagnostics
         app.Timers.Change((s, t) => { s.Pomodoro.Phase = Core.Time.PomodoroPhase.Focus; s.Pomodoro.FocusDone = 2; s.Pomodoro.Clock.Start(t); s.Pomodoro.Clock.EndsAt = t.AddMinutes(16.4); });
         foreach (var (tab, kind) in new[] { ("PomodoroTab", "pomodoro"), ("StopwatchTab", "stopwatch") })
         {
-            window.SelectPage(NotchPage.Timer);
+            var timer = Find<Pages.TimerPage>(NotchPage.Timer);
             app.Timers.Change((s, t) => { if (kind == "stopwatch") { s.Stopwatch.Before = TimeSpan.FromSeconds(95.4); s.Stopwatch.Laps = [TimeSpan.FromSeconds(31.2), TimeSpan.FromSeconds(64.8)]; } });
-            ((System.Windows.Controls.RadioButton)((FrameworkElement)window.PageHost.Children.OfType<Pages.TimerPage>().Single()).FindName(tab)).IsChecked = true;
+            ((System.Windows.Controls.RadioButton)timer.FindName(tab)).IsChecked = true;
             await Page(NotchPage.Timer, kind);
         }
         app.Settings.Update(s => (s.PomodoroStyle, s.ShelfStyle, s.AlertVolume) = (PomodoroStyle.Wheel, ShelfStyle.Classic, 0));
-        ((System.Windows.Controls.RadioButton)((FrameworkElement)window.PageHost.Children.OfType<Pages.TimerPage>().Single()).FindName("PomodoroTab")).IsChecked = true;
+        ((System.Windows.Controls.RadioButton)Find<Pages.TimerPage>(NotchPage.Timer).FindName("PomodoroTab")).IsChecked = true;
         await Page(NotchPage.Timer, "roda");
         await Page(NotchPage.Shelf, "klasik");
 
@@ -146,6 +153,8 @@ public static class Diagnostics
         Save(lyrics, "lirik-melayang");
         lyrics.Close();
 
+        await DeskAsync();
+        await WidgetsAsync();
         var settings = new SettingsWindow(app) { ShowActivated = false };
         settings.Show();
         for (int i = 0; i < settings.SectionCount; i++)
@@ -156,6 +165,55 @@ public static class Diagnostics
             Save(settings, $"atur-{i:00}");
         }
         settings.Close();
+
+        async Task DeskAsync()
+        {
+            if (Wanted("siaga"))
+            {
+                var standby = new StandbyWindow(app, new(-4000, 0, 1920, 1200), true) { ShowActivated = false };
+                standby.Show();
+                await Task.Delay(1300);
+                Save(standby, "siaga");
+                standby.Close();
+            }
+            foreach (string file in SampleData.Files(app))
+            {
+                string name = "lihat-" + Path.GetFileName(file).Replace('.', '-');
+                if (!Wanted(name)) continue;
+                var preview = new PreviewWindow(app, true) { Fixed = (-9000, 0) };
+                await preview.ShowAsync(file);
+                await Task.Delay(900);
+                Save(preview, name);
+                preview.Close();
+            }
+        }
+
+        async Task WidgetsAsync()
+        {
+            if (!Wanted("widget")) return;
+            SampleData.Widgets(app);
+            var all = Enum.GetValues<WidgetKind>().SelectMany(k => WidgetGrid.Sizes(k).Select(size => SampleData.Widget(app, k, size))).ToList();
+            all.AddRange(all.Where(w => WidgetGrid.TakesColor(w.Kind) && w.Size != WidgetSize.Large).Select((w, i) => w with { Color = AppSettings.CardColors[1 + i % 6] }).ToList());
+            for (int part = 0; part * 11 < all.Count; part++)
+            {
+                var panel = new System.Windows.Controls.WrapPanel { Width = 1440, Margin = new Thickness(12), VerticalAlignment = VerticalAlignment.Top };
+                foreach (var widget in all.Skip(part * 11).Take(11))
+                {
+                    var (width, height) = WidgetGrid.Size(widget.Size);
+                    var card = new Widgets.WidgetCard(app) { Width = width, Height = height, Margin = new Thickness(4), VerticalAlignment = VerticalAlignment.Top };
+                    card.Show(widget);
+                    panel.Children.Add(card);
+                }
+                var sheet = new Window { WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false, Left = -9000, Top = 0, Width = 1464, SizeToContent = SizeToContent.Height, Content = panel, ResizeMode = ResizeMode.NoResize, Background = new LinearGradientBrush(Color.FromRgb(0x6B, 0x84, 0xA3), Color.FromRgb(0x47, 0x5A, 0x78), 60) };
+                sheet.SetResourceReference(System.Windows.Controls.Control.FontFamilyProperty, "TextFont");
+                sheet.Show();
+                await Task.Delay(900);
+                foreach (var card in panel.Children.OfType<Widgets.WidgetCard>()) card.View!.Refresh();
+                await Task.Delay(500);
+                Save(sheet, $"widget-{part + 1}");
+                sheet.Close();
+            }
+        }
 
         async Task OverlayAsync(BitmapSource image)
         {
@@ -174,6 +232,12 @@ public static class Diagnostics
             overlay.End(new(520, 330));
             File.WriteAllText(Path.Combine(folder, "tangkap.txt"), $"{chosen}");
             overlay.Close();
+        }
+
+        TPage Find<TPage>(NotchPage page) where TPage : FrameworkElement
+        {
+            window.SelectPage(page);
+            return window.PageHost.Children.OfType<TPage>().Single();
         }
 
         bool Wanted(string name) => only.Length == 0 || only.Any(name.Contains);
@@ -316,6 +380,9 @@ internal static class SampleData
             b.Add(new("Cari ide kado"), now);
             b.SetDone(b.Add(new("Balas email Rani"), now), true, now);
         });
+        app.Notes.Change((b, t) => b.Add("Belanja mingguan\n\nBeras 5 kg\nTelur\nSusu dan roti\nSabun cuci piring\n\nCek harga minyak dulu sebelum ke pasar.", t.AddDays(-1)));
+        app.Notes.Change((b, t) => b.Add("Ide konten: rekam cara merapikan meja kerja", t.AddDays(-9)));
+        app.Notes.Change((b, t) => b.Add("Nomor ruang rapat\nMelati 021, Kenanga 034", t));
         string file = Path.Combine(app.Folder, "contoh.ics");
         string Event(string title, DateTime start, double hours, string extra = "") =>
             $"BEGIN:VEVENT\r\nUID:{title}\r\nDTSTART:{start:yyyyMMddTHHmmss}\r\nDTEND:{start.AddHours(hours):yyyyMMddTHHmmss}\r\nSUMMARY:{title}\r\n{extra}END:VEVENT\r\n";
@@ -349,6 +416,81 @@ internal static class SampleData
         app.Weather.Set(new(DateTimeOffset.Now, "Jakarta", 28.4, 32.1, 84, 9, Sky.PartlyCloudy, true,
             [.. Enumerable.Range(0, 24).Select(i => new HourForecast(hour.AddHours(i), 28 - i % 5, skies[i % 8], i % 2 == 0, i * 13 % 90))],
             [.. Enumerable.Range(0, 7).Select(i => new DayForecast(now.Date.AddDays(i), 32 - i % 3, 24 - i % 2, skies[(i + 1) % 8], i * 17 % 95, now.Date.AddHours(5.6), now.Date.AddHours(18.1)))], 25200));
+    }
+
+    public const string Script = """
+        Selamat pagi semuanya. Terima kasih sudah bergabung.
+
+        Hari ini saya akan menunjukkan tiga hal: apa yang sudah selesai pekan ini, apa yang masih kami kerjakan, dan bantuan apa yang kami butuhkan dari tim lain.
+
+        Kita mulai dari yang sudah selesai. Halaman pembayaran yang baru sudah dipakai semua pelanggan sejak hari Senin, dan waktu tunggunya turun dari empat detik menjadi satu detik.
+        """;
+
+    /// <summary>Gambar buatan pengganti kamera: benda jingga di atas meja.</summary>
+    public static Lekuk.Windows.CameraFrame Camera()
+    {
+        const int width = 640, height = 426;
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0xCF, 0xD6, 0xDC), Color.FromRgb(0x8C, 0x96, 0xA0), 90), null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x7A, 0x5A, 0x40)), null, new Rect(0, 300, width, 126));
+            dc.DrawEllipse(new RadialGradientBrush(Color.FromRgb(0xFF, 0x9A, 0x2E), Color.FromRgb(0xD9, 0x68, 0x0C)), null, new Point(320, 220), 120, 116);
+        }
+        var image = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        image.Render(visual);
+        return new(width, height, Images.Pixels(image));
+    }
+
+    public static string[] Files(AppServices app)
+    {
+        string folder = Path.GetFullPath(Path.Combine(app.Folder, "contoh"));
+        Directory.CreateDirectory(folder);
+        string At(string name) => Path.Combine(folder, name);
+        File.WriteAllText(At("catatan.txt"), Script + "\n\n" + Script);
+        File.WriteAllText(At("baca.md"), "# Lekuk\n\nNotch interaktif untuk **Windows**.\n\n## Menjalankan\n\n```powershell\ndotnet run --project src/Lekuk.App\n```\n\n- Halaman bisa diurutkan\n- Widget di desktop\n\nLihat [dokumentasi](https://contoh.id).");
+        File.WriteAllText(At("kode.cs"), string.Join('\n', Enumerable.Range(1, 40).Select(i => i % 8 == 0 ? "" : $"    var nilai{i} = Hitung({i}, \"baris contoh nomor {i}\"); // keterangan singkat")));
+        File.WriteAllBytes(At("foto.png"), Cover());
+        File.WriteAllBytes(At("nada.wav"), Tones.Create(AlertSound.Rise, 0));
+        File.WriteAllBytes(At("data.bin"), [0, 1, 2, 3, 0, 9]);
+        File.Delete(At("arsip.zip"));
+        using (var zip = System.IO.Compression.ZipFile.Open(At("arsip.zip"), System.IO.Compression.ZipArchiveMode.Create))
+            foreach (string name in new[] { "catatan.txt", "baca.md", "kode.cs" }) { using var entry = new StreamWriter(zip.CreateEntry("proyek/" + name).Open()); entry.Write(File.ReadAllText(At(name))); }
+        // PDF terkecil yang sah: dua halaman dengan satu baris teks.
+        string[] objects =
+        [
+            "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Count 2/Kids[3 0 R 4 0 R]>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 5 0 R/Resources<</Font<</F 6 0 R>>>>>>",
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 5 0 R/Resources<</Font<</F 6 0 R>>>>>>", "<</Length 58>>stream\nBT /F 30 Tf 70 740 Td (Laporan contoh, satu baris.) Tj ET     \nendstream", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>",
+        ];
+        var pdf = new System.Text.StringBuilder("%PDF-1.4\n");
+        var offsets = new List<int>();
+        for (int i = 0; i < objects.Length; i++) { offsets.Add(pdf.Length); pdf.Append($"{i + 1} 0 obj\n{objects[i]}\nendobj\n"); }
+        int start = pdf.Length;
+        pdf.Append($"xref\n0 {objects.Length + 1}\n0000000000 65535 f \n{string.Concat(offsets.Select(o => $"{o:0000000000} 00000 n \n"))}trailer<</Size {objects.Length + 1}/Root 1 0 R>>\nstartxref\n{start}\n%%EOF");
+        File.WriteAllText(At("laporan.pdf"), pdf.ToString(), System.Text.Encoding.Latin1);
+        return [.. Directory.GetFiles(folder), folder];
+    }
+
+    public static void Widgets(AppServices app)
+    {
+        var now = DateTime.Now;
+        // Turun sejak pagi, sempat diisi, lalu ada jeda saat komputer mati.
+        app.Battery.Set([.. Enumerable.Range(0, 138).Where(i => i is < 40 or > 78).Select(i => new PowerPoint(now.AddMinutes((i - 138) * 10), i < 40 ? 92 - i : i < 100 ? 45 + (i - 78) * 2 : 89 - (i - 100) / 2, i is > 78 and < 100))]);
+        app.Stats.Set((3.4e6, 212e3));
+        string folder = Path.Combine(app.Folder, "foto");
+        Directory.CreateDirectory(folder);
+        File.WriteAllBytes(Path.Combine(folder, "contoh.png"), Cover());
+    }
+
+    public static Widget Widget(AppServices app, WidgetKind kind, WidgetSize size)
+    {
+        var widget = new Widget("contoh", kind, size, 0, 0);
+        return kind switch
+        {
+            WidgetKind.Note => widget with { Note = app.Notes.Book.Items.First(n => n.Title.StartsWith("Belanja")).Id },
+            WidgetKind.Gallery => widget with { Folder = Path.Combine(app.Folder, "foto") },
+            _ => widget,
+        };
     }
 
     public static void Chat(AppServices app, bool answered)

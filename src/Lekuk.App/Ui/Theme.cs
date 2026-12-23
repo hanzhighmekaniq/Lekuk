@@ -35,10 +35,26 @@ public static class Theme
         r["Clear"] = Brushes.Transparent;
         r["Track"] = Track;
         r["Accent"] = Accent;
+        r["AccentText"] = Frozen(Readable((Color)ColorConverter.ConvertFromString(s.Accent), IsLight));
         // Semua pilihan aksen cukup terang, jadi teks gelap paling terbaca di atasnya.
         r["OnAccent"] = Solid(0x0B, 0x0B, 0x0D);
         r["Surface"] = Surface;
         r["Panel"] = IsLight ? Solid(0xF7, 0xF7, 0xF9) : Solid(0x1A, 0x1A, 0x1D);
+    }
+
+    /// <summary>Warna aksen untuk teks: di tema terang digelapkan sampai kontrasnya minimal 4,5 : 1.</summary>
+    private static Color Readable(Color color, bool light)
+    {
+        if (!light) return color;
+        for (double k = 1; k > 0.2; k -= 0.04)
+        {
+            var dark = Color.FromRgb((byte)(color.R * k), (byte)(color.G * k), (byte)(color.B * k));
+            if (1.0 / (Luminance(dark) + 0.05) >= 4.8) return dark; // putih kebiruan panel sedikit lebih gelap dari putih
+        }
+        return color;
+
+        static double Luminance(Color c) => 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
+        static double Linear(byte v) => v / 255.0 is var x && x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
     }
 
     private static Brush Alpha(byte alpha, byte gray) => Frozen(Color.FromArgb(alpha, gray, gray, gray));

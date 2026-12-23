@@ -5,6 +5,9 @@ namespace Lekuk.Windows;
 /// <summary>Batas monitor dalam piksel fisik.</summary>
 public readonly record struct MonitorBounds(int Left, int Top, int Width, int Height, string Device);
 
+/// <summary>Bagian monitor di luar taskbar, dalam piksel fisik.</summary>
+public readonly record struct WorkArea(string Device, int Left, int Top, int Width, int Height, double Scale, bool IsPrimary);
+
 public static class DisplayInfo
 {
     public static MonitorBounds Primary() => Read(MonitorFromPoint(default, 1));
@@ -16,6 +19,21 @@ public static class DisplayInfo
     {
         var found = new List<MonitorBounds>();
         EnumDisplayMonitors(0, 0, (monitor, _, _, _) => { found.Add(Read(monitor)); return true; }, 0);
+        return found;
+    }
+
+    public static IReadOnlyList<WorkArea> WorkAreas()
+    {
+        var found = new List<WorkArea>();
+        EnumDisplayMonitors(0, 0, (monitor, _, _, _) =>
+        {
+            var info = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>(), szDevice = "" };
+            if (!GetMonitorInfo(monitor, ref info)) return true;
+            double scale = GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 ? dpi / 96.0 : 1;
+            RECT r = info.rcWork;
+            found.Add(new(info.szDevice, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, scale, (info.dwFlags & 1) != 0));
+            return true;
+        }, 0);
         return found;
     }
 
@@ -93,6 +111,7 @@ public static class DisplayInfo
         public uint dmPanningWidth, dmPanningHeight;
     }
 
+    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(nint monitor, int type, out uint x, out uint y);
     private delegate bool MonitorProc(nint monitor, nint dc, nint rect, nint data);
     [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(nint dc, nint clip, MonitorProc proc, nint data);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT at);

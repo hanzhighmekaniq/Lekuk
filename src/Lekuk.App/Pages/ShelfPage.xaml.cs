@@ -68,13 +68,16 @@ public partial class ShelfPage : PageView
         remove.HorizontalAlignment = HorizontalAlignment.Right;
         remove.VerticalAlignment = VerticalAlignment.Top;
         remove.Visibility = Visibility.Collapsed;
+        var look = Make.IconButton("\uE890", T("Lihat"), () => App.Preview.Show(path), true);
+        (look.HorizontalAlignment, look.VerticalAlignment, look.Visibility) = (HorizontalAlignment.Left, VerticalAlignment.Top, Visibility.Collapsed);
         var grid = new Grid();
         grid.Children.Add(stack);
+        grid.Children.Add(look);
         grid.Children.Add(remove);
         var tile = Make.Clickable(grid, () => Shell.Open(path));
         (tile.Width, tile.MinHeight, tile.Padding, tile.Margin) = (84, 96, new Thickness(0), new Thickness(0, 0, 4, 4));
-        tile.MouseEnter += (_, _) => remove.Visibility = Visibility.Visible;
-        tile.MouseLeave += (_, _) => remove.Visibility = Visibility.Collapsed;
+        tile.MouseEnter += (_, _) => look.Visibility = remove.Visibility = Visibility.Visible;
+        tile.MouseLeave += (_, _) => look.Visibility = remove.Visibility = Visibility.Collapsed;
         MakeFile(tile, path);
         return tile;
     }
@@ -89,10 +92,12 @@ public partial class ShelfPage : PageView
         main.Children.Add(name);
         var remove = Make.IconButton("\uE711", T("Lepas dari rak"), () => App.Shelf.RemoveFile(path), true);
         remove.Visibility = Visibility.Hidden;
-        var row = Make.Row(main, () => Shell.Open(path), remove);
+        var look = Make.IconButton("\uE890", T("Lihat"), () => App.Preview.Show(path), true);
+        look.Visibility = Visibility.Hidden;
+        var row = Make.Row(main, () => Shell.Open(path), look, remove);
         row.Width = 176;
-        row.MouseEnter += (_, _) => remove.Visibility = Visibility.Visible;
-        row.MouseLeave += (_, _) => remove.Visibility = Visibility.Hidden;
+        row.MouseEnter += (_, _) => look.Visibility = remove.Visibility = Visibility.Visible;
+        row.MouseLeave += (_, _) => look.Visibility = remove.Visibility = Visibility.Hidden;
         MakeFile(row, path);
         return row;
     }

@@ -67,6 +67,13 @@ public sealed class ShelfService : IDisposable
     public void ClearFiles() { Files.Paths.Clear(); SaveFiles(); }
 
     /// <summary>Menambahkan berkas yang disalin di Explorer, atau alamat berkas dalam teks clipboard.</summary>
+    /// <summary>Teks di clipboard, atau null.</summary>
+    public string? ReadText()
+    {
+        try { return Clipboard.ContainsText() ? Clipboard.GetText() : null; }
+        catch (System.Runtime.InteropServices.COMException) { return null; } // clipboard sedang dipakai aplikasi lain
+    }
+
     public int AddFromClipboard()
     {
         try

@@ -15,6 +15,7 @@ public static class PageCatalog
         new(NotchPage.Music, "Musik", "\uE8D6", a => new MusicPage(a)),
         new(NotchPage.Timer, "Waktu", "\uE916", a => new TimerPage(a)),
         new(NotchPage.Tasks, "Tugas", "\uE9D5", a => new TasksPage(a)),
+        new(NotchPage.Notes, "Catatan", "\uE70B", a => new NotesPage(a)),
         new(NotchPage.Calendar, "Kalender", "\uE787", a => new CalendarPage(a)),
         new(NotchPage.Water, "Air minum", "\uEB42", a => new WaterPage(a)),
         new(NotchPage.Shelf, "Rak", "\uE8C8", a => new ShelfPage(a)),
@@ -23,6 +24,8 @@ public static class PageCatalog
         new(NotchPage.Reminders, "Pengingat", "\uEA8F", a => new RemindersPage(a)),
         new(NotchPage.Notifications, "Notifikasi", "\uE91C", a => new NotificationsPage(a)),
         new(NotchPage.Money, "Keuangan", "\uE8C7", a => new MoneyPage(a)),
+        new(NotchPage.Prompter, "Prompter", "\uE8E4", a => new PrompterPage(a)),
+        new(NotchPage.Color, "Kamera Warna", "\uE790", a => new ColorPage(a)),
         new(NotchPage.Ai, "AI coding", "\uE943", a => new AiPage(a)),
         new(NotchPage.System, "Sistem", "\uE9D9", a => new SystemPage(a)),
     ];

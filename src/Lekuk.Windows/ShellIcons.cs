@@ -26,6 +26,13 @@ public static class ShellIcons
         }
     }
 
+    /// <summary>Nama jenis berkas seperti di Explorer, dalam bahasa Windows.</summary>
+    public static string TypeName(string path)
+    {
+        var info = new SHFILEINFO { Name = "", Type = "" };
+        return SHGetFileInfo(path, 0, ref info, Marshal.SizeOf<SHFILEINFO>(), 0x400) != 0 ? info.Type : "";
+    }
+
     internal static IconPixels? Pixels(nint bitmap)
     {
         if (GetObject(bitmap, Marshal.SizeOf<BITMAP>(), out var info) == 0) return null;
@@ -56,6 +63,9 @@ public static class ShellIcons
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHCreateItemFromParsingName(string path, nint context, in Guid id, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory? item);
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SHFILEINFO { public nint Icon; public int Index; public uint Attributes; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] public string Type; }
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern nint SHGetFileInfo(string path, uint attributes, ref SHFILEINFO info, int size, uint flags);
     [DllImport("gdi32.dll")] private static extern int GetObject(nint handle, int size, out BITMAP info);
     [DllImport("gdi32.dll")] private static extern int GetDIBits(nint dc, nint bitmap, uint start, uint lines, byte[] data, ref BITMAPINFOHEADER info, uint usage);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint handle);

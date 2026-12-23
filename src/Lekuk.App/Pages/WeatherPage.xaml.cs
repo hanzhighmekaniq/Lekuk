@@ -74,7 +74,7 @@ public partial class WeatherPage : PageView
         static string Rain(int? chance) => chance is int c && c >= 10 ? $"{c}%" : "";
     }
 
-    private static StackPanel Cell(string title, Sky sky, bool isDay, string temperature, string rain, string tip)
+    internal static StackPanel Cell(string title, Sky sky, bool isDay, string temperature, string rain, string tip)
     {
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Background = System.Windows.Media.Brushes.Transparent, ToolTip = rain.Length > 0 ? T("{0}, kemungkinan hujan {1}", tip, rain) : tip };
         stack.Children.Add(Center(Make.Text(title, "Dim", 12)));

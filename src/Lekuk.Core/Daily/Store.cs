@@ -17,6 +17,11 @@ public sealed class Store : IDisposable
         CREATE TABLE money(id INTEGER PRIMARY KEY, at TEXT NOT NULL, cents INTEGER NOT NULL, category TEXT NOT NULL, note TEXT NOT NULL);
         CREATE INDEX money_at ON money(at);
         """,
+        """
+        CREATE TABLE note(id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, updated TEXT NOT NULL);
+        CREATE TABLE power(at TEXT NOT NULL, percent INTEGER NOT NULL, plugged INTEGER NOT NULL);
+        CREATE INDEX power_at ON power(at);
+        """,
     ];
 
     private readonly SqliteConnection _db;

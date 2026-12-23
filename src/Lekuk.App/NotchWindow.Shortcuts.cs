@@ -45,6 +45,10 @@ public partial class NotchWindow
                 if (Controller.IsOpen) ((ControlPage)View(NotchPage.Control)).ShowPower(true);
                 break;
             case HotkeyAction.LockScreen: PowerActions.Lock(); break;
+            case HotkeyAction.Prompter:
+                if (!Controller.IsOpen || _page != NotchPage.Prompter) OpenPage(NotchPage.Prompter);
+                _app.Prompter.Toggle();
+                break;
         }
     }
 

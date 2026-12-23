@@ -23,6 +23,10 @@ public sealed class TrayIcon : IDisposable
         var quiet = new Forms.ToolStripMenuItem(T("Mode tenang"), null, (_, _) => settings.Update(s => s.QuietMode = !s.QuietMode));
         menu.Opening += (_, _) => quiet.Checked = settings.Current.QuietMode;
         menu.Items.Add(quiet);
+        var widgets = new Forms.ToolStripMenuItem(T("Tampilkan widget"), null, (_, _) => Widgets.WidgetHost.Enable(app, !settings.Current.WidgetsOn));
+        menu.Opening += (_, _) => widgets.Checked = settings.Current.WidgetsOn;
+        menu.Items.Add(widgets);
+        menu.Items.Add(T("Layar siaga"), null, (_, _) => app.ShowStandby());
 
         var trigger = new Forms.ToolStripMenuItem(T("Buka dengan"));
         AddChoice(trigger, T("Arahkan mouse"), () => settings.Current.Trigger == NotchTrigger.Hover,

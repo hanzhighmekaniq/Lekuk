@@ -1,6 +1,8 @@
 using Lekuk.Core.Chat;
 using Lekuk.Core.Control;
 using Lekuk.Core.Daily;
+using Lekuk.Core.Desk;
+using Lekuk.Core.Widgets;
 
 namespace Lekuk.Core;
 
@@ -8,7 +10,7 @@ public enum NotchTheme { Windows, Dark, Light }
 public enum NotchStyle { Attached, Floating }
 public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram, Tasks, Water }
 public enum StatusRing { None, Battery, Water, Tasks }
-public enum NotchPage { Home, Control, Search, Chat, Music, Timer, Tasks, Calendar, Water, Shelf, Prayer, Weather, Reminders, Notifications, Money, Ai, System }
+public enum NotchPage { Home, Control, Search, Chat, Music, Timer, Tasks, Notes, Calendar, Water, Shelf, Prayer, Weather, Reminders, Notifications, Money, Prompter, Color, Ai, System }
 public enum MusicStyle { Cover, Cassette }
 public enum PomodoroStyle { Blocks, Wheel }
 public enum ShelfStyle { Bento, Classic }
@@ -34,6 +36,9 @@ public sealed class AppSettings
     public static readonly int[] ScaleChoices = [100, 115, 130, 150];
     public static readonly int[] FpsChoices = [30, 60, 120, 144];
     public static readonly string[] AccentChoices = ["#34C759", "#0A84FF", "#FF9F0A", "#FF6482", "#BF5AF2"];
+    /// <summary>Semuanya cukup terang untuk teks gelap.</summary>
+    public static readonly string[] CardColors = ["", "#FFD666", "#FFB37A", "#FF9BAE", "#D3A6FF", "#8FC4FF", "#8FE0B0"];
+    public const int MaxWidgets = 24;
 
     public AppLanguage Language { get; set; } = AppLanguage.Indonesian;
 
@@ -172,6 +177,45 @@ public sealed class AppSettings
     /// <summary>Petunjuk tambahan yang ikut dikirim ke AI.</summary>
     public string ChatInstructions { get; set; } = "";
 
+    public bool WidgetsOn { get; set; }
+    public Widget[] Widgets { get; set; } = [];
+    public int WidgetOpacity { get; set; } = 90;
+    public bool WidgetsOnTop { get; set; }
+    public bool WidgetsLocked { get; set; }
+    public bool WidgetsSnap { get; set; } = true;
+    /// <summary>Jarak widget dari tepi layar.</summary>
+    public int WidgetMargin { get; set; } = 16;
+
+    /// <summary>Lekuk yang mengatur wallpaper; mati lagi bila pengguna menggantinya lewat Windows.</summary>
+    public bool WallpaperOn { get; set; }
+    public WallpaperKind WallpaperKind { get; set; } = WallpaperKind.Gradient;
+    /// <summary>-1 berarti paletnya ikut diacak.</summary>
+    public int WallpaperPalette { get; set; }
+    public int WallpaperSeed { get; set; } = 1;
+    public int WallpaperGrain { get; set; } = 20;
+    public WallpaperRotation WallpaperRotation { get; set; } = WallpaperRotation.Off;
+    public bool WallpaperAllScreens { get; set; } = true;
+    /// <summary>Berkas gambar atau folder foto.</summary>
+    public string WallpaperImage { get; set; } = "";
+    public int WallpaperTile { get; set; } = 240;
+
+    /// <summary>0 berarti mati.</summary>
+    public int StandbyMinutes { get; set; }
+    public bool StandbyWeather { get; set; } = true;
+    public bool StandbyPrayer { get; set; } = true;
+    public bool StandbyMusic { get; set; } = true;
+
+    /// <summary>Kecepatan prompter dalam kata per menit.</summary>
+    public int PrompterSpeed { get; set; } = 130;
+    public int PrompterFont { get; set; } = 28;
+    public bool PrompterCountdown { get; set; } = true;
+    /// <summary>Judul dan petunjuk saat naskah kosong; kosong berarti bawaan.</summary>
+    public string PrompterTitle { get; set; } = "";
+    public string PrompterHint { get; set; } = "";
+
+    public bool SpacePreview { get; set; } = true;
+    public bool ColorVoice { get; set; }
+
     public bool QuietMode { get; set; }
     public AlertSound AlertSound { get; set; } = AlertSound.Bell;
     public int AlertVolume { get; set; } = 60;
@@ -221,6 +265,18 @@ public sealed class AppSettings
         CaptureFolder = (CaptureFolder ?? "").Trim();
         ChatModels = [.. (ChatModels ?? []).Where(m => m is { Id.Length: > 0, Name.Length: > 0 }).DistinctBy(m => m.Provider)];
         ChatInstructions = (ChatInstructions ?? "").Trim() is { Length: <= 2000 } instructions ? instructions : ChatInstructions![..2000];
+        WidgetOpacity = Math.Clamp(WidgetOpacity, 0, 100);
+        WidgetMargin = Math.Clamp(WidgetMargin, 0, 80);
+        Widgets = [.. (Widgets ?? []).Where(w => w is { Id.Length: > 0 } && double.IsFinite(w.X) && double.IsFinite(w.Y)).DistinctBy(w => w.Id).Take(MaxWidgets).Select(Clean)];
+        WallpaperPalette = Math.Clamp(WallpaperPalette, -1, Desk.WallpaperPalette.All.Length - 1);
+        WallpaperGrain = Math.Clamp(WallpaperGrain, 0, 100);
+        WallpaperTile = Math.Clamp(WallpaperTile, 80, 800);
+        WallpaperImage = (WallpaperImage ?? "").Trim();
+        if (!StandbyRule.Minutes.Contains(StandbyMinutes)) StandbyMinutes = 0;
+        PrompterSpeed = Math.Clamp(PrompterSpeed, 40, 300);
+        PrompterFont = Math.Clamp(PrompterFont, 18, 48);
+        PrompterTitle = Short(PrompterTitle, 60);
+        PrompterHint = Short(PrompterHint, 160);
         var modules = Enum.GetValues<ControlModule>();
         ControlModules = [.. (ControlModules ?? []).Concat(modules.Except(KnownModules ?? [])).Distinct()];
         KnownModules = modules;
@@ -231,6 +287,19 @@ public sealed class AppSettings
         KnownPages = all;
         if (!Pages.Contains(LastPage)) LastPage = Pages[0];
         return this;
+    }
+
+    private static string Short(string? text, int length) => (text ?? "").Trim() is var t && t.Length <= length ? t : t[..length];
+
+    private static Widget Clean(Widget w)
+    {
+        bool size = WidgetGrid.Sizes(w.Kind).Contains(w.Size), color = CardColors.Contains(w.Color);
+        if (size && color && w is { Monitor: not null, Folder: not null, Cities: not null, Items: not null }) return w;
+        return w with
+        {
+            Size = size ? w.Size : WidgetGrid.Sizes(w.Kind)[0], Color = color ? w.Color : "",
+            Monitor = w.Monitor ?? "", Folder = w.Folder ?? "", Cities = w.Cities ?? [], Items = w.Items ?? [],
+        };
     }
 
     public static bool IsWebUrl(string? text) =>

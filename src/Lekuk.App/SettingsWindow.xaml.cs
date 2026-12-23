@@ -14,8 +14,8 @@ public partial class SettingsWindow : Window
 
     public static readonly string[] SectionTitles =
     [
-        "Tampilan", "Bilah tertutup", "Halaman", "Beranda", "Interaksi", "Pusat Kontrol", "Indikator", "Pintasan", "Tangkapan dan pencarian", "Notifikasi", "Peringatan",
-        "Waktu", "Harian", "Kalender", "Ibadah", "Lokasi dan cuaca", "Rak dan clipboard", "Musik dan lirik", "Tanya AI", "AI coding",
+        "Tampilan", "Bilah tertutup", "Halaman", "Beranda", "Interaksi", "Widget", "Wallpaper", "Layar siaga", "Pusat Kontrol", "Indikator", "Pintasan", "Tangkapan dan pencarian", "Notifikasi", "Peringatan",
+        "Waktu", "Harian", "Kalender", "Ibadah", "Lokasi dan cuaca", "Rak dan clipboard", "Musik dan lirik", "Alat", "Tanya AI", "AI coding",
     ];
 
     public SettingsWindow(AppServices app)
@@ -27,8 +27,8 @@ public partial class SettingsWindow : Window
 
         Action[] build =
         [
-            BuildLook, BuildBar, BuildPages, BuildHome, BuildInteraction, BuildControl, BuildHud, BuildHotkeys, BuildCapture, BuildNotifications, BuildAlerts,
-            BuildTime, BuildDaily, BuildCalendar, BuildWorship, BuildPlace, BuildShelf, BuildMusic, BuildChat, BuildAi,
+            BuildLook, BuildBar, BuildPages, BuildHome, BuildInteraction, BuildWidgets, BuildWallpaper, BuildStandby, BuildControl, BuildHud, BuildHotkeys, BuildCapture, BuildNotifications, BuildAlerts,
+            BuildTime, BuildDaily, BuildCalendar, BuildWorship, BuildPlace, BuildShelf, BuildMusic, BuildTools, BuildChat, BuildAi,
         ];
         _sections = [.. SectionTitles.Zip(build)];
         foreach (var (title, _) in _sections) Sections.Items.Add(T(title));
@@ -52,9 +52,22 @@ public partial class SettingsWindow : Window
     public void Select(string title) => Sections.SelectedIndex = Array.IndexOf(SectionTitles, title);
     public int SectionCount => _sections.Length;
 
-    private void ShowStatus() => Status.Text = _settings.SaveFailed
-        ? T("Pengaturan berlaku, tetapi gagal disimpan. Periksa ruang disk atau izin folder.")
-        : T("Perubahan langsung berlaku dan tersimpan otomatis.");
+    private DateTime _saidUntil;
+
+    private void ShowStatus()
+    {
+        if (_settings.SaveFailed) Status.Text = T("Pengaturan berlaku, tetapi gagal disimpan. Periksa ruang disk atau izin folder.");
+        else if (DateTime.Now >= _saidUntil) Status.Text = T("Perubahan langsung berlaku dan tersimpan otomatis.");
+    }
+
+    /// <summary>Kabar singkat di kaki jendela.</summary>
+    private async void Say(string text)
+    {
+        var until = _saidUntil = DateTime.Now.AddSeconds(4);
+        Status.Text = text;
+        await Task.Delay(4000);
+        if (until == _saidUntil) ShowStatus();
+    }
 
     private void Build()
     {
@@ -297,14 +310,22 @@ public partial class SettingsWindow : Window
     // Disimpan saat selesai mengetik; isi yang tidak sah dikembalikan ke nilai sebelumnya.
     private void Entry(string label, string hint, string current, Action<AppSettings, string> set, Func<string, bool> valid)
     {
-        var box = new TextBox { Text = current, Width = 260, ToolTip = hint };
+        var box = new TextBox { Text = current, Width = 260, VerticalAlignment = VerticalAlignment.Center };
+        var ghost = new TextBlock { Text = hint, Opacity = 0.55, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 12, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+        Hint();
+        box.TextChanged += (_, _) => Hint();
         box.LostKeyboardFocus += (_, _) =>
         {
             string text = box.Text.Trim();
             if (valid(text)) { current = text; _settings.Update(s => set(s, text)); }
             else box.Text = current;
         };
-        Row(label, box, box);
+        var field = new Grid();
+        field.Children.Add(box);
+        field.Children.Add(ghost);
+        Row(label, field, box);
+
+        void Hint() => ghost.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private FrameworkElement Row(string label, UIElement editor, DependencyObject named)

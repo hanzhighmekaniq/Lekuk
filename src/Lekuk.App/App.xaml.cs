@@ -14,6 +14,8 @@ public partial class App : Application
     private TrayIcon? _tray;
     private AppServices? _services;
     private SettingsWindow? _settingsWindow;
+    private Widgets.WidgetHost? _widgets;
+    private StandbyService? _standby;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -46,6 +48,9 @@ public partial class App : Application
         var window = new NotchWindow(_services);
         window.Show();
         _ = new FloatingLyrics(_services);
+        _widgets = new(_services);
+        _standby = new(_services) { IsBusy = () => _services.Prompter.IsRunning || Windows.OfType<CaptureOverlay>().Any() };
+        _services.ShowStandby = _standby.Show;
         _services.StartClock();
         _services.Start();
         _tray = new TrayIcon(window, _services, Shutdown);
@@ -78,9 +83,12 @@ public partial class App : Application
     {
         _showWait?.Unregister(null);
         _tray?.Dispose();
+        _standby?.Dispose();
+        _widgets?.Dispose();
         _services?.Dispose();
         _showSignal?.Dispose();
         _mutex?.Dispose();
         base.OnExit(e);
+        Lekuk.Windows.ProcessExit.Now(e.ApplicationExitCode);
     }
 }
