@@ -107,7 +107,7 @@ public partial class SettingsWindow
         return row;
     }
 
-    private static ControlTemplate SwatchTemplate(string[] colors)
+    internal static ControlTemplate SwatchTemplate(string[] colors)
     {
         var ring = new FrameworkElementFactory(typeof(Border), "Ring");
         ring.SetValue(Border.CornerRadiusProperty, new CornerRadius(11));

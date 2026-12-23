@@ -149,6 +149,40 @@ public partial class NotchWindow : Window
         UpdatePin();
     }
 
+    /// <summary>Selama tur, notch dibuka atau ditutup menurut langkahnya, dan bagian yang dijelaskan diberi bingkai.</summary>
+    internal async void ShowForTour(bool open, FrameworkElement? spot)
+    {
+        Spotlight.Show(false);
+        if (open)
+        {
+            Controller.Peek(_time.Elapsed, TimeSpan.FromMinutes(10));
+            Controller.SetHeld(true, _time.Elapsed);
+        }
+        else if (!Controller.IsPinned) Controller.ForceClose();
+        if (spot is null) return;
+        await Task.Delay(460);
+        if (!Controller.IsOpen || !spot.IsVisible) return;
+        var at = spot.TranslatePoint(default, Normal);
+        (Spotlight.Width, Spotlight.Height, Spotlight.Margin) = (spot.ActualWidth + 8, spot.ActualHeight + 8, new Thickness(at.X - 4, at.Y - 4, 0, 0));
+        Spotlight.Show(true);
+        if (SystemParameters.ClientAreaAnimation) Spotlight.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(620)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3), FillBehavior = FillBehavior.Stop });
+    }
+
+    internal void EndTour()
+    {
+        Spotlight.Show(false);
+        Controller.SetHeld(_heldByPage, _time.Elapsed);
+        ArmDelay();
+    }
+
+    /// <summary>Titik tengah bawah notch dalam piksel layar, beserta skala layarnya.</summary>
+    internal (double Center, double Bottom, double Dpi) Below()
+    {
+        double height = Controller.IsOpen ? OpenContent.Height : Shape.ClosedHeight;
+        var point = Root.PointToScreen(new Point(CanvasWidth / 2, _top + height));
+        return (point.X, point.Y, DisplayInfo.ScaleOf(_monitor));
+    }
+
     /// <summary>Membuka notch sebentar pada halaman tertentu tanpa merebut fokus.</summary>
     public void Peek(NotchPage page, TimeSpan duration)
     {

@@ -165,6 +165,29 @@ public static class Diagnostics
         await DeskAsync();
         await WidgetsAsync();
         if (Wanted("bentuk")) await LooksAsync();
+        if (Wanted("kenalan"))
+        {
+            app.Settings.Update(s => s.Fps = 60);
+            var intro = new IntroWindow(app, true) { ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0 };
+            intro.Show();
+            for (int i = 0; i < intro.StepCount; i++)
+            {
+                intro.Go(i);
+                await Task.Delay(1300);
+                Save(intro, $"kenalan-{i + 1}");
+            }
+            intro.Close();
+            var tour = new TourWindow(window, app.Settings.Current) { Fixed = (-9000, 0), ShowActivated = false };
+            tour.Begin();
+            for (int i = 0; i < 5; i++)
+            {
+                tour.Go(i);
+                await Task.Delay(700);
+                Save(tour, $"kenalan-tur-{i + 1}");
+                if (i is 1 or 2) Save(window, $"kenalan-tur-{i + 1}-notch");
+            }
+            tour.Close();
+        }
         // Di luar layar supaya tidak menutupi pekerjaan pengguna.
         var settings = new SettingsWindow(app) { ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0 };
         settings.Show();
@@ -310,7 +333,7 @@ public static class Diagnostics
             var back = new DrawingVisual();
             using (var dc = back.RenderOpen())
             {
-                var color = target is SettingsWindow ? (Windows.WindowsTheme.AppsUseLight() ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x20, 0x20, 0x20)) : Color.FromRgb(0x5A, 0x82, 0xAA);
+                var color = target is SettingsWindow or IntroWindow ? (Windows.WindowsTheme.AppsUseLight() ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x20, 0x20, 0x20)) : Color.FromRgb(0x5A, 0x82, 0xAA);
                 dc.DrawRectangle(behind ?? new SolidColorBrush(color), null, new Rect(0, 0, target.ActualWidth, target.ActualHeight));
             }
             var image = new RenderTargetBitmap(width, height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);

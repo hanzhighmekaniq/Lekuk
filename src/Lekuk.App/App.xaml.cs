@@ -12,6 +12,10 @@ public partial class App : Application
     private TrayIcon? _tray;
     private AppServices? _services;
     private SettingsWindow? _settingsWindow;
+    private NotchWindow? _notch;
+    private IntroWindow? _intro;
+    private TourWindow? _tour;
+    private LanguageInfo? _language;
     private Widgets.WidgetHost? _widgets;
     private StandbyService? _standby;
     private Docking.DockHost? _dock;
@@ -48,14 +52,25 @@ public partial class App : Application
         }
 
         _services = CreateServices(data);
-        _services.SettingsRequested += OpenSettings;
-        var window = new NotchWindow(_services);
+        // Pemasangan baru: bahasa dan tampilan dipilih dulu, baru notch-nya muncul.
+        if (_services.Settings.IsNew && e.Args is not [Program.StartedByWindows]) ShowIntro(true, () => Begin(e.Args, true));
+        else Begin(e.Args, false);
+    }
+
+    private void Begin(string[] args, bool introduced)
+    {
+        _language = L.Current;
+        _services!.SettingsRequested += OpenSettings;
+        var window = _notch = new NotchWindow(_services);
         window.Show();
         _ = new FloatingLyrics(_services);
         _widgets = new(_services);
         _standby = new(_services) { IsBusy = () => _services.Prompter.IsRunning || Windows.OfType<CaptureOverlay>().Any() };
         _services.ShowStandby = _standby.Show;
         _services.Restart = Restart;
+        _services.ShowTour = ShowTour;
+        // Bahasa yang diganti di tengah jalan baru rata di semua jendela setelah dimulai ulang.
+        _services.ShowIntro = () => ShowIntro(false, () => { if (L.Current != _language) Restart(null); });
         _dock = new(_services);
         _bar = new(_services, _dock);
         _start = new(_services, _dock);
@@ -63,13 +78,32 @@ public partial class App : Application
         _services.StartClock();
         _services.Start();
         _tray = new TrayIcon(window, _services, Shutdown);
-        _showWait = ThreadPool.RegisterWaitForSingleObject(_showSignal,
+        _showWait = ThreadPool.RegisterWaitForSingleObject(_showSignal!,
             (_, _) => Dispatcher.BeginInvoke(window.Reveal), null, Timeout.Infinite, false);
 
         var s = _services.Settings.Current;
-        if (e.Args is [Program.Restarted, _, var section]) OpenSettings(section);
+        if (introduced) ShowTour();
+        else if (args is [Program.Restarted, _, var section]) OpenSettings(section);
         else if (s.KeepOpen) window.Reveal();
         else if (s.Greeting) window.Greet(T("Halo"));
+    }
+
+    private async void ShowTour()
+    {
+        await Task.Delay(700); // jendela sebelumnya menutup dulu, dan notch sudah di tempatnya
+        if (_notch is not { IsVisible: true } || _tour is not null) return;
+        _tour = new TourWindow(_notch, _services!.Settings.Current);
+        _tour.Closed += (_, _) => _tour = null;
+        _tour.Begin();
+    }
+
+    private void ShowIntro(bool first, Action then)
+    {
+        if (_intro is not null) { _intro.Activate(); return; }
+        _intro = new IntroWindow(_services!, first);
+        _intro.Closed += (_, _) => { _intro = null; then(); };
+        _intro.Show();
+        _intro.Activate();
     }
 
     private void Restart(string? section)

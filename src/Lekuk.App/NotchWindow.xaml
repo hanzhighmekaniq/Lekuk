@@ -44,6 +44,7 @@
             </Grid>
             </Grid>
             <Grid x:Name="PageHost" Grid.Row="1" />
+            <Border x:Name="Spotlight" Grid.RowSpan="2" CornerRadius="12" BorderThickness="2" BorderBrush="{DynamicResource Accent}" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed" />
             <WrapPanel x:Name="AllPages" Grid.Row="1" Margin="28,8,24,14" Visibility="Collapsed" />
             </Grid>
             <local:AlertView x:Name="AlertCard" Visibility="Collapsed" />

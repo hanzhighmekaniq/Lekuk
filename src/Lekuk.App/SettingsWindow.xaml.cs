@@ -61,6 +61,8 @@ public partial class SettingsWindow : Window
         ListSections();
         Find.TextChanged += (_, _) => Search();
         Find.PreviewKeyDown += OnFindKey;
+        // Dibaca begitu kolomnya dipilih, supaya huruf pertama tidak tersendat.
+        Find.GotKeyboardFocus += (_, _) => Dispatcher.BeginInvoke(() => _index ??= ReadRows(), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         PreviewKeyDown += (_, e) => { if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { Find.Focus(); Find.SelectAll(); e.Handled = true; } };
 
         ShowStatus();
