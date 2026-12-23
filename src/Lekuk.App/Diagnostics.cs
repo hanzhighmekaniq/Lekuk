@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Lekuk.App.Ui;
 using Lekuk.Core;
+using Lekuk.Core.Control;
 using Lekuk.Core.Daily;
 using Lekuk.Core.Media;
 
@@ -52,7 +53,23 @@ public static class Diagnostics
         await Page(NotchPage.Music, "kaset");
         app.Settings.Update(s => (s.PrayerStyle, s.WaterStyle) = (PrayerStyle.Ring, WaterStyle.Classic));
         await Page(NotchPage.Prayer, "cincin");
-        app.Settings.Update(s => s.CalendarWeekView = true);
+        app.Settings.Update(s => (s.CalendarWeekView, s.ControlSize) = (true, ControlSize.Small));
+        await Page(NotchPage.Control, "kecil");
+        app.Settings.Update(s => s.ControlSize = ControlSize.Large);
+        await Page(NotchPage.Control, "besar");
+        window.SelectPage(NotchPage.Control);
+        window.PageHost.Children.OfType<Pages.ControlPage>().Single().ShowPower(true);
+        await Page(NotchPage.Control, "daya");
+        await app.Search.PrepareAsync();
+        window.SelectPage(NotchPage.Search);
+        foreach (var (text, kind) in new[] { ("kal", "hasil"), ("15% dari 80rb", "hitung") })
+        {
+            window.PageHost.Children.OfType<Pages.SearchPage>().Single().Search(text);
+            await Task.Delay(700);
+            await Page(NotchPage.Search, kind);
+        }
+        app.Hud.Show(HudService.Volume(app.System.Audio));
+        await Page(NotchPage.System, "indikator");
         await Page(NotchPage.Calendar, "pekan");
         await Page(NotchPage.Water, "klasik");
         app.Settings.Update(s => (s.HomeWide, s.Shortcuts) = (true, [.. s.Shortcuts, new("Notepad", Path.Combine(Environment.SystemDirectory, "notepad.exe"))]));
@@ -90,6 +107,20 @@ public static class Diagnostics
         app.Timers.Change((s, _) => s.Pomodoro.Reset(app.Timers.Plan));
         await Task.Delay(400);
         Save(window, "tutup-kegiatan");
+        foreach (var (message, kind) in new[] { (HudService.Volume(app.System.Audio), "volume"), (new HudMessage("\uE945", T("Mengisi daya"), Value: "76%"), "daya"), (new HudMessage("\uF384", T("Internet terputus"), Warn: true), "jaringan") })
+        {
+            app.Hud.Show(message);
+            await Task.Delay(450);
+            Save(window, $"tutup-indikator-{kind}");
+        }
+        app.Settings.Update(s => s.AlertStyle = AlertStyle.Card);
+        var shot = CaptureService.Crop(new(new(0, 0, 400, 250), Enumerable.Range(0, 400 * 250 * 4).Select(i => (byte)(i % 4 == 3 ? 255 : i / 1600 % 256)).ToArray()), new(0, 0, 400, 250));
+        app.Alerts.Show(new(T("Tangkapan layar disalin dan disimpan"), "400 × 250", "\uE722") { Sound = AlertSound.None, Picture = shot, Actions = [new(T("Buka"), () => { }), new(T("Lihat di folder"), () => { }), new(T("Taruh di rak"), () => { })] });
+        await Task.Delay(700);
+        Save(window, "pesan-tangkapan");
+        window.Controller.ForceClose();
+        await Task.Delay(600);
+        await OverlayAsync(shot);
 
         app.Settings.Update(s => s.FloatingLyrics = true);
         var lyrics = new FloatingLyrics(app);
@@ -107,6 +138,25 @@ public static class Diagnostics
             Save(settings, $"atur-{i:00}");
         }
         settings.Close();
+
+        async Task OverlayAsync(BitmapSource image)
+        {
+            // Hanya gambar contoh; layar pengguna tidak ditangkap.
+            Windows.ScreenRect? chosen = null;
+            var overlay = new CaptureOverlay(image, new(-4000, 0, 1000, 625), [new(-3900, 100, 400, 300)], r => chosen = r) { ShowActivated = false };
+            overlay.Show();
+            await Task.Delay(300);
+            overlay.MoveTo(new(150, 150));
+            await Task.Delay(150);
+            Save(overlay, "tangkap-jendela");
+            overlay.Begin(new(200, 120));
+            overlay.MoveTo(new(520, 330));
+            await Task.Delay(150);
+            Save(overlay, "tangkap-area");
+            overlay.End(new(520, 330));
+            File.WriteAllText(Path.Combine(folder, "tangkap.txt"), $"{chosen}");
+            overlay.Close();
+        }
 
         async Task Page(NotchPage page, string kind)
         {
@@ -206,6 +256,15 @@ internal static class SampleData
     public static void Fill(AppServices app)
     {
         Ai(app.Ai);
+        app.System.Set(new(0.64f, false, new("a", "Speaker", false)), 70, new(true, "Rumah 5G", true, 4), new(true, false), false);
+        app.Notices.Set([
+            new(1, "WhatsApp", "", "Rani", "Jadi ketemu jam 7 malam ini?", DateTimeOffset.Now.AddMinutes(-4)),
+            new(2, "Outlook", "", "Undangan: Tinjauan desain", "Hari ini pukul 13.30 di ruang Melati", DateTimeOffset.Now.AddMinutes(-2)),
+        ]);
+        app.Settings.Update(s => s.WindowsNotifications = true);
+        app.Settings.Update(s => s.QuietMode = true); // hanya dicatat, tidak dimunculkan
+        app.Alerts.Show(new(T("Waktunya minum"), "1.250 / 2.000 ml", "\uEB42"));
+        app.Settings.Update(s => s.QuietMode = false);
         var now = DateTimeOffset.Now;
         Daily(app);
         app.Shelf.History.Add("https://contoh.id/dokumen/rencana-proyek", now.AddMinutes(-42));

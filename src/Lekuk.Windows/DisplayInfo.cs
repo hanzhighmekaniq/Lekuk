@@ -9,6 +9,16 @@ public static class DisplayInfo
 {
     public static MonitorBounds Primary() => Read(MonitorFromPoint(default, 1));
 
+    /// <summary>Monitor tempat mouse berada.</summary>
+    public static MonitorBounds AtCursor() => Read(MonitorFromPoint(GetCursorPos(out var at) ? at : default, 2));
+
+    public static IReadOnlyList<MonitorBounds> All()
+    {
+        var found = new List<MonitorBounds>();
+        EnumDisplayMonitors(0, 0, (monitor, _, _, _) => { found.Add(Read(monitor)); return true; }, 0);
+        return found;
+    }
+
     public static int RefreshRate(string device)
     {
         var mode = new DEVMODE { dmSize = (ushort)Marshal.SizeOf<DEVMODE>() };
@@ -83,6 +93,9 @@ public static class DisplayInfo
         public uint dmPanningWidth, dmPanningHeight;
     }
 
+    private delegate bool MonitorProc(nint monitor, nint dc, nint rect, nint data);
+    [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(nint dc, nint clip, MonitorProc proc, nint data);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT at);
     [DllImport("user32.dll")] private static extern nint MonitorFromPoint(POINT pt, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool GetMonitorInfo(nint monitor, ref MONITORINFOEX info);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool EnumDisplaySettings(string device, int mode, ref DEVMODE data);

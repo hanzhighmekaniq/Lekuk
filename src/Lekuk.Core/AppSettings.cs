@@ -1,3 +1,4 @@
+using Lekuk.Core.Control;
 using Lekuk.Core.Daily;
 
 namespace Lekuk.Core;
@@ -6,7 +7,7 @@ public enum NotchTheme { Windows, Dark, Light }
 public enum NotchStyle { Attached, Floating }
 public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram, Tasks, Water }
 public enum StatusRing { None, Battery, Water, Tasks }
-public enum NotchPage { Home, Music, Timer, Tasks, Calendar, Water, Shelf, Prayer, Weather, Reminders, Money, Ai, System }
+public enum NotchPage { Home, Control, Search, Music, Timer, Tasks, Calendar, Water, Shelf, Prayer, Weather, Reminders, Notifications, Money, Ai, System }
 public enum MusicStyle { Cover, Cassette }
 public enum PomodoroStyle { Blocks, Wheel }
 public enum ShelfStyle { Bento, Classic }
@@ -132,6 +133,36 @@ public sealed class AppSettings
 
     public string Currency { get; set; } = "Rp";
 
+    public ControlModule[] ControlModules { get; set; } = Enum.GetValues<ControlModule>();
+    public ControlModule[] KnownModules { get; set; } = Enum.GetValues<ControlModule>();
+    public ControlSize ControlSize { get; set; } = ControlSize.Medium;
+
+    public bool HudVolume { get; set; } = true;
+    /// <summary>Mengambil alih tombol volume supaya indikator bawaan Windows tidak ikut muncul.</summary>
+    public bool HudReplaceWindows { get; set; }
+    public bool HudBrightness { get; set; } = true;
+    public bool HudPower { get; set; } = true;
+    public bool HudNetwork { get; set; } = true;
+    public bool HudHeadset { get; set; } = true;
+    public bool HeadsetPausesMusic { get; set; } = true;
+    public bool HudCapsLock { get; set; } = true;
+
+    public Hotkey[] Hotkeys { get; set; } = Hotkey.Defaults;
+
+    public bool CaptureCopy { get; set; } = true;
+    public bool CaptureSave { get; set; } = true;
+    /// <summary>Kosong berarti folder Screenshots bawaan Windows.</summary>
+    public string CaptureFolder { get; set; } = "";
+    public bool CaptureShowsNotch { get; set; }
+
+    public bool WindowsNotifications { get; set; }
+    public bool NotificationPreview { get; set; } = true;
+    public bool NotificationPopups { get; set; } = true;
+    /// <summary>Nama aplikasi yang notifikasinya tidak dimunculkan.</summary>
+    public string[] MutedApps { get; set; } = [];
+
+    public bool SearchFiles { get; set; } = true;
+
     public bool QuietMode { get; set; }
     public AlertSound AlertSound { get; set; } = AlertSound.Bell;
     public int AlertVolume { get; set; } = 60;
@@ -175,6 +206,13 @@ public sealed class AppSettings
         Currency = (Currency ?? "").Trim() is { Length: > 0 and <= 5 } currency ? currency : "Rp";
         LyricsOffsetMs = Math.Clamp(LyricsOffsetMs, -5000, 5000);
         MusicWebUrl = IsWebUrl(MusicWebUrl) ? MusicWebUrl.Trim() : "";
+
+        Hotkeys = Hotkey.Normalize(Hotkeys);
+        MutedApps = [.. (MutedApps ?? []).Where(a => !string.IsNullOrWhiteSpace(a)).Distinct().Take(100)];
+        CaptureFolder = (CaptureFolder ?? "").Trim();
+        var modules = Enum.GetValues<ControlModule>();
+        ControlModules = [.. (ControlModules ?? []).Concat(modules.Except(KnownModules ?? [])).Distinct()];
+        KnownModules = modules;
 
         var all = Enum.GetValues<NotchPage>();
         Pages = [.. (Pages ?? []).Concat(all.Except(KnownPages ?? [])).Distinct()];

@@ -121,7 +121,7 @@
         <Setter Property="CaretBrush" Value="{DynamicResource Accent}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource Accent}" />
         <Setter Property="FontSize" Value="14" />
-        <Setter Property="Padding" Value="10,7" />
+        <Setter Property="Padding" Value="12,11" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
@@ -132,7 +132,8 @@
                             <TextBlock x:Name="Hint" Text="{TemplateBinding Tag}" Foreground="{DynamicResource FgFaint}" Visibility="Collapsed"
                                        Margin="{TemplateBinding Padding}" Padding="2,0" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                            <!-- Padding diterapkan sendiri oleh TextBox pada bagian ini. -->
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>

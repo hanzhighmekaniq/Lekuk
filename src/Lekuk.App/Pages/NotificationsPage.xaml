@@ -1,0 +1,26 @@
+<local:PageView x:Class="Lekuk.App.Pages.NotificationsPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Lekuk.App.Ui"
+                xmlns:local="clr-namespace:Lekuk.App.Pages">
+    <DockPanel Margin="24,4,24,14">
+        <DockPanel DockPanel.Dock="Top" Margin="8,0,0,6" MinHeight="32">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="Clear" Content="{ui:T 'Bersihkan'}" Padding="10,5" />
+                <CheckBox x:Name="Quiet" Style="{StaticResource Switch}" Margin="14,0,8,0" VerticalAlignment="Center" AutomationProperties.Name="{ui:T 'Mode tenang'}" />
+                <TextBlock Style="{StaticResource Dim}" Text="{ui:T 'Mode tenang'}" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock x:Name="Heading" Style="{StaticResource Strong}" VerticalAlignment="Center" Text="{ui:T 'Aktivitas hari ini'}" />
+        </DockPanel>
+        <Border x:Name="Offer" DockPanel.Dock="Bottom" CornerRadius="10" Background="{DynamicResource Soft}" Padding="14,10" Margin="0,8,0,0">
+            <DockPanel>
+                <Button x:Name="Allow" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="{ui:T 'Izinkan'}" VerticalAlignment="Center" Margin="14,0,0,0" />
+                <TextBlock x:Name="OfferText" Style="{StaticResource Dim}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+        <Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="List" /></ScrollViewer>
+            <TextBlock x:Name="Empty" Style="{StaticResource Dim}" Text="{ui:T 'Belum ada apa-apa. Pengingat, timer, dan notifikasi yang muncul hari ini tercatat di sini.'}" TextWrapping="Wrap" Margin="8,4,8,0" VerticalAlignment="Top" />
+        </Grid>
+    </DockPanel>
+</local:PageView>

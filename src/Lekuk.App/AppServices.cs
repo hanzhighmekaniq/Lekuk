@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Threading;
 using Lekuk.App.Ui;
+using Lekuk.Core;
 using Lekuk.Core.Daily;
 using Lekuk.Windows;
 using Microsoft.Win32;
@@ -37,6 +38,12 @@ public sealed class AppServices : IDisposable
         Prayer = new(Settings, Alerts, Media);
         Money = new(Data);
         Calendar = new(Settings, Alerts, Http, Secrets, folder);
+        System = new();
+        Hud = new(Settings, System, Alerts, Media);
+        Input = new(Settings);
+        Notices = new(Settings, Alerts);
+        Capture = new(Settings, Alerts, Shelf);
+        Search = new(this);
         _timer.Tick += (_, _) => { Schedule(); OnTick(); };
     }
 
@@ -59,17 +66,27 @@ public sealed class AppServices : IDisposable
     public PrayerService Prayer { get; }
     public MoneyService Money { get; }
     public CalendarService Calendar { get; }
+    public SystemService System { get; }
+    public HudService Hud { get; }
+    public InputService Input { get; }
+    public NotificationService Notices { get; }
+    public CaptureService Capture { get; }
+    public SearchService Search { get; }
     public SystemStats Stats { get; } = new();
 
     /// <summary>Menempel clipboard ke aplikasi yang dipakai pengguna sebelum menyentuh notch.</summary>
     public Action PasteIntoPrevious { get; set; } = () => { };
 
+    public Action CloseNotch { get; set; } = () => { };
+    public Action<NotchPage> OpenPage { get; set; } = _ => { };
+
     /// <summary>Memindahkan ketikan ke kolom di halaman notch.</summary>
-    public Action<System.Windows.Controls.TextBox> FocusField { get; set; } = _ => { };
+    public Action<global::System.Windows.Controls.TextBox> FocusField { get; set; } = _ => { };
 
     /// <summary>Tepat setiap pergantian detik.</summary>
     public event Action? Tick;
-    public event Action? SettingsRequested;
+    /// <summary>Isinya judul bagian yang diminta, atau null.</summary>
+    public event Action<string?>? SettingsRequested;
     public event Action? ThemeChanged;
     public event Action? FullscreenChanged;
 
@@ -89,9 +106,11 @@ public sealed class AppServices : IDisposable
         Ai.Start();
         Media.Start();
         Shelf.Start();
+        System.Start();
+        Input.Start();
     }
 
-    public void OpenSettings() => SettingsRequested?.Invoke();
+    public void OpenSettings(string? section = null) => SettingsRequested?.Invoke(section);
 
     private void Schedule() => _timer.Interval = TimeSpan.FromMilliseconds(1005 - DateTime.Now.Millisecond);
 
@@ -110,6 +129,8 @@ public sealed class AppServices : IDisposable
         Water.Tick(now);
         Reminders.Tick(now);
         Calendar.Tick(now);
+        Hud.Tick(Stats.Power);
+        Notices.Tick(now);
         Prayer.Tick(DateTimeOffset.Now);
         Tick?.Invoke();
     }
@@ -138,6 +159,8 @@ public sealed class AppServices : IDisposable
         Ai.Dispose();
         Media.Dispose();
         Shelf.Dispose();
+        Input.Dispose();
+        System.Dispose();
         Prayer.StopSound();
         Settings.Flush();
         Data.Dispose();

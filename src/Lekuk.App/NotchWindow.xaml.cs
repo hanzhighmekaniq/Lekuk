@@ -31,6 +31,7 @@ public partial class NotchWindow : Window
     private readonly RectangleGeometry _clip = new();
     private PageView? _view;
     private NotchPage _page;
+    private NotchPage? _guest;
     private NotchPage[] _navPages = [];
     private MonitorBounds _monitor;
     private int _displayHz;
@@ -58,6 +59,7 @@ public partial class NotchWindow : Window
         Root.PreviewMouseLeftButtonDown += (_, e) => { if (FindTextBox(e.OriginalSource) is not null) BeginTyping(); };
         PreviewKeyDown += OnKey;
         Deactivated += (_, _) => EndTyping(false);
+        NavScroll.ScrollChanged += (_, _) => FadeNavEdges();
         NavScroll.PreviewMouseWheel += (_, e) => { NavScroll.ScrollToHorizontalOffset(NavScroll.HorizontalOffset - e.Delta); e.Handled = true; };
         Root.DragEnter += OnDrag;
         Root.DragOver += OnDrag;
@@ -83,6 +85,7 @@ public partial class NotchWindow : Window
         _app.PasteIntoPrevious = PasteIntoPrevious;
         _app.FocusField = box => { BeginTyping(); box.Focus(); };
         _alertTimer.Tick += (_, _) => OnAlertTimeout();
+        InitializeShortcuts();
 
         _page = app.Settings.Current.RememberLastPage ? app.Settings.Current.LastPage : app.Settings.Current.Pages[0];
         ApplySettings();
@@ -134,7 +137,9 @@ public partial class NotchWindow : Window
 
     public void SelectPage(NotchPage page)
     {
+        _guest = page;
         ShowPage(page);
+        _view?.OnSelected();
         if (_app.Settings.Current.LastPage != page) _app.Settings.Update(s => s.LastPage = page);
     }
 
@@ -147,8 +152,8 @@ public partial class NotchWindow : Window
         _top = floating ? s.TopMargin : 0;
         _scale = s.ScalePercent / 100.0;
         Shape.Configure(s.ClosedHeight, floating, Theme.Surface);
-        Idle.Height = s.ClosedHeight;
-        Shape.Margin = Idle.Margin = OpenContent.Margin = new Thickness(0, _top, 0, 0);
+        Idle.Height = ClosedHud.Height = s.ClosedHeight;
+        Shape.Margin = ClosedPart.Margin = OpenContent.Margin = new Thickness(0, _top, 0, 0);
         Root.LayoutTransform = new ScaleTransform(_scale, _scale);
         Root.Width = CanvasWidth;
         Width = CanvasWidth * _scale;
@@ -168,6 +173,7 @@ public partial class NotchWindow : Window
             Controller.Trigger = s.Trigger;
             UpdatePin();
         }
+        TakeVolumeKeys();
         if (_hwnd != 0) Place();
         else UpdateIdle();
     }
@@ -198,10 +204,11 @@ public partial class NotchWindow : Window
 
     private void UpdateIdle()
     {
-        double width = Idle.Update(_app);
+        double width = Idle.Width = Idle.Update(_app);
+        if (_hudShown && ClosedHud.IsVisible) width = _hudWidth;
         if (_closedWidth == width) return;
         bool first = _closedWidth == 0;
-        _closedWidth = Idle.Width = width;
+        _closedWidth = width;
         Animate(NotchShape.ClosedWidthProperty, width, first ? 0 : 260);
     }
 
@@ -215,6 +222,7 @@ public partial class NotchWindow : Window
 
     private void OnFullscreen()
     {
+        TakeVolumeKeys();
         if (_app.IsFullscreen)
         {
             if (!_app.Settings.Current.HideOnFullscreen) return;
@@ -227,6 +235,13 @@ public partial class NotchWindow : Window
             Show();
             Place();
         }
+    }
+
+    // Saat notch disembunyikan, tombol volume dikembalikan supaya indikator Windows muncul lagi.
+    private void TakeVolumeKeys()
+    {
+        var s = _app.Settings.Current;
+        _app.System.TakeVolumeKeys(s.HudVolume && s.HudReplaceWindows && !(_app.IsFullscreen && s.HideOnFullscreen));
     }
 
     private void ArmDelay()
@@ -250,6 +265,7 @@ public partial class NotchWindow : Window
         {
             EndTyping(true);
             if (_showAll) ShowAll(false);
+            _guest = null;
             _view?.SetShown(false);
             if (_alert is not null) CloseAlert();
         }
@@ -264,7 +280,7 @@ public partial class NotchWindow : Window
     private void OnGeometry()
     {
         double p = Shape.Progress;
-        Idle.Opacity = Math.Clamp(1 - p * 4, 0, 1);
+        ClosedPart.Opacity = Math.Clamp(1 - p * 4, 0, 1);
         OpenContent.Opacity = Math.Clamp((p - 0.55) / 0.45, 0, 1);
         var size = Shape.Current;
         _clip.Rect = new Rect((OpenContent.Width - size.Width) / 2, 0, size.Width, size.Height);
@@ -272,7 +288,7 @@ public partial class NotchWindow : Window
 
     private void ShowPage(NotchPage id)
     {
-        if (!_navPages.Contains(id)) id = _navPages[0];
+        if (!_navPages.Contains(id) && id != _guest) id = _navPages[0];
         if (_showAll) ShowAll(false);
         var next = View(id);
         if (_view != next)
@@ -467,12 +483,23 @@ public partial class NotchWindow : Window
             tab.Checked += (_, _) =>
             {
                 label.Visibility = Visibility.Visible;
-                tab.BringIntoView();
+                // Setelah labelnya punya ukuran; sisakan tempat di kedua sisi supaya tidak ikut memudar di tepi.
+                Dispatcher.BeginInvoke(() => tab.BringIntoView(new Rect(-44, 0, tab.ActualWidth + 88, 1)), DispatcherPriority.Loaded);
                 if (_page != id) SelectPage(id);
             };
             tab.Unchecked += (_, _) => label.Visibility = Visibility.Collapsed;
             Nav.Children.Add(tab);
         }
+    }
+
+    /// <summary>Ikon yang terpotong di tepi memudar, sebagai tanda baris ini bisa digulir.</summary>
+    private void FadeNavEdges()
+    {
+        bool left = NavScroll.HorizontalOffset > 1, right = NavScroll.HorizontalOffset < NavScroll.ScrollableWidth - 1;
+        if (!left && !right) { NavScroll.OpacityMask = null; return; }
+        double edge = Math.Min(0.4, 34 / Math.Max(1, NavScroll.ActualWidth));
+        NavScroll.OpacityMask = new LinearGradientBrush(
+            [new(left ? Colors.Transparent : Colors.Black, 0), new(Colors.Black, edge), new(Colors.Black, 1 - edge), new(right ? Colors.Transparent : Colors.Black, 1)], 0);
     }
 
     private void UpdatePin()

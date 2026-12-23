@@ -9,6 +9,8 @@ public static class PageCatalog
     private static readonly PageInfo[] All =
     [
         new(NotchPage.Home, "Beranda", "\uE80F", a => new HomePage(a)),
+        new(NotchPage.Control, "Pusat Kontrol", "\uE9E9", a => new ControlPage(a)),
+        new(NotchPage.Search, "Cari", "\uE721", a => new SearchPage(a)),
         new(NotchPage.Music, "Musik", "\uE8D6", a => new MusicPage(a)),
         new(NotchPage.Timer, "Waktu", "\uE916", a => new TimerPage(a)),
         new(NotchPage.Tasks, "Tugas", "\uE9D5", a => new TasksPage(a)),
@@ -18,6 +20,7 @@ public static class PageCatalog
         new(NotchPage.Prayer, "Ibadah", "\uE823", a => new PrayerPage(a)),
         new(NotchPage.Weather, "Cuaca", "\uE753", a => new WeatherPage(a)),
         new(NotchPage.Reminders, "Pengingat", "\uEA8F", a => new RemindersPage(a)),
+        new(NotchPage.Notifications, "Notifikasi", "\uE91C", a => new NotificationsPage(a)),
         new(NotchPage.Money, "Keuangan", "\uE8C7", a => new MoneyPage(a)),
         new(NotchPage.Ai, "AI coding", "\uE943", a => new AiPage(a)),
         new(NotchPage.System, "Sistem", "\uE9D9", a => new SystemPage(a)),

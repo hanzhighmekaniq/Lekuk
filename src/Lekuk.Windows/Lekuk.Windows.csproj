@@ -4,6 +4,8 @@
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.Data.OleDb" Version="10.0.16" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
     <ProjectReference Include="..\Lekuk.Core\Lekuk.Core.csproj" />
     <Using Static="true" Include="Lekuk.Core.L" />
   </ItemGroup>

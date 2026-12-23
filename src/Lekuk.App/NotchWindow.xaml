@@ -13,7 +13,10 @@
     <!-- Root tanpa latar: hanya bentuk notch yang menangkap mouse. -->
     <Grid x:Name="Root" AllowDrop="True" HorizontalAlignment="Left" VerticalAlignment="Top">
         <ui:NotchShape x:Name="Shape" />
-        <local:IdleBar x:Name="Idle" HorizontalAlignment="Center" VerticalAlignment="Top" />
+        <Grid x:Name="ClosedPart" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False">
+            <local:IdleBar x:Name="Idle" HorizontalAlignment="Center" />
+            <local:HudView x:Name="ClosedHud" HorizontalAlignment="Center" Visibility="Collapsed" />
+        </Grid>
 
         <Grid x:Name="OpenContent" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top">
             <Grid x:Name="Normal">
@@ -41,6 +44,7 @@
             <WrapPanel x:Name="AllPages" Grid.Row="1" Margin="28,8,24,14" Visibility="Collapsed" />
             </Grid>
             <local:AlertView x:Name="AlertCard" Visibility="Collapsed" />
+            <local:HudView x:Name="OpenHud" Height="34" Margin="0,8,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed" />
         </Grid>
     </Grid>
 </Window>

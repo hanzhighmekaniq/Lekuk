@@ -1,0 +1,19 @@
+<UserControl x:Class="Lekuk.App.HudView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Lekuk.App.Ui"
+             IsHitTestVisible="False" Focusable="False" FontSize="13" FontWeight="SemiBold">
+    <Border x:Name="Pill" CornerRadius="16">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="Icon" Style="{StaticResource Icon}" FontSize="16" Margin="16,0,10,0" />
+            <TextBlock x:Name="Message" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="280" />
+            <ui:LevelBar x:Name="Bar" Grid.Column="1" Height="6" VerticalAlignment="Center" />
+            <TextBlock x:Name="Value" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right" Margin="12,0,16,0" Typography.NumeralAlignment="Tabular" />
+        </Grid>
+    </Border>
+</UserControl>

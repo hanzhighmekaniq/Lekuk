@@ -1,5 +1,6 @@
 using System.IO;
 using System.Media;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Lekuk.Core;
 
@@ -15,6 +16,15 @@ public sealed record Alert(string Title, string Body = "", string Icon = "\uEA8F
     /// <summary>Tetap tampil sampai ditanggapi, misalnya pengingat penting.</summary>
     public bool Persistent { get; init; }
     public string? ImagePath { get; init; }
+    public ImageSource? Picture { get; init; }
+    /// <summary>Aplikasi asal, untuk menampilkan ikonnya.</summary>
+    public string? IconTarget { get; init; }
+    /// <summary>Ditampilkan dengan warna peringatan.</summary>
+    public bool Warn { get; init; }
+    /// <summary>Dicatat di aktivitas hari ini.</summary>
+    public bool Logged { get; init; } = true;
+    /// <summary>Dijalankan saat kartunya diklik.</summary>
+    public Action? Clicked { get; init; }
     /// <summary>Nadanya diulang selama pesan belum ditanggapi.</summary>
     public bool RepeatSound { get; init; }
 }
@@ -28,6 +38,7 @@ public sealed class AlertService(SettingsService settings)
     private int _repeats;
 
     public event Action<Alert>? Raised;
+    public event Action? TodayChanged;
 
     /// <summary>Peringatan hari ini, terbaru lebih dulu.</summary>
     public IReadOnlyList<(DateTime At, Alert Alert)> Today
@@ -39,12 +50,22 @@ public sealed class AlertService(SettingsService settings)
         }
     }
 
+    public void ClearToday()
+    {
+        _today.Clear();
+        TodayChanged?.Invoke();
+    }
+
     public bool IsQuiet => settings.Current.QuietMode;
 
     public void Show(Alert alert)
     {
-        _today.Insert(0, (DateTime.Now, alert));
-        if (_today.Count > 100) _today.RemoveAt(100);
+        if (alert.Logged)
+        {
+            _today.Insert(0, (DateTime.Now, alert with { Picture = null }));
+            if (_today.Count > 100) _today.RemoveAt(100);
+            TodayChanged?.Invoke();
+        }
         if (IsQuiet) return;
         Play(alert.Sound ?? settings.Current.AlertSound);
         if (alert.RepeatSound) StartRepeating();

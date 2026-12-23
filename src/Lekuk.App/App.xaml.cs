@@ -60,7 +60,7 @@ public partial class App : Application
         return services;
     }
 
-    private void OpenSettings()
+    private void OpenSettings(string? section)
     {
         if (_settingsWindow is null)
         {
@@ -70,6 +70,7 @@ public partial class App : Application
         }
         if (_settingsWindow.WindowState == WindowState.Minimized)
             _settingsWindow.WindowState = WindowState.Normal;
+        if (section is not null) _settingsWindow.Select(section);
         _settingsWindow.Activate();
     }
 

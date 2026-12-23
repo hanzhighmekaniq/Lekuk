@@ -12,6 +12,12 @@ public partial class SettingsWindow : Window
     private readonly SettingsService _settings;
     private readonly (string Title, Action Build)[] _sections;
 
+    public static readonly string[] SectionTitles =
+    [
+        "Tampilan", "Bilah tertutup", "Halaman", "Beranda", "Interaksi", "Pusat Kontrol", "Indikator", "Pintasan", "Tangkapan dan pencarian", "Notifikasi", "Peringatan",
+        "Waktu", "Harian", "Kalender", "Ibadah", "Lokasi dan cuaca", "Rak dan clipboard", "Musik dan lirik", "AI coding",
+    ];
+
     public SettingsWindow(AppServices app)
     {
         _app = app;
@@ -19,11 +25,12 @@ public partial class SettingsWindow : Window
         ThemeMode = ThemeMode.System;
         InitializeComponent();
 
-        _sections =
+        Action[] build =
         [
-            ("Tampilan", BuildLook), ("Bilah tertutup", BuildBar), ("Halaman", BuildPages), ("Beranda", BuildHome), ("Interaksi", BuildInteraction),
-            ("Peringatan", BuildAlerts), ("Waktu", BuildTime), ("Harian", BuildDaily), ("Kalender", BuildCalendar), ("Ibadah", BuildWorship), ("Lokasi dan cuaca", BuildPlace), ("Rak dan clipboard", BuildShelf), ("Musik dan lirik", BuildMusic), ("AI coding", BuildAi),
+            BuildLook, BuildBar, BuildPages, BuildHome, BuildInteraction, BuildControl, BuildHud, BuildHotkeys, BuildCapture, BuildNotifications, BuildAlerts,
+            BuildTime, BuildDaily, BuildCalendar, BuildWorship, BuildPlace, BuildShelf, BuildMusic, BuildAi,
         ];
+        _sections = [.. SectionTitles.Zip(build)];
         foreach (var (title, _) in _sections) Sections.Items.Add(T(title));
         Sections.SelectionChanged += (_, _) => { Build(); Scroll.ScrollToTop(); };
         Sections.SelectedIndex = 0;
@@ -42,6 +49,7 @@ public partial class SettingsWindow : Window
     }
 
     public void Select(int index) => Sections.SelectedIndex = index;
+    public void Select(string title) => Sections.SelectedIndex = Array.IndexOf(SectionTitles, title);
     public int SectionCount => _sections.Length;
 
     private void ShowStatus() => Status.Text = _settings.SaveFailed
@@ -98,26 +106,7 @@ public partial class SettingsWindow : Window
     {
         Header("Halaman");
         Note("Halaman teratas menjadi halaman pertama saat notch dibuka.");
-        var shown = _settings.Current.Pages;
-        foreach (var id in shown.Concat(Enum.GetValues<NotchPage>().Except(shown)))
-        {
-            int index = Array.IndexOf(shown, id);
-            var panel = new StackPanel { Orientation = Orientation.Horizontal };
-            panel.Children.Add(Move("\uE70E", "Naikkan", index > 0, () => Swap(index, index - 1)));
-            panel.Children.Add(Move("\uE70D", "Turunkan", index >= 0 && index < shown.Length - 1, () => Swap(index, index + 1)));
-            var box = new CheckBox { IsChecked = index >= 0, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0), IsEnabled = index < 0 || shown.Length > 1 };
-            box.Click += (_, _) => Change(index >= 0 ? [.. shown.Where(p => p != id)] : [.. shown, id]);
-            panel.Children.Add(box);
-            Row(PageCatalog.Get(id).Title, panel, box);
-        }
-
-        void Swap(int a, int b)
-        {
-            var next = shown.ToArray();
-            (next[a], next[b]) = (next[b], next[a]);
-            Change(next);
-        }
-        void Change(NotchPage[] pages) { _settings.Update(s => s.Pages = pages); Build(); }
+        VisibleList(_settings.Current.Pages, id => PageCatalog.Get(id).Title, (s, v) => s.Pages = v, 1);
     }
 
     private void BuildHome()

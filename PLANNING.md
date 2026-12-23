@@ -211,11 +211,31 @@ Google Calendar dan Outlook dipakai lewat tautan iCal pribadi (hanya baca). Masu
 atas nama pemilik proyek, jadi belum dibuat.
 Belum diuji: tautan pribadi Google/Outlook sungguhan (butuh akun pemilik).
 
+- [x] Tahap 8: Pusat Kontrol, indikator, pintasan global, tangkapan layar, pencarian, notifikasi Windows (209 tes lulus)
+
+Diuji di aplikasi asli: tombol volume dan Caps Lock tampil di notch; volume dan kecerahan bisa digeser lalu kembali; tangkapan layar
+1920 x 1080 tanpa notch di dalamnya; Esc membatalkan; pintasan yang bentrok diberitahukan; notifikasi Windows muncul sekitar 1 detik kemudian.
+Performa: rata-rata 129 FPS pada mode otomatis, CPU diam 0,16% satu core, dan 0,47% dengan semua layanan serta notifikasi aktif.
+
+Yang perlu diketahui:
+- Indikator volume bawaan Windows hanya bisa dihindari dengan mengambil alih tombol volume. Pilihannya ada di Pengaturan dan mati sejak awal.
+  Indikator kecerahan bawaan Windows tidak bisa disembunyikan aplikasi.
+- Windows tidak memberi sakelar mode pesawat kepada aplikasi. Modul ini mematikan Wi-Fi dan Bluetooth sekaligus, lalu mengembalikannya.
+- Membaca notifikasi butuh sekitar 0,1 detik kerja prosesor, jadi Lekuk hanya membaca saat penghitung perubahan di basis data notifikasi
+  Windows bergerak. Isi notifikasi tidak disimpan.
+- Pesan bawaan Windows tetap muncul kecuali "Jangan ganggu" dinyalakan di Windows.
+
+Belum diuji: mematikan dan menyalakan Wi-Fi, Bluetooth, dan hotspot sungguhan (akan memutus koneksi pengguna); headset dicabut;
+pengisi daya dicabut; kunci, tidur, mulai ulang, dan matikan; memilih area dengan mouse sungguhan; dua monitor.
+
 ## Sumber
 
 - Claude Code hooks: https://code.claude.com/docs/en/hooks
 - Dukungan .NET: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core
 - WinRT di aplikasi desktop: https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/winrt-apis-desktop-apps
+- Volume: https://learn.microsoft.com/windows/win32/api/endpointvolume/
+- Notifikasi: https://learn.microsoft.com/windows/apps/design/shell/tiles-and-notifications/notification-listener
+- Penghitung perubahan SQLite WAL: https://www.sqlite.org/walformat.html
 - iCal.NET: https://github.com/ical-org/ical.net
 - Cuaca dan pencarian kota: https://open-meteo.com/en/docs
 - Pembanding jadwal salat (data Kemenag): https://api.myquran.com

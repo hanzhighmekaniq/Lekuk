@@ -27,6 +27,8 @@ public abstract class PageView(AppServices app) : UserControl
     /// <summary>Dipanggil saat tampil dan setiap detik selama tampil.</summary>
     public virtual void Refresh() { }
     protected virtual void OnShown() { }
+    /// <summary>Halaman dipilih langsung oleh pengguna, bukan sekadar ikut terbuka.</summary>
+    public virtual void OnSelected() { }
     protected virtual void OnHidden() { }
 
     /// <returns>Benar bila Esc sudah dipakai halaman, misalnya untuk membatalkan perubahan.</returns>
