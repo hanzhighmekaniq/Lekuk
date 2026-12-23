@@ -18,8 +18,9 @@ public sealed class StageHost : IDisposable
     private readonly HashSet<nint> _taking = [];
     private readonly Recency<string> _order = new();
     private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(300) };
-    private bool _on;
+    private bool _on, _waiting;
     private nint _active;
+    private Task _picture = Task.CompletedTask;
 
     public StageHost(AppServices app, DockHost dock)
     {
@@ -29,6 +30,7 @@ public sealed class StageHost : IDisposable
         dock.Running.Changed += OnRunning;
         _watch.Tick += (_, _) => { foreach (var w in _windows.Values) w.CheckSpace(); };
         SystemEvents.DisplaySettingsChanged += OnDisplay;
+        SystemEvents.UserPreferenceChanged += OnWorkArea; // Dock dan bar memesan atau melepas tempatnya
         Sync();
     }
 
@@ -51,7 +53,7 @@ public sealed class StageHost : IDisposable
             _on = s.StageOn;
             _dock.Running.Use(_on);
             _watch.IsEnabled = _on;
-            if (!_on) _pictures.Clear();
+            if (!_on) _pictures.Clear(); else OnRunning(); // pemantaunya bisa sudah berjalan untuk Dock, jadi tidak ada kabar baru
         }
         Arrange();
         Refresh();
@@ -74,7 +76,8 @@ public sealed class StageHost : IDisposable
     }
 
     private void Refresh() { foreach (var w in _windows.Values) w.Refresh(); }
-    private void OnDisplay(object? sender, EventArgs e) => _watch.Dispatcher.BeginInvoke(() => { Arrange(); Refresh(); });
+    private void OnWorkArea(object sender, UserPreferenceChangedEventArgs e) => _watch.Dispatcher.BeginInvoke(() => { foreach (var w in _windows.Values) w.Locate(); });
+    private void OnDisplay(object? sender, EventArgs e) => _watch.Dispatcher.BeginInvoke(() => { Arrange(); Refresh(); foreach (var w in _windows.Values) w.Locate(); });
 
     private void OnRunning()
     {
@@ -86,28 +89,34 @@ public sealed class StageHost : IDisposable
         {
             nint left = _active;
             _active = running.Active;
-            if (left != 0) Take(left); // jendela yang baru ditinggalkan masih utuh di layar
-            if (running.Of(_active) is { } now)
-            {
-                _order.Touch(now.App.Target);
-                if (_app.Settings.Current.StageSingle) MinimizeOthers(now);
-            }
+            _waiting = true;
+            if (left != 0) _picture = Take(left); // jendela yang baru ditinggalkan masih utuh di layar
+        }
+        // Jendela yang baru dibuka sudah aktif sebelum masuk daftar.
+        if (_waiting && running.Of(_active) is { } now)
+        {
+            _waiting = false;
+            _order.Touch(now.App.Target);
+            if (_app.Settings.Current.StageSingle) MinimizeOthers(now.App, _active);
         }
         Refresh();
     }
 
-    private void MinimizeOthers(RunningApp now)
+    private async void MinimizeOthers(KnownApp app, nint active)
     {
-        string? device = now.Windows.FirstOrDefault(w => w.Handle == _active)?.Monitor;
-        foreach (var window in _dock.Running.Apps.Where(a => a.App != now.App).SelectMany(a => a.Windows))
+        // Jendela yang sudah mengecil tidak bisa dipotret, jadi gambarnya ditunggu sebentar.
+        await Task.WhenAny(_picture, Task.Delay(300));
+        if (active != _active || !_on) return;
+        string? device = _dock.Running.Of(active)?.Windows.First(w => w.Handle == active).Monitor;
+        foreach (var window in _dock.Running.Apps.Where(a => a.App != app).SelectMany(a => a.Windows))
             // Yang sengaja dibuat selalu di atas, misalnya video kecil, dibiarkan.
             if (window.Monitor == device && !AppWindows.IsMinimized(window.Handle) && !AppWindows.IsTopmost(window.Handle)) AppWindows.Minimize(window.Handle);
     }
 
     /// <summary>Memotret ulang jendela yang masih terlihat, saat jajarannya dibuka.</summary>
-    public void Renew(string device) { foreach (var window in For(device).SelectMany(a => a.Windows.Take(2))) Take(window.Handle); }
+    public void Renew(string device) { foreach (var window in For(device).SelectMany(a => a.Windows.Take(2))) _ = Take(window.Handle); }
 
-    private async void Take(nint window)
+    private async Task Take(nint window)
     {
         if (!_taking.Add(window)) return;
         var picture = IconLoader.ToImage(await Task.Run(() => WindowPicture.Read(window, PictureWidth)));
@@ -128,6 +137,7 @@ public sealed class StageHost : IDisposable
     {
         _app.Settings.Changed -= Sync;
         SystemEvents.DisplaySettingsChanged -= OnDisplay;
+        SystemEvents.UserPreferenceChanged -= OnWorkArea;
         _watch.Stop();
         foreach (var w in _windows.Values) w.Close();
         _windows.Clear();

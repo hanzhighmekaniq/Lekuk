@@ -32,6 +32,12 @@ public static class OverlayWindow
     /// <summary>Menaruh jendela tepat di belakang jendela lain; ikut selalu di atas bila jendela itu juga.</summary>
     public static void PlaceBelow(nint hwnd, nint above) => SetWindowPos(hwnd, above, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
 
+    public static bool IsAbove(nint hwnd, nint other)
+    {
+        while ((other = GetWindow(other, 3)) != 0) if (other == hwnd) return true;
+        return false;
+    }
+
     /// <summary>Menaruh jendela di bawah semua jendela lain, tepat di atas desktop.</summary>
     public static void SendToBottom(nint hwnd) => SetWindowPos(hwnd, 1, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
 
@@ -60,6 +66,7 @@ public static class OverlayWindow
         SetWindowLongPtr(hwnd, GWL_EXSTYLE, (nint)(on ? style | flags : style & ~flags));
     }
 
+    [DllImport("user32.dll")] private static extern nint GetWindow(nint hwnd, uint which);
     private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
     [StructLayout(LayoutKind.Sequential)] private struct WINDOWPOS { public nint Window, After; public int X, Y, Width, Height; public uint Flags; }
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }

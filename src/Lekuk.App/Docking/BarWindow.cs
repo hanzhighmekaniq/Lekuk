@@ -55,6 +55,7 @@ public sealed class BarWindow : Window
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
         OverlayWindow.MakeOverlay(_hwnd);
         HwndSource.FromHwnd(_hwnd)!.AddHook(OnMessage);
+        Guard.Keep(this);
         _bar = new(_hwnd);
         Apply();
         Show();
@@ -121,8 +122,7 @@ public sealed class BarWindow : Window
             && _left.Current?.IsOpen != true && _right.Current?.IsOpen != true;
         if (hide == _hide) return;
         _hide = hide;
-        var move = new DoubleAnimation(hide ? -Settings.BarHeight : 0, TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 180 : 1)) { EasingFunction = new CubicEase() };
-        _slide.BeginAnimation(TranslateTransform.YProperty, move);
+        _slide.Play(TranslateTransform.YProperty, hide ? -Settings.BarHeight : 0, 180, new CubicEase());
     }
 
     private void Locate(bool again = false)
@@ -134,8 +134,15 @@ public sealed class BarWindow : Window
         if (Settings.BarHideMaximized) _bar!.Release();
         else top = _bar!.Reserve(true, _monitor, (int)Math.Round(Settings.BarHeight * _dpi), again).Top;
         OverlayWindow.Move(_hwnd, _monitor.Left, top);
-        // Notch harus tetap di depan bar.
-        if (_app.NotchHandle() is var notch and not 0) OverlayWindow.PlaceBelow(_hwnd, notch); else OverlayWindow.SetTopmost(_hwnd, true);
+        StayBehindNotch();
+    }
+
+    // Membuka panel bar ikut menaikkan bar, dan bar yang lebih depan akan menutupi notch.
+    private void StayBehindNotch()
+    {
+        if (_hwnd == 0 || Fixed is not null) return;
+        if (_app.NotchHandle() is not (var notch and not 0)) OverlayWindow.SetTopmost(_hwnd, true);
+        else if (!OverlayWindow.IsAbove(notch, _hwnd)) OverlayWindow.PlaceBelow(_hwnd, notch);
     }
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -144,8 +151,16 @@ public sealed class BarWindow : Window
         Dispatcher.BeginInvoke(Apply);
     }
 
+    private const int OrderChanged = 0x0047; // WM_WINDOWPOSCHANGED
+    private bool _ordering;
+
     private nint OnMessage(nint hwnd, int message, nint w, nint l, ref bool handled)
     {
+        if (message == OrderChanged && !_ordering)
+        {
+            _ordering = true;
+            Dispatcher.BeginInvoke(() => { StayBehindNotch(); _ordering = false; });
+        }
         if (message == AppBar.ExplorerStarted) { _bar!.Forget(); Dispatcher.BeginInvoke(() => Locate()); return 0; }
         if (message != AppBar.Message || w != 1 || _moving) return 0;
         _moving = true;

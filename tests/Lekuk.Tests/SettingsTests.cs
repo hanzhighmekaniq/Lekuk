@@ -47,6 +47,29 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void One_unknown_value_does_not_lose_the_others()
+    {
+        Write("""{ "Theme": "BaruDiVersiDepan", "ClosedHeight": 40, "Pages": ["Home", "HalamanBaru"], "Accent": "#0A84FF" }""");
+        var s = Store.Load();
+        Assert.Equal((NotchTheme.Dark, 40, "#0A84FF"), (s.Theme, s.ClosedHeight, s.Accent));
+        Assert.True(File.Exists(FilePath + ".rusak"));
+    }
+
+    [Fact]
+    public async Task A_file_held_briefly_by_another_program_is_still_read_and_saved()
+    {
+        Assert.True(Store.TrySave(new() { ClosedHeight = 40 }));
+        async Task Hold(int ms) { using var held = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.None); await Task.Delay(ms); }
+        var reading = Hold(120);
+        Assert.Equal(40, Store.Load().ClosedHeight);
+        await reading;
+        var saving = Hold(120);
+        Assert.True(Store.TrySave(new() { ClosedHeight = 42 }));
+        await saving;
+        Assert.Equal(42, Store.Load().ClosedHeight);
+    }
+
+    [Fact]
     public void Out_of_range_values_are_corrected()
     {
         Write("""{ "ClosedHeight": 999, "OpacityPercent": 0, "ScalePercent": 117, "Fps": 7, "TopMargin": -5, "Accent": "x" }""");

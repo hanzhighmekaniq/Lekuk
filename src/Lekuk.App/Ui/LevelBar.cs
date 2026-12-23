@@ -16,9 +16,7 @@ public sealed class LevelBar : FrameworkElement
     public void Set(double level, Brush fill, int fps)
     {
         _fill = fill;
-        var animation = new DoubleAnimation(level, TimeSpan.FromMilliseconds(fps > 0 && SystemParameters.ClientAreaAnimation ? 120 : 0)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
-        if (fps > 0) Timeline.SetDesiredFrameRate(animation, fps);
-        BeginAnimation(LevelProperty, animation);
+        this.Play(LevelProperty, level, fps > 0 ? 120 : 0, new QuadraticEase { EasingMode = EasingMode.EaseOut });
     }
 
     protected override void OnRender(DrawingContext dc)

@@ -7,6 +7,14 @@ namespace Lekuk.Core.Daily;
 /// <param name="TimeZone">Nama IANA, misalnya Asia/Jakarta; kosong berarti zona waktu komputer.</param>
 public sealed record Place(string Name, double Latitude, double Longitude, string TimeZone = "", double Elevation = 0, string Region = "")
 {
+    /// <summary>Jarak lurus di permukaan bumi.</summary>
+    public double KilometersTo(double latitude, double longitude)
+    {
+        const double Radian = Math.PI / 180;
+        double a = Math.Pow(Math.Sin((latitude - Latitude) * Radian / 2), 2) + Math.Cos(Latitude * Radian) * Math.Cos(latitude * Radian) * Math.Pow(Math.Sin((longitude - Longitude) * Radian / 2), 2);
+        return 2 * 6371 * Math.Asin(Math.Min(1, Math.Sqrt(a)));
+    }
+
     public TimeZoneInfo Zone() => TimeZone.Length > 0 && TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out var zone) ? zone : TimeZoneInfo.Local;
 }
 

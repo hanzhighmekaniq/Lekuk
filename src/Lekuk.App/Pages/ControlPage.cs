@@ -39,8 +39,9 @@ public sealed class ControlPage : PageView
         _armed.Tick += (_, _) => BuildPower();
         App.System.Changed += Update;
         App.Media.Changed += Update;
-        App.Settings.Changed += () => { if (!Same()) Build(); Update(); };
-        App.ThemeChanged += Build;
+        App.Settings.Changed += () => { Shade(); if (!Same()) Build(); Update(); };
+        App.ThemeChanged += () => { Shade(); Build(); };
+        Shade();
         Build();
         ShowPower(false);
     }
@@ -73,6 +74,19 @@ public sealed class ControlPage : PageView
         _tiles.Show(!show);
         _empty.Show(!show && _modules.Length == 0);
         RequestResize();
+    }
+
+    // Warna ubin di halaman ini menutupi warna "Soft" bersama, dengan kepekatan pilihan pengguna.
+    private void Shade()
+    {
+        int share = App.Settings.Current.ControlOpacity;
+        if (share == 100 || Application.Current.Resources["Soft"] is not SolidColorBrush soft) { Resources.Remove("Soft"); return; }
+        var color = soft.Color;
+        color.A = (byte)(color.A * share / 100);
+        if (Resources["Soft"] is SolidColorBrush now && now.Color == color) return;
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        Resources["Soft"] = brush;
     }
 
     private bool Same() => _size == App.Settings.Current.ControlSize && _modules.SequenceEqual(App.Settings.Current.ControlModules);
@@ -320,13 +334,14 @@ public sealed class ControlPage : PageView
         {
             var face = Face(icon, label);
             Button button = null!;
-            bool armed = false;
+            long armed = 0;
             button = Make.Clickable(face, () =>
             {
-                if (confirm && !armed)
+                if (armed > 0 && Environment.TickCount64 - armed < PowerMenu.Settle.TotalMilliseconds) return; // klik kedua dari klik ganda
+                if (confirm && armed == 0)
                 {
                     BuildPowerFace(face, T("Klik lagi"));
-                    armed = true;
+                    armed = Environment.TickCount64;
                     button.Background = Theme.DeepRed;
                     button.Foreground = Brushes.White;
                     AutomationProperties.SetName(button, T("Klik lagi untuk {0}", label.ToLower(Culture)));

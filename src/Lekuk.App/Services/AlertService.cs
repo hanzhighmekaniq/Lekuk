@@ -27,6 +27,10 @@ public sealed record Alert(string Title, string Body = "", string Icon = "\uEA8F
     public Action? Clicked { get; init; }
     /// <summary>Nadanya diulang selama pesan belum ditanggapi.</summary>
     public bool RepeatSound { get; init; }
+    /// <summary>Tampil di halaman notch ini, bukan sebagai kartu.</summary>
+    public NotchPage? Page { get; init; }
+    /// <summary>Juga dikirim sebagai notifikasi Windows, yang tetap ada di pusat notifikasinya.</summary>
+    public bool Desktop { get; init; }
 }
 
 /// <summary>Satu pintu untuk semua peringatan, supaya mode tenang dan suara berlaku seragam.</summary>

@@ -32,7 +32,7 @@ public static class DockIcons
             bool vector = Path.GetExtension(file).Equals(".svg", StringComparison.OrdinalIgnoreCase);
             return await Painter.Run(() => vector ? Svg(File.ReadAllText(file), pixels) : Images.Decode(File.ReadAllBytes(file), pixels));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Xml.XmlException or InvalidOperationException or ArgumentException or NotSupportedException or FormatException) { return null; }
+        catch (Exception) { return null; } // pustaka SVG melempar jenis kesalahannya sendiri untuk berkas yang tidak biasa
     }
 
     // Digambar sekali menjadi piksel: gambar vektor yang rumit akan berat bila digambar ulang tiap kali ikonnya membesar.

@@ -157,7 +157,7 @@ public sealed class PreviewWindow : Window
         _detail.Text = content.Detail;
         Place(content.Width, content.Height);
         if (IsVisible) return;
-        if (SystemParameters.ClientAreaAnimation) BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(110)));
+        this.Play(OpacityProperty, 1, 110, from: 0);
         Show();
         Place(content.Width, content.Height);
         if (!IsPassive) Activate();

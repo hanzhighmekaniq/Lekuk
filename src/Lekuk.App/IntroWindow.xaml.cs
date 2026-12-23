@@ -48,7 +48,12 @@ public partial class IntroWindow : Window
         BackButton.Click += (_, _) => Go(_step - 1);
         NextButton.Click += (_, _) => { if (_step == _steps.Length - 1) Close(); else Go(_step + 1); };
         _hello.Tick += (_, _) => Greet();
-        Closed += (_, _) => { _hello.Stop(); _app.Settings.Flush(); };
+        Closed += (_, _) =>
+        {
+            _hello.Stop();
+            _app.Settings.Update(_ => { }); // tersimpan walau tidak ada yang diubah, jadi pengenalan tidak muncul lagi
+            _app.Settings.Flush();
+        };
         foreach (string color in new[] { "#0A84FF", "#34C759", "#FF9F0A", "#FF6482", "#BF5AF2", "#64D2FF" })
             MiniIcons.Children.Add(new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(7), Margin = new Thickness(4, 0, 4, 0), Background = (Brush)new BrushConverter().ConvertFromString(color)! });
         PaintScenery();

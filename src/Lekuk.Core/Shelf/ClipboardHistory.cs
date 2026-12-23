@@ -94,6 +94,15 @@ public sealed class FileShelf
         return added;
     }
 
+    /// <summary>Alamat yang diketik atau ditempel: boleh bertanda kutip, memakai %variabel%, atau berbentuk file:///.</summary>
+    /// <returns>Null bila tidak ada di disk.</returns>
+    public static string? Resolve(string text)
+    {
+        text = Environment.ExpandEnvironmentVariables(text.Trim().Trim('"'));
+        if (Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.IsFile) text = uri.LocalPath;
+        return Path.IsPathFullyQualified(text) && Path.Exists(text) ? text : null;
+    }
+
     public void Remove(string path) => Paths.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
 
     public static string DisplayName(string path) => Path.GetFileName(path) is { Length: > 0 } name ? name : path;

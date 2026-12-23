@@ -1,10 +1,12 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Lekuk.App.Pages;
 using Lekuk.App.Ui;
 using Lekuk.Core;
+using Lekuk.Windows;
 
 namespace Lekuk.App;
 
@@ -30,12 +32,12 @@ public partial class IdleBar : UserControl
         {
             Show(Hello, value is not null);
             Hello.Text = value ?? "";
-            if (value is null || !SystemParameters.ClientAreaAnimation) return;
+            if (value is null || !Motion.IsOn) return;
             // Terbuka dari kiri, seperti sedang ditulis.
             Hello.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             var clip = new RectangleGeometry(new Rect(0, 0, 0, 60));
             Hello.Clip = clip;
-            clip.BeginAnimation(RectangleGeometry.RectProperty, new RectAnimation(new Rect(0, 0, Hello.DesiredSize.Width + 4, 60), TimeSpan.FromMilliseconds(900)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
+            clip.Play(RectangleGeometry.RectProperty, new RectAnimation(new Rect(0, 0, Hello.DesiredSize.Width + 4, 60), TimeSpan.FromMilliseconds(900)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
         }
     }
 
@@ -62,8 +64,9 @@ public partial class IdleBar : UserControl
         var activity = full ? FindActivity(app) : null;
         var system = app.Stats.Snapshot with { Tasks = app.Tasks.LeftToday, Water = (int)(app.Water.Progress * 100) };
 
-        Left.Text = IdleText.Format(s.LeftSlot, now, system);
-        Center.Text = !full ? L.Clock(now) : activity?.Text ?? IdleText.Format(s.CenterSlot, now, system);
+        Write(Left, s.LeftSlot, IdleText.Format(s.LeftSlot, now, system), power);
+        if (full && activity is null) Write(Center, s.CenterSlot, IdleText.Format(s.CenterSlot, now, system), power);
+        else Write(Center, IdleSlot.Empty, activity?.Text ?? L.Clock(now), power);
         Show(Center, Center.Text.Length > 0);
         Show(Logo, !full && s.ThinLogo);
         (Logo.Width, Logo.Margin) = (15, new Thickness(0, 0, 8, 0));
@@ -71,7 +74,7 @@ public partial class IdleBar : UserControl
         bool eyes = s.IdleEyes && full && Center.Text.Length == 0;
         Eyes.IsOn = eyes && !open;
         Show(Eyes, eyes);
-        Right.Text = IdleText.Format(s.RightSlot, now, system);
+        Write(Right, s.RightSlot, IdleText.Format(s.RightSlot, now, system), power);
 
         Show(Dot, activity?.Dot is not null);
         Dot.Fill = activity?.Dot;
@@ -81,7 +84,6 @@ public partial class IdleBar : UserControl
         Glyph.Text = activity?.Glyph ?? "";
         Show(CenterPart, Center.Text.Length > 0 || eyes);
 
-        Show(Bolt, power is { Percent: not null, PluggedIn: true } && s.RightSlot == IdleSlot.Battery);
         double? ring = s.Ring switch
         {
             StatusRing.Battery => power.Percent / 100.0,
@@ -89,20 +91,38 @@ public partial class IdleBar : UserControl
             StatusRing.Tasks => app.Tasks.Progress,
             _ => null,
         };
-        bool low = s.Ring == StatusRing.Battery && power is { Percent: <= 20, PluggedIn: false };
+        bool low = s.Ring == StatusRing.Battery && IsLow(power);
         Show(Ring, ring is not null);
+        Show(RingBolt, ring is not null && s.Ring == StatusRing.Battery && power.PluggedIn);
         Ring.Set(ring ?? 0, low ? Theme.Red : Theme.Accent, Theme.Track);
         Show(RingText, ring is not null && s.RingPercent);
         RingText.Text = $"{Math.Round((ring ?? 0) * 100)}%";
 
         // Mengukur ulang hanya bila isinya berubah.
-        string signature = $"{look}|{eyes}|{Logo.Visibility}|{Left.Text}|{Center.Text}|{Right.Text}|{activity?.Glyph}|{activity?.Dot is null}|{activity?.Picture is null}|{Ring.Visibility}{(s.RingPercent ? RingText.Text : "")}|{Bolt.Visibility}";
+        string signature = $"{look}|{eyes}|{Logo.Visibility}|{Left.Text}|{Center.Text}|{Right.Text}|{activity?.Glyph}|{activity?.Dot is null}|{activity?.Picture is null}|{Ring.Visibility}{(s.RingPercent ? RingText.Text : "")}|{power.PluggedIn}";
         if (signature == _measured) return _width;
         _measured = signature;
         if (!full) return _width = Math.Ceiling(Math.Max(84, Need(CenterPart)));
         double side = Math.Max(Need(LeftPart), Need(RightPart));
         _width = Math.Ceiling(Math.Max(MinWidthClosed, 2 * side + Need(CenterPart) + (CenterPart.Visibility == Visibility.Visible ? 0 : 24)));
         return _width;
+    }
+
+    private static bool IsLow(PowerState power) => power is { Percent: <= 20, PluggedIn: false };
+
+    /// <summary>Baterai diberi petir saat adaptor terpasang, dan merah saat hampir habis.</summary>
+    private static void Write(TextBlock block, IdleSlot slot, string text, PowerState power)
+    {
+        bool battery = slot == IdleSlot.Battery && power.Percent is not null, bolt = battery && power.PluggedIn, low = battery && IsLow(power);
+        string content = $"{text}|{bolt}|{low}|{Theme.Accent}";
+        if (block.Tag as string == content) return;
+        (block.Tag, block.Text) = (content, text);
+        if (low) block.Foreground = Theme.Red; else block.ClearValue(TextBlock.ForegroundProperty);
+        if (!bolt) return;
+        var mark = new Run("\uE945 ") { FontSize = 11 };
+        mark.SetResourceReference(TextElement.FontFamilyProperty, "Icons");
+        mark.SetResourceReference(TextElement.ForegroundProperty, "AccentText");
+        block.Inlines.InsertBefore(block.Inlines.FirstInline, mark);
     }
 
     private static Activity? FindActivity(AppServices app)

@@ -40,8 +40,10 @@ public partial class SettingsWindow
         Choice("Bentuk", [("Melayang", DockLayout.Modern), ("Selebar layar, seperti taskbar", DockLayout.Taskbar)], s.DockLayout, (x, v) => x.DockLayout = v);
         Choice("Letak", [("Kiri", DockPlace.Left), ("Tengah", DockPlace.Center), ("Kanan", DockPlace.Right)], s.DockPlace, (x, v) => x.DockPlace = v);
         Range("Jarak dari tepi layar", 0, 40, 1, " px", s.DockMargin, (x, v) => x.DockMargin = v);
-        Toggle("Ikon sistem dan jam di ujung kanan", s.DockStatus, (x, v) => x.DockStatus = v);
-        Note("Jarak hanya berlaku untuk Dock melayang. Ikon sistem hanya tampil pada Dock selebar layar.");
+        Note("Jarak hanya berlaku untuk Dock melayang.");
+        Choice("Ikon sistem dan jam", [("Hanya di Dock selebar layar", DockSystem.Wide), ("Selalu", DockSystem.Always), ("Tidak", DockSystem.Off)], s.DockSystem, (x, v) => x.DockSystem = v);
+        Toggle("Sertakan ikon tersembunyi (uji coba)", s.DockTray, (x, v) => x.DockTray = v);
+        Note("Ikon tersembunyi membuka panel milik Windows, yang tidak selalu mau tampil saat taskbar disembunyikan.");
 
         Header("Perilaku");
         Choice("Jendela maksimal", [("Berhenti di atas Dock", DockSpace.Reserve), ("Berada di belakang Dock", DockSpace.Over), ("Menutupi Dock", DockSpace.Under)], s.DockSpace, (x, v) => x.DockSpace = v);
@@ -49,6 +51,8 @@ public partial class SettingsWindow
         Note("Dock yang tersembunyi muncul saat mouse menyentuh tepi bawah layar.");
         Toggle("Tampilkan aplikasi yang sedang berjalan", s.DockRunning, (x, v) => x.DockRunning = v);
         Toggle("Nama selalu tampil", s.DockLabels, (x, v) => x.DockLabels = v);
+        Toggle("Jendela mengecil ke ikonnya di Dock", s.DockMinimize, (x, v) => x.DockMinimize = v);
+        Toggle("Profil peramban di menu klik kanan", s.DockProfiles, (x, v) => x.DockProfiles = v);
 
         Header("Tampilan");
         Range("Ukuran ikon", 28, 80, 2, " px", s.DockSize, (x, v) => x.DockSize = v);
@@ -58,13 +62,14 @@ public partial class SettingsWindow
         Choice("Bahan", [("Kaca", DockMaterial.Glass), ("Polos", DockMaterial.Flat)], s.DockMaterial, (x, v) => x.DockMaterial = v);
         Range("Keburaman kaca", 0, 100, 5, "%", s.DockBlur, (x, v) => x.DockBlur = v);
         Range("Kepekatan warna", 0, 100, 5, "%", s.DockOpacity, (x, v) => x.DockOpacity = v);
+        Range("Opasitas alas", 20, 100, 5, "%", s.DockFade, (x, v) => x.DockFade = v);
         Range("Lengkung sudut", 0, 40, 1, " px", s.DockCorner, (x, v) => x.DockCorner = v);
         Toggle("Garis tepi", s.DockBorder, (x, v) => x.DockBorder = v);
         IconPack();
 
         Header("Isi Dock");
         Note("Ikon juga bisa digeser langsung di Dock. Geser keluar untuk melepasnya, atau klik kanan untuk pilihan lain.");
-        ItemList(s.DockItems, i => i.Name.Length > 0 ? i.Kind == DockKind.Group ? T("Grup {0}", T(i.Name)) : i.Name : T(DockText.Name(i.Kind)), (x, v) => x.DockItems = v);
+        ItemList(x => x.DockItems, i => i.Name.Length > 0 ? i.Kind == DockKind.Group ? T("Grup {0}", T(i.Name)) : i.Name : T(DockText.Name(i.Kind)), (x, v) => x.DockItems = v);
         Action("Aplikasi, berkas, folder, atau alamat web", "Tambah aplikasi", () =>
         {
             if (AppPicker.Pick(_app, this) is not { } item) return;
@@ -79,7 +84,13 @@ public partial class SettingsWindow
         Row("Tambah isi khusus", special, special);
         Action("Kembalikan isi Dock dari taskbar", "Ambil ulang", () => { _settings.Update(x => (x.DockItems, x.DockSeeded) = (DockItem.Defaults, false)); Later(); });
 
-        void AddItem(DockItem item) { _settings.Update(x => x.DockItems = [.. x.DockItems, item]); Build(); }
+        void AddItem(DockItem item)
+        {
+            bool room = _settings.Current.DockItems.Length < DockItem.Most;
+            _settings.Update(x => x.DockItems = item.Kind == DockKind.Separator ? DockItem.Separate(x.DockItems, x.DockItems.Length) : [.. x.DockItems, item]);
+            Build();
+            if (!room) Say(T("Dock sudah penuh, lepas isi lain dulu"));
+        }
     }
 
     // Isinya baru lengkap sesaat setelah pengaturannya berubah.
@@ -129,16 +140,16 @@ public partial class SettingsWindow
         Toggle("Jam menampilkan detik", s.BarSeconds, (x, v) => x.BarSeconds = v);
 
         Header("Isi kiri");
-        VisibleBar(s.BarLeft, (x, v) => x.BarLeft = v);
+        VisibleBar(x => x.BarLeft, (x, v) => x.BarLeft = v);
         Header("Isi kanan");
-        VisibleBar(s.BarRight, (x, v) => x.BarRight = v);
+        VisibleBar(x => x.BarRight, (x, v) => x.BarRight = v);
         Note("Ikon tersembunyi masih uji coba: membuka panel milik Windows, yang tidak selalu mau tampil saat taskbar disembunyikan.");
     }
 
     // Isi yang belum dipakai di sisi mana pun bisa ditambahkan ke sisi ini.
-    private void VisibleBar(BarItem[] items, Action<AppSettings, BarItem[]> set)
+    private void VisibleBar(Func<AppSettings, BarItem[]> get, Action<AppSettings, BarItem[]> set)
     {
-        ItemList(items, i => T(BarText.Name(i)), set);
+        ItemList(get, i => T(BarText.Name(i)), set);
         var s = _settings.Current;
         BarItem[] free = [.. Enum.GetValues<BarItem>().Except(s.BarLeft).Except(s.BarRight)];
         if (free.Length == 0) return;
@@ -148,9 +159,7 @@ public partial class SettingsWindow
         box.SelectedIndex = 0;
         box.SelectionChanged += (_, _) =>
         {
-            if (box.SelectedIndex <= 0) return;
-            _settings.Update(x => set(x, [.. items, free[box.SelectedIndex - 1]]));
-            Build();
+            if (box.SelectedIndex > 0) _settings.Update(x => set(x, [.. get(x), free[box.SelectedIndex - 1]]));
         };
         Row("Tambah", box, box);
     }
@@ -180,7 +189,7 @@ public partial class SettingsWindow
             Row(s.StartImage.Length == 0 ? "Gambar logo" : System.IO.Path.GetFileName(s.StartImage), pick, pick);
         }
         Header("Sematan");
-        ItemList(s.StartPins, i => i.Name, (x, v) => x.StartPins = v);
+        ItemList(x => x.StartPins, i => i.Name, (x, v) => x.StartPins = v);
         Action("Aplikasi, berkas, folder, atau alamat web", "Tambah sematan", () =>
         {
             if (AppPicker.Pick(_app, this) is not { } item) return;

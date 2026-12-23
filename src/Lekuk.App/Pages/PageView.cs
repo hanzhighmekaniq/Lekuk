@@ -31,6 +31,10 @@ public abstract class PageView(AppServices app) : UserControl
     public virtual void OnSelected() { }
     protected virtual void OnHidden() { }
 
+    /// <summary>Menampilkan peringatan milik halaman ini, atau menutupnya bila null.</summary>
+    /// <param name="done">Dipanggil setelah pengguna menanggapinya.</param>
+    public virtual void Announce(Alert? alert, Action done) { }
+
     /// <returns>Benar bila Esc sudah dipakai halaman, misalnya untuk membatalkan perubahan.</returns>
     public virtual bool OnEscape() => false;
 

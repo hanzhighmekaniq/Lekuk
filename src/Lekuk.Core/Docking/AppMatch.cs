@@ -13,6 +13,9 @@ public sealed class AppMatch
     // Program yang menjalankan program lain: jendelanya bukan milik satu aplikasi tertentu.
     private static readonly string[] Hosts = ["cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe", "rundll32.exe", "mmc.exe", "javaw.exe", "java.exe", "pythonw.exe", "python.exe", "control.exe", "msiexec.exe"];
 
+    /// <summary>Identitas jendela yang punya isi Dock sendiri, misalnya profil Chrome kedua; tidak digabung ke aplikasi utamanya.</summary>
+    public HashSet<string> Own { get; set => field = new(value, StringComparer.OrdinalIgnoreCase); } = [];
+
     public AppMatch(IEnumerable<KnownApp> apps)
     {
         foreach (var app in apps)
@@ -31,19 +34,20 @@ public sealed class AppMatch
     public KnownApp Find(string id, string path)
     {
         if (id.Length > 0 && _byId.TryGetValue(id, out var app)) return app;
-        if (path.Length > 0 && _byPath.TryGetValue(path, out app) && !IsWebApp(id)) return app;
+        if (path.Length > 0 && !Own.Contains(id) && _byPath.TryGetValue(path, out app) && !IsWebApp(id)) return app;
         // Discord, GitHub Desktop, dan sejenisnya: programnya di folder tiap versi, sedangkan pintasannya menuju Update.exe di folder induknya.
         if (SquirrelRoot(path) is { } root && _byPath.TryGetValue(root + @"\Update.exe", out app)) return app;
         if (FileName(path).Equals("explorer.exe", StringComparison.OrdinalIgnoreCase) && _byId.TryGetValue("Microsoft.Windows.Explorer", out app)) return app;
         string name = System.IO.Path.GetFileNameWithoutExtension(FileName(path));
-        return new(name.Length > 0 ? char.ToUpper(name[0]) + name[1..] : id, path.Length > 0 && !IsWebApp(id) ? path : Folder + id, path);
+        return new(name.Length > 0 ? char.ToUpper(name[0]) + name[1..] : id, path.Length > 0 && !IsWebApp(id) && !Own.Contains(id) ? path : Folder + id, path);
     }
 
     /// <summary>Isi Dock untuk sebuah pintasan. Bila aplikasinya ada di Menu Mulai, dipakai alamat aplikasinya supaya jendelanya dikenali.</summary>
-    public DockItem Pin(string name, string file, string id, string target)
+    /// <param name="arguments">Bila ada, pintasannya bukan aplikasi polosnya, misalnya Chrome dengan profil tertentu.</param>
+    public DockItem Pin(string name, string file, string id, string target, string arguments = "")
     {
-        if (id.Length > 0 && _byId.TryGetValue(id, out var app) || _byPath.TryGetValue(target, out app)) return new(DockKind.App, app.Name, app.Target);
-        return new(DockKind.App, name, file) { Id = id };
+        if (id.Length > 0 && _byId.TryGetValue(id, out var app) || arguments.Length == 0 && _byPath.TryGetValue(target, out app)) return new(DockKind.App, app.Name, app.Target);
+        return new(DockKind.App, name, file) { Id = id, Program = arguments.Length == 0 && !Hosts.Contains(FileName(target), StringComparer.OrdinalIgnoreCase) ? target : "" };
     }
 
     /// <summary>Berkas program dari alamat shell; kosong bila tidak diketahui.</summary>
@@ -54,8 +58,8 @@ public sealed class AppMatch
     {
         if (item.Kind != DockKind.App) return false;
         if (Same(item.Target, app.Target) || item.Id.Length > 0 && Same(Folder + item.Id, app.Target)) return true;
-        if (item.Arguments.Length > 0 || app.Path.Length == 0) return false;
-        return Same(item.Target, app.Path) || item.Target.StartsWith(Folder, StringComparison.OrdinalIgnoreCase)
+        if (item.Arguments.Length > 0 || app.Path.Length == 0 || app.Target.StartsWith(Folder, StringComparison.OrdinalIgnoreCase) && Own.Contains(app.Target[Folder.Length..])) return false;
+        return Same(item.Target, app.Path) || Same(item.Program, app.Path) || item.Target.StartsWith(Folder, StringComparison.OrdinalIgnoreCase)
             && _byId.TryGetValue(item.Target[Folder.Length..], out var known) && Same(known.Path, app.Path) && !IsWebApp(app.Target);
     }
 

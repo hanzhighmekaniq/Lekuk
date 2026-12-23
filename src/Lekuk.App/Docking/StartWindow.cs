@@ -19,7 +19,8 @@ namespace Lekuk.App.Docking;
 public sealed class StartWindow : Window
 {
     /// <summary>Satu baris daftar; isinya baru dibuat saat terlihat.</summary>
-    private sealed record Line(Func<FrameworkElement> Create);
+    /// <param name="Name">Yang dibacakan pembaca layar untuk baris ini.</param>
+    private sealed record Line(Func<FrameworkElement> Create, string Name = "") { public override string ToString() => Name; }
 
     private sealed class LineHost : Decorator
     {
@@ -41,7 +42,7 @@ public sealed class StartWindow : Window
     private nint _hwnd, _before;
     private MonitorBounds _monitor;
     private double _dpi = 1;
-    private bool _drawer, _closing;
+    private bool _drawer, _closing, _opening, _outside;
     private (string Name, byte[]? Picture)? _user;
 
     public StartWindow(AppServices app, DockHost host)
@@ -91,7 +92,16 @@ public sealed class StartWindow : Window
             _box.Text += e.Text;
             _box.CaretIndex = _box.Text.Length;
         };
+        // Kaki jendelanya ada sebelum daftarnya di susunan, tetapi urutan Tab mengikuti yang terlihat.
+        KeyboardNavigation.SetTabIndex(_box, 0);
+        KeyboardNavigation.SetTabIndex(_body, 1);
+        KeyboardNavigation.SetTabIndex(_foot, 2);
+        foreach (var part in new FrameworkElement[] { _body, _foot }) KeyboardNavigation.SetTabNavigation(part, KeyboardNavigationMode.Local);
+        SourceInitialized += (_, _) => Guard.Keep(this, () => Dismiss(true));
         Deactivated += (_, _) => Dismiss(false);
+        _app.Apps.Changed += () => { if (IsOpen) _ = LoadAsync(); };
+        _app.Foreground.Changed += hwnd => { if (IsOpen && !Passive && hwnd != _hwnd && !_opening && Flyout.On(this) is null) Dismiss(false); };
+        IsVisibleChanged += (_, _) => { if (IsVisible) InputManager.Current.PostProcessInput += OnAnyInput; else InputManager.Current.PostProcessInput -= OnAnyInput; };
         MouseLeftButtonUp += (_, e) => { if (_drawer && e.OriginalSource is not TextBlock) Dismiss(true); };
     }
 
@@ -134,19 +144,48 @@ public sealed class StartWindow : Window
     {
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
         _before = OverlayWindow.Foreground();
-        _closing = false;
+        (_closing, _opening) = (false, true);
         _box.Text = "";
         _monitor = DisplayInfo.All().FirstOrDefault(m => m.Device == anchor?.Device) is { Width: > 0 } chosen ? chosen : DisplayInfo.AtCursor();
-        await PrepareAsync();
+        // Menunya tampil dulu dengan daftar terakhir, supaya yang langsung diketik tidak masuk ke aplikasi lain.
+        await DressAsync();
+        if (Passive) await LoadAsync(); else Fill();
         Place(anchor);
         Appear(anchor?.FromTop == true);
         Show();
         _list.ScrollIntoView(_list.Items.Count > 0 ? _list.Items[0] : null);
         if (Passive) return;
-        Activate();
-        OverlayWindow.Activate(_hwnd);
-        _box.Focus();
+        if (!await TakeFocusAsync()) { _opening = false; Dismiss(false); return; }
+        _opening = false;
+        _ = LoadAsync();
         _ = _results.PrepareAsync();
+    }
+
+    /// <summary>Windows menolak memindahkan fokus selama aplikasi lain sedang membuka menunya; dicoba lagi setelah menunya tertutup.</summary>
+    private async Task<bool> TakeFocusAsync()
+    {
+        for (int i = 0; i < 8; i++)
+        {
+            Activate();
+            OverlayWindow.Activate(_hwnd);
+            _box.Focus();
+            if (OverlayWindow.Foreground() is var front && (front == _hwnd || front == 0)) return true;
+            InputSender.Press(RawKeys.Unassigned);
+            await Task.Delay(30);
+        }
+        return false;
+    }
+
+    // Klik di Dock, bar, atau notch tidak mengambil fokus dari menu ini. Menunya baru ditutup setelah kliknya selesai: bila yang diklik tombol Menu Mulai, tombol itu sendiri yang menutupnya.
+    private void OnAnyInput(object sender, ProcessInputEventArgs e)
+    {
+        if (e.StagingItem.Input is not MouseButtonEventArgs click) return;
+        if (click.RoutedEvent == Mouse.PreviewMouseDownEvent) _outside = IsOpen && Mouse.DirectlyOver is DependencyObject over && GetWindow(over) is { } other && other != this;
+        else if (_outside && (click.RoutedEvent == Mouse.MouseUpEvent || click.RoutedEvent == Mouse.PreviewMouseUpEvent && click.Handled))
+        {
+            _outside = false;
+            if (!_opening) Dismiss(false);
+        }
     }
 
     /// <param name="handBack">Fokus kembali ke jendela yang tadi dipakai.</param>
@@ -155,20 +194,18 @@ public sealed class StartWindow : Window
         if (!IsOpen || Passive) return;
         _closing = true;
         _results.Stop();
-        if (handBack) OverlayWindow.Activate(_before);
-        _root.BeginAnimation(OpacityProperty, new DoubleAnimation(0, Quick(110)));
-        await Task.Delay(SystemParameters.ClientAreaAnimation ? 120 : 1);
+        if (handBack) AppWindows.HandBack(_before);
+        _root.Play(OpacityProperty, 0, 110);
+        await Task.Delay(Motion.Time(120));
         if (_closing) Hide();
     }
-
-    private static Duration Quick(int milliseconds) => TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? milliseconds : 1);
 
     private void Appear(bool fromTop)
     {
         var ease = new CubicEase();
-        _root.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Quick(130)));
-        _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(_drawer ? 0 : fromTop ? -12 : 14, 0, Quick(190)) { EasingFunction = ease });
-        foreach (var side in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) _zoom.BeginAnimation(side, new DoubleAnimation(_drawer ? 1.03 : 1, 1, Quick(210)) { EasingFunction = ease });
+        _root.Play(OpacityProperty, 1, 130, from: 0);
+        _slide.Play(TranslateTransform.YProperty, 0, 190, ease, _drawer ? 0 : fromTop ? -12 : 14);
+        foreach (var side in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty }) _zoom.Play(side, 1, 210, ease, _drawer ? 1.03 : 1);
     }
 
     private void Place(StartAnchor? anchor)
@@ -186,6 +223,7 @@ public sealed class StartWindow : Window
             double side = Math.Max(48, (Width - Columns * CellWidth) / 2);
             layout.Margin = new Thickness(side, (area.Top - _monitor.Top) / _dpi + 64, side, Math.Max(24, (_monitor.Top + _monitor.Height - area.Top - area.Height) / _dpi + 24));
             _plate.Move(new Rect(0, 0, Width, Height), new Rect(0, 0, Width, Height));
+            _root.Margin = default;
             if (!Passive) OverlayWindow.Move(_hwnd, _monitor.Left, _monitor.Top);
             return;
         }
@@ -212,7 +250,7 @@ public sealed class StartWindow : Window
 
     // ---- Isi ----
 
-    private async Task PrepareAsync()
+    private async Task DressAsync()
     {
         var s = Settings;
         _drawer = s.StartStyle == StartStyle.Drawer;
@@ -228,10 +266,16 @@ public sealed class StartWindow : Window
         _found.Margin = _drawer ? new Thickness(Math.Max(0, (Columns * CellWidth - 620) / 2), 0, Math.Max(0, (Columns * CellWidth - 620) / 2), 0) : new Thickness(16, 0, 16, 0);
         _list.Margin = _drawer ? default : new Thickness(16, 0, 8, 0);
         _foot.Show(!_drawer);
+    }
 
-        var apps = await _app.Apps.GetAsync();
+    private async Task LoadAsync()
+    {
+        IReadOnlyList<InstalledApp> apps;
+        try { apps = await _app.Apps.GetAsync(); }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException) { return; }
+        var before = _apps;
         _apps = [.. apps.Where(a => !StartLayout.IsNoise(a.Name)).DistinctBy(a => (a.Name, a.Target)).Select(a => new KnownApp(a.Name, a.Target, a.Path)).OrderBy(a => StartLayout.Letter(a.Name) == "#" ? 0 : 1).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
-        Fill();
+        if (Passive || !before.AsSpan().SequenceEqual(_apps)) Fill();
         if (!_drawer) _ = FootAsync();
     }
 
@@ -251,7 +295,7 @@ public sealed class StartWindow : Window
             foreach (var group in _apps.GroupBy(a => StartLayout.Letter(a.Name)))
             {
                 string letter = group.Key;
-                lines.Add(new(() => { var text = Make.Text(letter, "Strong", 13); text.Tint("AccentText"); text.Margin = new Thickness(12, 10, 0, 4); return text; }));
+                lines.Add(new(() => { var text = Make.Text(letter, "Strong", 13); text.Tint("AccentText"); text.Margin = new Thickness(12, 10, 0, 4); return text; }, letter));
                 foreach (var part in group.Chunk(across)) lines.Add(new(() => Names(part, across)));
             }
         }
@@ -265,7 +309,7 @@ public sealed class StartWindow : Window
         var title = Make.Text(text, "Strong", 14);
         title.Margin = new Thickness(10, 10, 0, 6);
         return title;
-    });
+    }, text);
 
     private UniformGrid Cells(IEnumerable<(KnownApp App, DockItem? Pin)> apps)
     {
@@ -309,6 +353,12 @@ public sealed class StartWindow : Window
         var button = Make.Clickable(content, () => { Dismiss(false); Shell.Open(app.Target, pin?.Arguments); }, style);
         AutomationProperties.SetName(button, app.Name);
         button.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(app); };
+        button.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Apps && !(e.SystemKey == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift)) return;
+            e.Handled = true;
+            Menu(app, button);
+        };
         // Bisa diseret ke Dock untuk disematkan.
         Point? from = null;
         button.PreviewMouseLeftButtonDown += (_, e) => from = e.GetPosition(button);
@@ -322,7 +372,8 @@ public sealed class StartWindow : Window
         return button;
     }
 
-    private void Menu(KnownApp app)
+    /// <param name="beside">Dibuka lewat keyboard, jadi menunya di dekat tombol ini.</param>
+    private void Menu(KnownApp app, Button? beside = null)
     {
         var menu = new Flyout(this, 244);
         menu.Title(app.Name);
@@ -337,7 +388,7 @@ public sealed class StartWindow : Window
         if (Settings.DockItems.All(i => i.Target != app.Target)) menu.Item("\uE90E", T("Sematkan di Dock"), () => _host.Actions.Pin(app));
         if (app.Path.Length > 0) menu.Item("\uE838", T("Buka lokasi berkas"), () => { Dismiss(false); Shell.Open("explorer.exe", $"/select,\"{app.Path}\""); });
         menu.Item("\uE74D", T("Copot aplikasi"), () => { Dismiss(false); Shell.Open("ms-settings:appsfeatures"); });
-        menu.OpenAtMouse();
+        if (beside is null) menu.OpenAtMouse(); else menu.OpenBeside(beside.TransformToAncestor(this).TransformBounds(new Rect(0, 0, beside.ActualWidth, beside.ActualHeight)), false);
 
         void Pins(Func<DockItem[], IEnumerable<DockItem>> change)
         {
@@ -384,16 +435,20 @@ public sealed class StartWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (Flyout.On(this) is { } panel)
+        {
+            if (e.Key == Key.Escape) { e.Handled = true; panel.Close(); }
+        }
+        else if (e.Key == Key.Escape)
         {
             e.Handled = true;
             if (_box.Text.Length > 0) _box.Text = ""; else Dismiss(true);
         }
-        else if (_found.IsVisible) e.Handled = _results.OnKey(e.Key);
+        else if (_found.IsVisible) e.Handled = _box.IsKeyboardFocused && _results.OnKey(e.Key); // Enter pada tombol lain menekan tombol itu
         else if (e.Key == Key.Down && _box.IsKeyboardFocused)
         {
             e.Handled = true;
-            _box.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+            _body.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
         }
     }
 

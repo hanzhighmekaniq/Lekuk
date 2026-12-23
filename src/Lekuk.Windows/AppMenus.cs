@@ -21,7 +21,8 @@ public static class AppMenus
         return Read(submenu);
     }
 
-    public static void Run(nint window, int command) => PostMessage(window, 0x111, command & 0xFFFF, 0); // WM_COMMAND
+    /// <returns>Salah bila Windows menolaknya, yaitu untuk aplikasi yang berjalan sebagai administrator.</returns>
+    public static bool Run(nint window, int command) => PostMessage(window, 0x111, command & 0xFFFF, 0); // WM_COMMAND
 
     private static MenuEntry[] Read(nint menu)
     {

@@ -9,8 +9,12 @@ namespace Lekuk.App.Ui;
 /// <summary>Kunci, tidur, keluar akun, mulai ulang, dan matikan di dalam panel kecil.</summary>
 public static class PowerMenu
 {
+    /// <summary>Klik ganda bukan persetujuan: klik keduanya diabaikan.</summary>
+    public static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(System.Windows.Forms.SystemInformation.DoubleClickTime);
+
     public static void Fill(Flyout menu)
     {
+        long ready = Environment.TickCount64 + (long)Settle.TotalMilliseconds;
         Add("\uE72E", T("Kunci"), PowerActions.Lock, false);
         Add("\uE708", T("Tidur"), PowerActions.Sleep, false);
         Add("\uF3B1", T("Keluar akun"), PowerActions.SignOut, true);
@@ -25,6 +29,8 @@ public static class PowerMenu
             armed.Tick += (_, _) => Arm(false);
             row = menu.Item(icon, label, () =>
             {
+                if (Environment.TickCount64 < ready) return;
+                ready = Environment.TickCount64 + (long)Settle.TotalMilliseconds;
                 if (confirm && !armed.IsEnabled) { Arm(true); return; }
                 armed.Stop();
                 menu.Close();

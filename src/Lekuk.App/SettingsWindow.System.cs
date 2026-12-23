@@ -35,11 +35,12 @@ public partial class SettingsWindow
         var s = _settings.Current;
         Header("Pusat Kontrol");
         Choice("Ukuran", [("Kecil", ControlSize.Small), ("Sedang", ControlSize.Medium), ("Besar", ControlSize.Large)], s.ControlSize, (x, v) => x.ControlSize = v);
+        Range("Kepekatan ubin", 20, 100, 5, "%", s.ControlOpacity, (x, v) => x.ControlOpacity = v);
         Header("Modul");
-        VisibleList(s.ControlModules, ModuleName, (x, v) => x.ControlModules = v, 0);
+        VisibleList(x => x.ControlModules, ModuleName, (x, v) => x.ControlModules = v, 0);
         Action("Susunan bawaan", "Pulihkan", () =>
         {
-            _settings.Update(x => (x.ControlModules, x.ControlSize) = (Enum.GetValues<ControlModule>(), ControlSize.Medium));
+            _settings.Update(x => (x.ControlModules, x.ControlSize, x.ControlOpacity) = (Enum.GetValues<ControlModule>(), ControlSize.Medium, 100));
             Build();
         });
     }
@@ -54,27 +55,21 @@ public partial class SettingsWindow
 
     /// <summary>Daftar nilai enum yang bisa ditampilkan, disembunyikan, dan diurutkan.</summary>
     /// <param name="least">Jumlah paling sedikit yang harus tetap tampil.</param>
-    private void VisibleList<TItem>(TItem[] shown, Func<TItem, string> name, Action<AppSettings, TItem[]> set, int least) where TItem : struct, Enum
+    private void VisibleList<TItem>(Func<AppSettings, TItem[]> get, Func<TItem, string> name, Action<AppSettings, TItem[]> set, int least) where TItem : struct, Enum
     {
+        var shown = get(_settings.Current);
+        int list = WatchList(get), row = 0;
         foreach (var id in shown.Concat(Enum.GetValues<TItem>().Except(shown)))
         {
             int index = Array.IndexOf(shown, id);
-            var panel = new StackPanel { Orientation = Orientation.Horizontal };
-            panel.Children.Add(Move("\uE70E", "Naikkan", index > 0, () => Swap(index, index - 1)));
-            panel.Children.Add(Move("\uE70D", "Turunkan", index >= 0 && index < shown.Length - 1, () => Swap(index, index + 1)));
             var box = new CheckBox { IsChecked = index >= 0, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0), IsEnabled = index < 0 || shown.Length > least };
-            box.WhenToggled(_ => Change(index >= 0 ? [.. shown.Where((_, i) => i != index)] : [.. shown, id]));
-            panel.Children.Add(box);
+            box.WhenToggled(on => _settings.Update(s => set(s, on ? [.. get(s).Append(id).Distinct()] : [.. get(s).Where(x => !x.Equals(id))])));
+            var panel = ListButtons(list, id, row++,
+                Move("\uE70E", "Naikkan", index > 0, () => EditList(get, set, id, (now, at) => Swap(now, at, at - 1))),
+                Move("\uE70D", "Turunkan", index >= 0 && index < shown.Length - 1, () => EditList(get, set, id, (now, at) => Swap(now, at, at + 1))),
+                box);
             Row(name(id), panel, box);
         }
-
-        void Swap(int a, int b)
-        {
-            var next = shown.ToArray();
-            (next[a], next[b]) = (next[b], next[a]);
-            Change(next);
-        }
-        void Change(TItem[] next) { _settings.Update(s => set(s, next)); Build(); }
     }
 
     private void BuildHotkeys()

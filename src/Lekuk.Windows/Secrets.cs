@@ -43,6 +43,18 @@ public sealed class Secrets(string scope)
         }
     }
 
+    /// <summary>Menghapus semua rahasia di cakupan ini.</summary>
+    public void DeleteAll()
+    {
+        if (!CredEnumerate($"{scope}/*", 0, out int count, out nint list)) return;
+        try
+        {
+            for (int i = 0; i < count; i++)
+                CredDelete(Marshal.PtrToStructure<CREDENTIAL>(Marshal.ReadIntPtr(list, i * nint.Size)).TargetName, Generic, 0);
+        }
+        finally { CredFree(list); }
+    }
+
     public bool Delete(string name) => CredDelete(Target(name), Generic, 0) || Marshal.GetLastWin32Error() == NotFound;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -63,5 +75,6 @@ public sealed class Secrets(string scope)
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CredReadW")] private static extern bool CredRead(string target, int type, int flags, out nint credential);
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CredWriteW")] private static extern bool CredWrite(ref CREDENTIAL credential, int flags);
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CredDeleteW")] private static extern bool CredDelete(string target, int type, int flags);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CredEnumerateW")] private static extern bool CredEnumerate(string filter, int flags, out int count, out nint list);
     [DllImport("advapi32.dll")] private static extern void CredFree(nint buffer);
 }

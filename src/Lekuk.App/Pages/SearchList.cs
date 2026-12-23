@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Lekuk.App.Ui;
+using Lekuk.Core.Search;
 
 namespace Lekuk.App.Pages;
 
@@ -42,8 +43,10 @@ public sealed class SearchList : StackPanel
         Query = text.Trim();
         _quick = Query.Length == 0 ? [] : _app.Search.Quick(Query);
         _files.Stop();
-        if (Query.Length >= 2 && _app.Settings.Current.SearchFiles) _files.Start();
-        else _found = [];
+        // Berkas dari ketikan sebelumnya hanya dipertahankan bila masih cocok, supaya Enter tidak membuka yang salah.
+        bool files = Query.Length >= 2 && _app.Settings.Current.SearchFiles;
+        _found = files ? [.. _found.Where(f => SearchRank.Score(f.Title, Query) > 0)] : [];
+        if (files) _files.Start();
         _selected = 0;
         Show();
     }
@@ -55,15 +58,18 @@ public sealed class SearchList : StackPanel
         string query = Query;
         var found = await _app.Search.FilesAsync(query);
         if (query != Query) return; // sudah mengetik yang lain
+        // Yang sedang disorot tetap disorot walau berkas yang baru datang naik di atasnya, supaya Enter membuka yang dilihat.
+        var chosen = _shown.Count > 0 ? _shown[_selected] : null;
         _found = found;
-        Show();
+        Show(chosen);
     }
 
-    private void Show()
+    private void Show(SearchResult? keep = null)
     {
         SearchResult[] elsewhere = Query.Length == 0 ? [] : [.. _app.Search.Elsewhere(Query)];
         _shown = Query.Length == 0 ? [] :
             [.. _quick.Concat(_found.Where(f => _quick.All(q => q.IconPath != f.IconPath))).OrderByDescending(r => r.Score).Take(_most - elsewhere.Length), .. elsewhere];
+        if (keep is not null) _selected = _shown.ToList().FindIndex(r => ReferenceEquals(r, keep) || r.IconPath is not null && (r.IconPath, r.Title, r.Detail) == (keep.IconPath, keep.Title, keep.Detail));
         _selected = Math.Clamp(_selected, 0, Math.Max(0, _shown.Count - 1));
         Children.Clear();
         for (int i = 0; i < _shown.Count; i++) Children.Add(Row(_shown[i], i == _selected));
@@ -112,6 +118,10 @@ public sealed class SearchList : StackPanel
         if (step == 0) { Run(_shown[_selected]); return true; }
         _selected = (_selected + step + _shown.Count) % _shown.Count;
         Show();
+        // Fokusnya tetap di kolom ketik, jadi pembaca layar diberi tahu mana yang terpilih.
+        if (Children[_selected] is Button row && Keyboard.FocusedElement is UIElement field)
+            System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(field)?.RaiseNotificationEvent(AutomationNotificationKind.Other,
+                AutomationNotificationProcessing.ImportantMostRecent, AutomationProperties.GetName(row), "lekuk-pilihan");
         return true;
     }
 }

@@ -12,10 +12,12 @@ public static class Speech
     /// <summary>Ada suara terpasang untuk bahasa ini.</summary>
     public static bool Has(string language) => SpeechSynthesizer.AllVoices.Any(v => v.Language.StartsWith(language, StringComparison.OrdinalIgnoreCase));
 
+    /// <param name="volume">0 sampai 1.</param>
     /// <returns>Rekaman WAV.</returns>
-    public static async Task<byte[]> SayAsync(string text, string language)
+    public static async Task<byte[]> SayAsync(string text, string language, double volume = 1)
     {
         using var voice = new SpeechSynthesizer();
+        voice.Options.AudioVolume = Math.Clamp(volume, 0, 1);
         if (SpeechSynthesizer.AllVoices.FirstOrDefault(v => v.Language.StartsWith(language, StringComparison.OrdinalIgnoreCase)) is { } match) voice.Voice = match;
         using var stream = await voice.SynthesizeTextToStreamAsync(text);
         return await Streams.ReadAsync(stream);

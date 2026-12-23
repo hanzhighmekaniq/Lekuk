@@ -165,7 +165,7 @@ public partial class SettingsWindow : Window
             if (row is not Panel panel) return;
             var mark = new SolidColorBrush(Colors.Gray) { Opacity = 0.3 };
             panel.Background = mark;
-            mark.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(0.3, 0, TimeSpan.FromSeconds(1.6)) { BeginTime = TimeSpan.FromSeconds(0.4) });
+            mark.Play(Brush.OpacityProperty, new DoubleAnimation(0.3, 0, TimeSpan.FromSeconds(1.6)) { BeginTime = TimeSpan.FromSeconds(0.4) });
         }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
@@ -177,6 +177,8 @@ public partial class SettingsWindow : Window
 
     public void Select(string title) => Select(Math.Max(0, Array.IndexOf(SectionTitles, title)));
     public int SectionCount => _sections.Length;
+    /// <summary>Nama baris yang sedang tampil, untuk pemeriksa tampilan.</summary>
+    internal IEnumerable<string> RowLabels => Rows.Children.OfType<FrameworkElement>().Select(r => r.Tag as string).OfType<string>();
 
     /// <summary>Kabar tentang perubahan besar, dengan tombol untuk membatalkannya selama belum ada perubahan lain.</summary>
     private void Offer(string text, AppSettings before)
@@ -189,6 +191,8 @@ public partial class SettingsWindow : Window
 
     private void OnChanged()
     {
+        // Daftarnya juga bisa berubah dari tempat lain, misalnya karena ikon di Dock diseret.
+        if (_lists.Exists(same => !same())) Dispatcher.BeginInvoke(Build);
         if (_undo is null) return;
         _undo = null;
         UndoButton.Visibility = Visibility.Collapsed;
@@ -214,8 +218,12 @@ public partial class SettingsWindow : Window
 
     private void Build()
     {
+        var focus = _parts.Find(p => p.Control.IsKeyboardFocused);
+        _parts.Clear();
+        _lists.Clear();
         Rows.Children.Clear();
         _sections[_section].Build();
+        if (focus is not null) Dispatcher.BeginInvoke(() => Refocus(focus), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void BuildLook()
@@ -286,8 +294,11 @@ public partial class SettingsWindow : Window
 
         Header("Notch minimal");
         Toggle("Hanya tampilkan jam", s.NotchMinimal, (x, v) => x.NotchMinimal = v);
-        Choice("Perlihatkan isi lengkap sebentar", Every(), s.PeekMinutes, (x, v) => x.PeekMinutes = v);
         Toggle("Logo kecil di notch minimal dan tipis", s.ThinLogo, (x, v) => x.ThinLogo = v);
+
+        Header("Mengintip");
+        Choice("Terbuka sendiri sebentar", Every(), s.PeekMinutes, (x, v) => x.PeekMinutes = v);
+        Note("Notch terbuka beberapa detik di halaman pertama, lalu tertutup lagi. Notch minimal cukup melebar.");
     }
 
     private static (string, int)[] Every() => [.. NotchRules.GlanceChoices.Select(m => (m == 0 ? "Tidak" : T("Tiap {0} menit", m), m))];
@@ -296,7 +307,7 @@ public partial class SettingsWindow : Window
     {
         Header("Halaman");
         Note("Halaman teratas menjadi halaman pertama saat notch dibuka.");
-        VisibleList(_settings.Current.Pages, id => PageCatalog.Get(id).Title, (s, v) => s.Pages = v, 1);
+        VisibleList(s => s.Pages, id => PageCatalog.Get(id).Title, (s, v) => s.Pages = v, 1);
     }
 
     private void BuildHome()
@@ -306,7 +317,7 @@ public partial class SettingsWindow : Window
         Choice("Lebar", [("Biasa", false), ("Melebar", true)], s.HomeWide, (x, v) => x.HomeWide = v);
         Note("Mode melebar menambahkan teks yang terakhir disalin dan baris pintasan di bawah jam.");
         Header("Pintasan");
-        ItemList(s.Shortcuts, x => T(x.Name), (x, v) => x.Shortcuts = v);
+        ItemList(x => x.Shortcuts, x => T(x.Name), (x, v) => x.Shortcuts = v);
         Action("Aplikasi, berkas, folder, atau alamat web", "Tambah pintasan", () =>
         {
             if (AppPicker.Pick(_app, this) is not { } item) return;
@@ -315,26 +326,69 @@ public partial class SettingsWindow : Window
         });
     }
 
-    /// <summary>Daftar yang bisa diurutkan dan dikurangi.</summary>
-    private void ItemList<TItem>(TItem[] items, Func<TItem, string> name, Action<AppSettings, TItem[]> set)
+    /// <summary>Bagian yang bisa ditekan di sebuah baris daftar, supaya fokus keyboard ikut pindah bersama barisnya.</summary>
+    private sealed record ListPart(int List, object Item, int Index, int Part, Control Control);
+    private readonly List<ListPart> _parts = [];
+    private readonly List<Func<bool>> _lists = []; // apakah isinya masih sama dengan yang ditampilkan
+
+    private static bool Same(object a, object b) => a is ValueType ? a.Equals(b) : ReferenceEquals(a, b);
+
+    private void Refocus(ListPart old)
     {
+        var row = _parts.FindAll(p => p.List == old.List && Same(p.Item, old.Item));
+        // Barisnya sudah dihapus, jadi pindah ke yang menggantikan tempatnya.
+        if (row.Count == 0 && _parts.Where(p => p.List == old.List).Select(p => p.Index).DefaultIfEmpty(-1).Max() is var last and >= 0)
+            row = _parts.FindAll(p => p.List == old.List && p.Index == Math.Min(old.Index, last));
+        (row.Find(p => p.Part == old.Part && p.Control.IsEnabled) ?? row.Find(p => p.Control.IsEnabled))?.Control.Focus();
+    }
+
+    private int WatchList<TItem>(Func<AppSettings, TItem[]> get)
+    {
+        var shown = get(_settings.Current);
+        if (_into is null) _lists.Add(() => get(_settings.Current).AsSpan().SequenceEqual(shown));
+        return _lists.Count;
+    }
+
+    private StackPanel ListButtons(int list, object item, int index, params Control[] controls)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        for (int i = 0; i < controls.Length; i++)
+        {
+            panel.Children.Add(controls[i]);
+            if (_into is null) _parts.Add(new(list, item, index, i, controls[i]));
+        }
+        return panel;
+    }
+
+    /// <summary>Mengubah susunan terbaru, bukan yang sedang ditampilkan: Dock misalnya juga bisa diatur dengan menyeret ikonnya.</summary>
+    private void EditList<TItem>(Func<AppSettings, TItem[]> get, Action<AppSettings, TItem[]> set, TItem item, Action<List<TItem>, int> change) where TItem : notnull => _settings.Update(s =>
+    {
+        var now = get(s).ToList();
+        int at = now.FindIndex(x => Same(x, item));
+        if (at < 0) return;
+        change(now, at);
+        set(s, [.. now]);
+    });
+
+    private static void Swap<TItem>(List<TItem> list, int a, int b)
+    {
+        if (b >= 0 && b < list.Count) (list[a], list[b]) = (list[b], list[a]);
+    }
+
+    /// <summary>Daftar yang bisa diurutkan dan dikurangi. Halamannya dibangun ulang sendiri setelah isinya berubah.</summary>
+    private void ItemList<TItem>(Func<AppSettings, TItem[]> get, Func<TItem, string> name, Action<AppSettings, TItem[]> set) where TItem : notnull
+    {
+        var items = get(_settings.Current);
+        int list = WatchList(get);
         for (int i = 0; i < items.Length; i++)
         {
-            int index = i;
-            var panel = new StackPanel { Orientation = Orientation.Horizontal };
-            panel.Children.Add(Move("\uE70E", "Naikkan", index > 0, () => Swap(index - 1)));
-            panel.Children.Add(Move("\uE70D", "Turunkan", index < items.Length - 1, () => Swap(index)));
-            panel.Children.Add(Move("\uE74D", "Hapus", true, () => Commit([.. items.Where((_, n) => n != index)])));
-            Row(name(items[index]), panel, panel);
+            var item = items[i];
+            var panel = ListButtons(list, item, i,
+                Move("\uE70E", "Naikkan", i > 0, () => EditList(get, set, item, (now, at) => Swap(now, at, at - 1))),
+                Move("\uE70D", "Turunkan", i < items.Length - 1, () => EditList(get, set, item, (now, at) => Swap(now, at, at + 1))),
+                Move("\uE74D", "Hapus", true, () => EditList(get, set, item, (now, at) => now.RemoveAt(at))));
+            Row(name(item), panel, panel);
         }
-
-        void Swap(int first)
-        {
-            var next = items.ToArray();
-            (next[first], next[first + 1]) = (next[first + 1], next[first]);
-            Commit(next);
-        }
-        void Commit(TItem[] next) { _settings.Update(s => set(s, next)); Build(); }
     }
 
     private static Button Move(string icon, string name, bool enabled, Action click)
@@ -387,12 +441,16 @@ public partial class SettingsWindow : Window
     {
         var s = _settings.Current;
         Header("Pomodoro");
-        Choice("Tampilan", [("Angka besar", PomodoroStyle.Blocks), ("Roda", PomodoroStyle.Wheel)], s.PomodoroStyle, (x, v) => x.PomodoroStyle = v);
+        Choice("Tampilan", [("Blok", PomodoroStyle.Blocks), ("Roda", PomodoroStyle.Wheel)], s.PomodoroStyle, (x, v) => x.PomodoroStyle = v);
         Range("Lama fokus", 5, 120, 5, T(" mnt"), s.PomodoroFocus, (x, v) => x.PomodoroFocus = v, 62);
         Range("Jeda pendek", 1, 60, 1, T(" mnt"), s.PomodoroShort, (x, v) => x.PomodoroShort = v, 62);
         Range("Jeda panjang", 5, 90, 5, T(" mnt"), s.PomodoroLong, (x, v) => x.PomodoroLong = v, 62);
         Range("Jeda panjang setelah", 2, 8, 1, T(" sesi"), s.PomodoroLongEvery, (x, v) => x.PomodoroLongEvery = v, 62);
         Toggle("Lanjut ke sesi berikutnya otomatis", s.PomodoroAutoNext, (x, v) => x.PomodoroAutoNext = v);
+        Header("Saat waktunya habis");
+        Toggle("Bunyikan nada setelah sesi pomodoro", s.PomodoroSound, (x, v) => x.PomodoroSound = v);
+        Toggle("Kirim juga sebagai notifikasi Windows", s.PomodoroDesktop, (x, v) => x.PomodoroDesktop = v);
+        Note("Notifikasi Windows berlaku untuk timer dan pomodoro, dan tetap tersimpan di pusat notifikasi.");
     }
 
     private void BuildShelf()

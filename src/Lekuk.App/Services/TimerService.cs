@@ -47,6 +47,7 @@ public sealed class TimerService
             Finish(new(T("Timer selesai"), T("{0} sudah berlalu.", Minutes(length)), "\uE916")
             {
                 Persistent = true,
+                Desktop = _settings.Current.PomodoroDesktop,
                 Actions = [new(T("Tambah 5 menit"), () => Change((s, t) => { s.Timer.EndsAt = t + TimeSpan.FromMinutes(5); }))],
             });
         }
@@ -61,6 +62,8 @@ public sealed class TimerService
             };
             Finish(new(finished == PomodoroPhase.Focus ? T("Sesi fokus selesai") : T("Jeda selesai"), body, "\uE916")
             {
+                Sound = _settings.Current.PomodoroSound ? null : AlertSound.None,
+                Desktop = _settings.Current.PomodoroDesktop,
                 Actions = Plan.AutoNext ? [] : [new(T("Mulai"), () => Change((s, t) => s.Pomodoro.Clock.Start(t)))],
             });
         }

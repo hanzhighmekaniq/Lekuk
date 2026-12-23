@@ -36,8 +36,9 @@ public sealed class StartHost : IDisposable
         try
         {
             _window ??= new(_app, _dock);
-            await SeedAsync();
             await _window.OpenAsync(anchor ?? DockAnchor());
+            // Pertama kali, membaca sematan Windows bisa beberapa detik; menunya sudah tampil selama itu.
+            if (!_app.Settings.Current.StartSeeded) { await SeedAsync(); _window.Fill(); }
         }
         finally { _busy = false; }
     }
@@ -71,7 +72,7 @@ public sealed class StartHost : IDisposable
         string file = Environment.ExpandEnvironmentVariables(pin.Link);
         if (!System.IO.File.Exists(file)) return null;
         var link = ShortcutFiles.Read(file);
-        return match.Pin(link.Name, link.Path, link.Id, link.Target);
+        return match.Pin(link.Name, link.Path, link.Id, link.Target, link.Arguments);
     }
 
     public void Dispose()

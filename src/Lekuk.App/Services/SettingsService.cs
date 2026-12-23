@@ -7,7 +7,8 @@ namespace Lekuk.App;
 public sealed class SettingsService
 {
     private readonly SettingsStore _store;
-    private readonly DispatcherTimer _save = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private static readonly TimeSpan Soon = TimeSpan.FromMilliseconds(400), Later = TimeSpan.FromSeconds(5);
+    private readonly DispatcherTimer _save = new() { Interval = Soon };
 
     public SettingsService(string path)
     {
@@ -54,6 +55,8 @@ public sealed class SettingsService
         var snapshot = Current.Clone();
         var task = _pending = _pending.ContinueWith(_ => _store.TrySave(snapshot), TaskScheduler.Default);
         SaveFailed = !await task;
+        // Dicoba lagi sampai berhasil, walau tidak ada pengaturan lain yang diubah.
+        if (SaveFailed && !_save.IsEnabled) { _save.Interval = Later; _save.Start(); }
         Saved?.Invoke();
     }
 
@@ -61,6 +64,7 @@ public sealed class SettingsService
     {
         Current.Normalize();
         _save.Stop();
+        _save.Interval = Soon;
         _save.Start();
         Changed?.Invoke();
     }

@@ -9,6 +9,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <StartupObject>Lekuk.App.Program</StartupObject>
     <NoWarn>$(NoWarn);WFO0003;WPF0001</NoWarn>
+    <ApplicationIcon>Aset\lekuk.ico</ApplicationIcon>
+    <!-- Teks bawaan WPF hanya untuk bahasa yang didukung Lekuk; Indonesia dan Melayu memang tidak disediakan Microsoft. -->
+    <SatelliteResourceLanguages>en;ar;ru;es;pt-BR;tr;pl</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
     <!-- WinForms hanya untuk ikon tray; hindari bentrok nama dengan WPF. -->
@@ -20,5 +23,12 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="SharpVectors.Wpf" Version="1.8.6" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Dua pustaka ini membesar dua kali lipat bila dikompilasi awal, padahal hanya sebagian kecilnya yang dipakai. -->
+    <PublishReadyToRunExclude Include="Anthropic.dll;Microsoft.Windows.SDK.NET.dll" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Link="THIRD-PARTY-NOTICES.txt" />
   </ItemGroup>
 </Project>

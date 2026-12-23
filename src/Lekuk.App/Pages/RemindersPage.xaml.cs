@@ -25,8 +25,26 @@ public partial class RemindersPage : PageView
         App.Reminders.Changed += () => { _stale = true; if (IsShown) Build(); };
     }
 
-    public override Size PageSize => new(560, 320);
+    public override Size PageSize => new(560, Ringing.Visibility == Visibility.Visible ? 226 : 320);
     public override void Refresh() { if (_stale) Build(); }
+
+    public override void Announce(Alert? alert, Action done)
+    {
+        Ringing.Show(alert is not null);
+        Book.Show(alert is null);
+        RequestResize();
+        if (alert is null) return;
+        (RingText.Text, RingNote.Text) = (alert.Title, alert.Body);
+        RingPicture.ImageSource = alert.ImagePath is { } path && File.Exists(path) ? Images.Decode(File.ReadAllBytes(path), 320) : null;
+        RingActions.Children.Clear();
+        RingActions.Children.Add(Make.Button(T("Selesai"), done, true));
+        foreach (var action in alert.Actions)
+        {
+            var button = Make.Button(action.Label, () => { action.Run(); done(); });
+            button.Margin = new Thickness(8, 0, 0, 0);
+            RingActions.Children.Add(button);
+        }
+    }
 
     private void ShowPreview()
     {

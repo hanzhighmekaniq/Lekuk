@@ -1,6 +1,7 @@
 using System.Windows.Interop;
 using Lekuk.Core.Control;
 using Lekuk.Windows;
+using Microsoft.Win32;
 
 namespace Lekuk.App;
 
@@ -31,8 +32,12 @@ public sealed class InputService(SettingsService settings) : IDisposable
         _window = new(new HwndSourceParameters("Lekuk.Input") { ParentWindow = -3, WindowStyle = 0 });
         _window.AddHook(OnMessage);
         settings.Changed += Apply;
+        SystemEvents.SessionSwitch += OnSession;
         Apply();
     }
+
+    // Setelah Win+L, tombolnya dilepas di layar kunci dan kabarnya tidak pernah sampai ke sini.
+    private void OnSession(object sender, SessionSwitchEventArgs e) => _window?.Dispatcher.BeginInvoke(() => _winDown = _winAlone = false);
 
     /// <summary>Melepas semua pintasan sementara, supaya kombinasi yang sama bisa ditekan di pengaturan.</summary>
     public void Suspend(bool suspended)
@@ -82,7 +87,8 @@ public sealed class InputService(SettingsService settings) : IDisposable
         {
             if (down && !_winDown)
             {
-                (_winDown, _winAlone) = (true, !IsFullscreen());
+                // Ctrl, Shift, atau Alt yang sudah ditahan berarti kombinasi untuk aplikasi lain.
+                (_winDown, _winAlone) = (true, !RawKeys.HasCombination() && !IsFullscreen());
                 if (_winAlone) InputSender.Press(RawKeys.Unassigned);
             }
             else if (!down)
@@ -97,6 +103,7 @@ public sealed class InputService(SettingsService settings) : IDisposable
     public void Dispose()
     {
         if (_window is null) return;
+        SystemEvents.SessionSwitch -= OnSession;
         settings.Changed -= Apply;
         foreach (var old in _applied) GlobalKeys.Unregister(_window.Handle, (int)old.Action);
         if (_raw) RawKeys.Stop();

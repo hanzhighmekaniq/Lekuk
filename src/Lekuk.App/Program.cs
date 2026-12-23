@@ -10,9 +10,11 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        // Dua mode ini berjalan tanpa tampilan, jadi WPF tidak ikut dimuat.
-        if (args is [TaskbarHider.WatchMode, var process, var watched] && int.TryParse(process, out int id)) return TaskbarHider.Watch(id, watched);
+        // Mode-mode ini berjalan tanpa tampilan.
+        if (args is [TaskbarHider.WatchMode, var process, var watched, var original] && int.TryParse(process, out int id)) return TaskbarHider.Watch(id, watched, original == "1");
         if (args is [TaskbarHider.RecoverMode, var recovered]) return TaskbarHider.Recover(recovered, InstanceName(recovered == DefaultFolder ? null : recovered));
+        if (args is [Cleanup.QuitMode]) return Cleanup.Quit(InstanceName(CustomFolder));
+        if (args is [Cleanup.Mode, ..]) return Cleanup.Run(CustomFolder ?? DefaultFolder, args.Contains(Cleanup.WithData));
         return Run();
     }
 
@@ -21,7 +23,10 @@ public static class Program
     /// <summary>Diikuti nomor proses lama yang ditunggu sampai selesai, dan bagian pengaturan yang dibuka lagi.</summary>
     public const string Restarted = "--lanjut";
 
-    public static string DefaultFolder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lekuk");
+    /// <summary>LEKUK_DATA memindahkan folder data, misalnya untuk pengujian, dan membuat instance terpisah.</summary>
+    public static string? CustomFolder { get; } = Environment.GetEnvironmentVariable("LEKUK_DATA") is { Length: > 0 } folder
+        && Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) is var full && !full.Equals(DefaultFolder, StringComparison.OrdinalIgnoreCase) ? full : null;
+    public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lekuk");
 
     /// <summary>Folder data lain berarti instance terpisah, misalnya untuk pengujian.</summary>
     public static string InstanceName(string? customFolder) => @"Local\Lekuk.Instance" + (customFolder is { Length: > 0 }

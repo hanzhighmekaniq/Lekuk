@@ -22,10 +22,25 @@ public partial class ShelfPage : PageView
         ClearText.Click += (_, _) => App.Shelf.History.Clear();
         ClearFiles.Click += (_, _) => App.Shelf.ClearFiles();
         PasteFile.Click += (_, _) => App.Shelf.AddFromClipboard();
-        AddFile.Click += (_, _) =>
+        AddFile.Click += (_, _) => ShowAdding(Adding.Visibility != Visibility.Visible);
+        PickFile.Click += (_, _) =>
         {
             var dialog = new OpenFileDialog { Multiselect = true, Title = T("Pilih berkas untuk rak") };
-            if (dialog.ShowDialog() == true) App.Shelf.AddFiles(dialog.FileNames);
+            if (dialog.ShowDialog() == true) Take(dialog.FileNames);
+        };
+        PickFolder.Click += (_, _) =>
+        {
+            var dialog = new OpenFolderDialog { Multiselect = true, Title = T("Pilih folder untuk rak") };
+            if (dialog.ShowDialog() == true) Take(dialog.FolderNames);
+        };
+        Address.TextChanged += (_, _) => Missing.Show(false);
+        Address.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter || Address.Text.Trim().Length == 0) return;
+            e.Handled = true;
+            if (FileShelf.Resolve(Address.Text) is { } path) { Take([path]); return; }
+            Missing.Text = T("Alamat ini tidak ditemukan.");
+            Missing.Show(true);
         };
         App.Shelf.Changed += () => { _stale = true; if (IsShown) Build(); };
         App.Settings.Changed += () => _stale = true;
@@ -34,6 +49,28 @@ public partial class ShelfPage : PageView
     public override Size PageSize => new(App.Settings.Current.ShelfStyle == ShelfStyle.Bento ? 660 : 560, 320);
 
     public override void Refresh() { if (_stale) Build(); }
+    protected override void OnHidden() => ShowAdding(false);
+
+    public override bool OnEscape()
+    {
+        if (Adding.Visibility != Visibility.Visible) return false;
+        ShowAdding(false);
+        return true;
+    }
+
+    private void ShowAdding(bool show)
+    {
+        Adding.Show(show);
+        Missing.Show(false);
+        Address.Clear();
+        if (show) App.FocusField(Address);
+    }
+
+    private void Take(string[] paths)
+    {
+        App.Shelf.AddFiles(paths);
+        ShowAdding(false);
+    }
 
     private void Build()
     {
@@ -47,12 +84,12 @@ public partial class ShelfPage : PageView
         foreach (var item in items) Texts.Children.Add(ClipRow.Create(App, item));
         TextEmpty.Show(items.Count == 0);
         TextEmpty.Text = !settings.ClipboardEnabled ? T("Riwayat teks dimatikan di Pengaturan.")
-            : Search.Text.Length > 0 ? T("Tidak ada teks yang cocok.") : T("Teks yang kamu salin akan muncul di sini.");
+            : Search.Text.Length > 0 ? T("Tidak ada teks yang cocok.") : T("Teks yang Anda salin akan muncul di sini.");
         ClearText.IsEnabled = App.Shelf.History.Items.Any(i => !i.IsPinned);
 
         Files.Children.Clear();
         foreach (string path in App.Shelf.Files.Paths) Files.Children.Add(bento ? FileTile(path) : FileRow(path));
-        FileEmpty.Show(App.Shelf.Files.Paths.Count == 0);
+        FileEmpty.Show(App.Shelf.Files.Paths.Count == 0 && Adding.Visibility != Visibility.Visible);
         ClearFiles.IsEnabled = App.Shelf.Files.Paths.Count > 0;
     }
 

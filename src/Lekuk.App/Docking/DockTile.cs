@@ -32,6 +32,9 @@ public sealed class DockTile : Button
         Label.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
     }
 
+    // Klik diurus DockWindow. Bila tombol ini sempat menangkap mouse, semua klik berikutnya di Dock jatuh ke ikon ini.
+    protected override void OnMouseLeftButtonDown(System.Windows.Input.MouseButtonEventArgs e) { }
+
     /// <summary>Isi yang tersemat; null berarti hanya tampil selama berjalan.</summary>
     public DockItem? Pin { get; set; }
     public RunningApp? Running { get; set; }

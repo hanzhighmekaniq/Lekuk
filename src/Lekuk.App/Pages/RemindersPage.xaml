@@ -3,19 +3,35 @@
                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                 xmlns:ui="clr-namespace:Lekuk.App.Ui"
                 xmlns:local="clr-namespace:Lekuk.App.Pages">
-    <Grid Margin="24,6,24,14">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="26" />
-            <RowDefinition />
-        </Grid.RowDefinitions>
-        <ui:EntryBox x:Name="Entry" Hint="{ui:T 'Tambah pengingat, misalnya: minum obat setiap 2 jam'}" Label="{ui:T 'Tambah pengingat'}" />
-        <TextBlock x:Name="Preview" Grid.Row="1" Style="{StaticResource Dim}" Margin="13,4,0,0" />
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="List" /></ScrollViewer>
-        <StackPanel x:Name="Empty" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center">
-            <TextBlock Text="{ui:T 'Belum ada pengingat berulang'}" Style="{StaticResource Title}" HorizontalAlignment="Center" />
-            <TextBlock Text="{ui:T 'Tulis pesan dan jaraknya, misalnya setiap 30 menit atau setiap hari 21.00.'}" Style="{StaticResource Dim}" Margin="0,4,0,16" />
-        </StackPanel>
-        <ui:UndoBar x:Name="Undo" Grid.Row="2" />
+    <Grid>
+        <Grid x:Name="Book" Margin="24,6,24,14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="26" />
+                <RowDefinition />
+            </Grid.RowDefinitions>
+            <ui:EntryBox x:Name="Entry" Hint="{ui:T 'Tambah pengingat, misalnya: minum obat setiap 2 jam'}" Label="{ui:T 'Tambah pengingat'}" />
+            <TextBlock x:Name="Preview" Grid.Row="1" Style="{StaticResource Dim}" Margin="13,4,0,0" />
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="List" /></ScrollViewer>
+            <StackPanel x:Name="Empty" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="{ui:T 'Belum ada pengingat berulang'}" Style="{StaticResource Title}" HorizontalAlignment="Center" />
+                <TextBlock Text="{ui:T 'Tulis pesan dan jaraknya, misalnya setiap 30 menit atau setiap hari 21.00.'}" Style="{StaticResource Dim}" Margin="0,4,0,16" />
+            </StackPanel>
+            <ui:UndoBar x:Name="Undo" Grid.Row="2" />
+        </Grid>
+        <!-- Pengingat yang sedang berbunyi menempati seluruh halaman. -->
+        <DockPanel x:Name="Ringing" Margin="26,6,26,20" Visibility="Collapsed">
+            <Border Width="150" Height="150" CornerRadius="16" Background="{DynamicResource Soft}" VerticalAlignment="Center">
+                <Grid>
+                    <TextBlock Text="&#xEA8F;" Style="{StaticResource Icon}" FontSize="46" Foreground="{DynamicResource AccentText}" />
+                    <Border CornerRadius="16"><Border.Background><ImageBrush x:Name="RingPicture" Stretch="UniformToFill" /></Border.Background></Border>
+                </Grid>
+            </Border>
+            <StackPanel VerticalAlignment="Center" Margin="24,0,0,0">
+                <TextBlock x:Name="RingText" Style="{StaticResource Title}" FontSize="22" TextWrapping="Wrap" MaxHeight="92" />
+                <TextBlock x:Name="RingNote" Style="{StaticResource Dim}" Margin="0,5,0,16" />
+                <StackPanel x:Name="RingActions" Orientation="Horizontal" />
+            </StackPanel>
+        </DockPanel>
     </Grid>
 </local:PageView>

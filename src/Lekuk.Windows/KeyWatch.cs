@@ -41,8 +41,11 @@ public static class RawKeys
 
     public static bool IsCapsLockOn() => (GetKeyState(CapsLock) & 1) == 1;
 
+    /// <summary>Ctrl, Shift, atau Alt sedang ditahan.</summary>
+    public static bool HasCombination() => new[] { 0x10, 0x11, 0x12 }.Any(key => GetAsyncKeyState(key) < 0);
+
     /// <summary>Ctrl, Shift, Alt, atau tombol Windows sedang ditahan.</summary>
-    public static bool HasModifier() => new[] { 0x10, 0x11, 0x12, 0x5B, 0x5C }.Any(key => GetAsyncKeyState(key) < 0);
+    public static bool HasModifier() => HasCombination() || new[] { 0x5B, 0x5C }.Any(key => GetAsyncKeyState(key) < 0);
 
     private static bool Register(nint hwnd, uint flags)
     {

@@ -41,6 +41,12 @@ public sealed class WidgetHost : IDisposable
         return area.Scale > 0 ? (area.Width / area.Scale, area.Height / area.Scale) : (1280, 720);
     }
 
+    public static (double Width, double Height) AreaOf(Widget widget)
+    {
+        var area = DisplayInfo.WorkAreas().FirstOrDefault(a => a.Device == widget.Monitor);
+        return area.Scale > 0 ? (area.Width / area.Scale, area.Height / area.Scale) : MainArea();
+    }
+
     /// <returns>Salah bila jumlahnya sudah mencapai batas.</returns>
     public static bool Add(AppServices app, WidgetKind kind, WidgetSize size, Func<Widget, Widget>? adjust = null)
     {

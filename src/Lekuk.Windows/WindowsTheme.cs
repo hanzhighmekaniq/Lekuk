@@ -17,6 +17,7 @@ public static class WindowsTheme
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint SendMessageTimeout(nint hwnd, uint message, nint w, string l, uint flags, uint timeout, out nint result);
 
-    public static bool AppsUseLight() =>
-        Registry.GetValue(Personalize, "AppsUseLightTheme", 0) is 1;
+    public static bool AppsUseLight() => Registry.GetValue(Personalize, "AppsUseLightTheme", 0) is 1;
+    /// <summary>Taskbar dan ikon di dekat jam memakai latar terang.</summary>
+    public static bool TaskbarIsLight() => Registry.GetValue(Personalize, "SystemUsesLightTheme", 0) is 1;
 }

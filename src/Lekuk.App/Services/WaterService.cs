@@ -57,6 +57,7 @@ public sealed class WaterService
         {
             Persistent = s.WaterRepeat,
             RepeatSound = s.WaterRepeat,
+            Desktop = s.WaterDesktop,
             Actions = [new($"+ {WaterBook.Volume(s.WaterGlass)}", () => Add(s.WaterGlass)), new(T("Tunda {0} menit", 10), () => _snooze = DateTime.Now.AddMinutes(10))],
         });
     }

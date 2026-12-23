@@ -51,6 +51,7 @@ public sealed class StageWindow : Window
     {
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
         OverlayWindow.MakeOverlay(_hwnd);
+        Guard.Keep(this);
         Refresh();
         Show();
         Locate();
@@ -76,7 +77,13 @@ public sealed class StageWindow : Window
         Locate();
     }
 
-    private void Locate()
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        Dispatcher.BeginInvoke(Locate);
+    }
+
+    public void Locate()
     {
         if (_hwnd == 0) return;
         _dpi = Fixed is not null ? VisualTreeHelper.GetDpi(this).DpiScaleX : DisplayInfo.ScaleOf(_monitor);
@@ -125,11 +132,10 @@ public sealed class StageWindow : Window
 
         void Lean(double angle, double scale)
         {
-            var time = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 170 : 1);
             var ease = new CubicEase();
-            skew.BeginAnimation(SkewTransform.AngleYProperty, new DoubleAnimation(angle, time) { EasingFunction = ease });
-            zoom.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(scale, time) { EasingFunction = ease });
-            zoom.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(scale, time) { EasingFunction = ease });
+            skew.Play(SkewTransform.AngleYProperty, angle, 170, ease);
+            zoom.Play(ScaleTransform.ScaleXProperty, scale, 170, ease);
+            zoom.Play(ScaleTransform.ScaleYProperty, scale, 170, ease);
         }
 
         async void Load() => icon.Source = await DockIcons.GetAsync(app.App.Target, app.App.Name, "", _app.Settings.Current.DockIconFolder, 68) ?? (app.App.Path.Length > 0 ? await IconLoader.GetAsync(app.App.Path, 68, true) : null);
@@ -174,7 +180,7 @@ public sealed class StageWindow : Window
         if (_hidden == hide) return;
         _hidden = hide;
         double away = OnRight ? Wide : -Wide;
-        _slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(hide ? away : 0, TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 220 : 1)) { EasingFunction = new CubicEase() });
+        _slide.Play(TranslateTransform.XProperty, hide ? away : 0, 220, new CubicEase());
     }
 
     protected override void OnClosed(EventArgs e)

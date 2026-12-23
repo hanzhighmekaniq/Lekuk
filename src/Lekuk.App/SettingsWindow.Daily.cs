@@ -24,6 +24,7 @@ public partial class SettingsWindow
         Range("Aktif mulai pukul", 0, 22, 1, Hour, s.WaterFrom, (x, v) => x.WaterFrom = v);
         Range("Aktif sampai pukul", 1, 24, 1, Hour, s.WaterTo, (x, v) => x.WaterTo = v);
         Toggle("Ulangi bunyi sampai ditanggapi", s.WaterRepeat, (x, v) => x.WaterRepeat = v);
+        Toggle("Kirim juga sebagai notifikasi Windows", s.WaterDesktop, (x, v) => x.WaterDesktop = v);
         Action("Catatan air hari ini", "Kosongkan", _app.Water.Clear);
         Header("Keuangan");
         Entry("Simbol mata uang", "Rp", s.Currency, (x, v) => x.Currency = v, v => v.Length is > 0 and <= 5);
@@ -43,9 +44,17 @@ public partial class SettingsWindow
             box.LostKeyboardFocus += (_, _) => _settings.Update(x => x.CustomTimes = ReadTimes(box.Text));
             Rows.Children.Add(box);
             Note("Satu jadwal per baris, misalnya: Doa pagi 05.30");
+            Action("Mulai dari jadwal salat kota Anda, lalu ubah seperlunya", "Isi waktu salat hari ini", () =>
+            {
+                if (s.Place is not { } place) { Say(T("Pilih kotanya dulu di bagian Lokasi dan cuaca.")); return; }
+                var day = PrayerTimes.Day(DateOnly.FromDateTime(DateTime.Now), place, s.PrayerMethod, s.HanafiAsr, s.PrayerCorrections);
+                _settings.Update(x => x.CustomTimes = [.. day.Where(t => t.Alerts).Select(t => new CustomTime(t.Name, TimeOnly.FromDateTime(t.At.DateTime)))]);
+                Build();
+            });
         }
         else
         {
+            PlaceRow();
             Choice("Metode perhitungan", [.. Enum.GetValues<PrayerMethod>().Select(m => (PrayerPage.MethodName(m), m))], s.PrayerMethod, (x, v) => x.PrayerMethod = v);
             Choice("Asar", [("Syafii, Maliki, Hanbali", false), ("Hanafi", true)], s.HanafiAsr, (x, v) => x.HanafiAsr = v);
             Range("Koreksi tanggal Hijriah", -2, 2, 1, T(" hari"), s.HijriCorrection, (x, v) => x.HijriCorrection = v, 58);
@@ -54,20 +63,22 @@ public partial class SettingsWindow
         Toggle("Ingatkan saat waktunya tiba", s.PrayerAlerts, (x, v) => x.PrayerAlerts = v);
         Range("Ingatkan lebih awal", 0, 60, 5, T(" mnt"), s.PrayerEarlyMinutes, (x, v) => x.PrayerEarlyMinutes = v, 58);
         Toggle("Hitung mundur 15 menit terakhir di bilah", s.PrayerInBar, (x, v) => x.PrayerInBar = v);
-        Choice("Suara", [("Nada pengingat", PrayerSound.Tone), ("Berkas sendiri", PrayerSound.File), ("Tanpa suara", PrayerSound.None)], s.PrayerSound, (x, v) => { x.PrayerSound = v; Dispatcher.BeginInvoke(Build); });
-        if (s.PrayerSound == PrayerSound.File)
+        Choice("Suara", [("Nada", PrayerSound.Tone), ("Takbir saja", PrayerSound.Takbir), ("Azan lengkap", PrayerSound.File), ("Tanpa suara", PrayerSound.None)], s.PrayerSound, (x, v) => { x.PrayerSound = v; Dispatcher.BeginInvoke(Build); });
+        if (s.PrayerSound is PrayerSound.File or PrayerSound.Takbir)
         {
-            Action(s.PrayerSoundFile.Length > 0 ? System.IO.Path.GetFileName(s.PrayerSoundFile) : "Belum ada berkas suara", "Pilih berkas", () =>
+            Action(s.PrayerSoundFile.Length > 0 ? System.IO.Path.GetFileName(s.PrayerSoundFile) : "Belum ada berkas azan", "Pilih berkas", () =>
             {
                 var dialog = new OpenFileDialog { Title = T("Pilih suara"), Filter = T("Suara") + "|*.mp3;*.wav;*.m4a;*.wma;*.flac" };
                 if (dialog.ShowDialog(this) != true) return;
                 _settings.Update(x => x.PrayerSoundFile = dialog.FileName);
                 Build();
             });
-            Range("Volume", 0, 100, 5, "%", s.PrayerVolume, (x, v) => x.PrayerVolume = v);
-            Toggle("Jeda musik selama suara diputar", s.PrayerPauseMusic, (x, v) => x.PrayerPauseMusic = v);
+            if (s.PrayerSound == PrayerSound.Takbir) Range("Panjang takbir dari awal berkas", 5, 60, 1, T(" dtk"), s.PrayerTakbirSeconds, (x, v) => x.PrayerTakbirSeconds = v, 58);
+            Toggle("Jeda musik selama azan diputar", s.PrayerPauseMusic, (x, v) => x.PrayerPauseMusic = v);
         }
-        Note("Lekuk tidak menyertakan rekaman azan. Pilih berkas azan milikmu sendiri bila ingin memakainya.");
+        Note("Lekuk tidak menyertakan rekaman azan. Pilih berkas azan milik Anda bila ingin memakainya.");
+        Toggle("Ucapkan pengingatnya", s.PrayerVoice, (x, v) => { x.PrayerVoice = v; Dispatcher.BeginInvoke(Build); });
+        if (s.PrayerVoice || s.PrayerSound is PrayerSound.File or PrayerSound.Takbir) Range("Volume suara", 0, 100, 5, "%", s.PrayerVolume, (x, v) => x.PrayerVolume = v);
         if (s.Worship == WorshipMode.Prayer)
         {
             Header("Koreksi waktu");
@@ -81,21 +92,38 @@ public partial class SettingsWindow
     {
         var s = _settings.Current;
         Header("Lokasi dan cuaca");
-        Action(s.Place is { } p ? T("Kota: {0}", p.Name) : "Kota belum dipilih", "Pilih kota", () => Pick((x, v) => x.Place = v));
+        PlaceRow();
         Note("Dipakai untuk jadwal salat dan cuaca. Hanya koordinat kota ini yang dikirim ke open-meteo.com saat mengambil cuaca.");
         Action(s.WeatherPlace is { } w ? T("Kota khusus cuaca: {0}", w.Name) : "Kota cuaca: sama dengan di atas", s.WeatherPlace is null ? "Pilih kota lain" : "Samakan", () =>
         {
-            if (s.WeatherPlace is null) Pick((x, v) => x.WeatherPlace = v);
+            if (s.WeatherPlace is null) PickPlace((x, v) => x.WeatherPlace = v);
             else { _settings.Update(x => x.WeatherPlace = null); Build(); }
         });
         Choice("Satuan suhu", [("Celsius", false), ("Fahrenheit", true)], s.Fahrenheit, (x, v) => x.Fahrenheit = v);
+    }
 
-        void Pick(Action<AppSettings, Place> set)
-        {
-            if (PlacePicker.Pick(_app, this) is not { } place) return;
-            _settings.Update(x => set(x, place));
-            Build();
-        }
+    /// <summary>Kota untuk jadwal salat dan cuaca: dipilih sendiri, atau mengikuti lokasi perangkat.</summary>
+    private void PlaceRow()
+    {
+        var s = _settings.Current;
+        Action(s.Place is { } p ? T("Kota: {0}", p.Name) : "Kota belum dipilih", "Pilih kota", () => PickPlace((x, v) => (x.Place, x.PlaceAuto) = (v, false)));
+        Toggle("Ikuti lokasi perangkat", s.PlaceAuto, (x, v) => { x.PlaceAuto = v; if (v) Dispatcher.BeginInvoke(FollowAsync); });
+    }
+
+    private async void FollowAsync()
+    {
+        bool ok = await _app.Follower.ReadAsync();
+        if (!ok) _settings.Update(x => x.PlaceAuto = false);
+        if (!IsLoaded) return;
+        Build();
+        Say(ok ? T("Lokasi perangkat dipakai dan diperiksa lagi tiap jam.") : T("Lokasi perangkat tidak bisa dibaca. Izinkan aplikasi desktop memakai lokasi di Pengaturan Windows, bagian Privasi."));
+    }
+
+    private void PickPlace(Action<AppSettings, Place> set)
+    {
+        if (PlacePicker.Pick(_app, this) is not { } place) return;
+        _settings.Update(x => set(x, place));
+        Build();
     }
 
     private static CustomTime[] ReadTimes(string text) =>

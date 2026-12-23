@@ -150,6 +150,13 @@ public sealed class WallpaperService
         if (!_file.TrySave(saved)) throw new IOException(T("cadangan wallpaper asli gagal disimpan"));
     }
 
+    /// <summary>Saat Lekuk dihapus: wallpaper asli kembali, kecuali pengguna sudah memilih gambar lain.</summary>
+    public static void Undo(string folder)
+    {
+        var service = new WallpaperService(null!, folder);
+        if (service.CanRestore && DesktopWallpaper.Read().Any(m => service.IsOurs(m.Path))) service.Restore();
+    }
+
     private bool Restore()
     {
         var saved = _saved.Value;
@@ -197,7 +204,7 @@ public sealed class WallpaperService
             {
                 // Foto tegak perlu lebih lebar dari layar supaya bagian yang terpakai tetap tajam.
                 if (Images.Decode(bytes, width * 2) is not { } photo) return null;
-                pixels = Images.Fill(photo, width, height);
+                pixels = s.WallpaperWhole ? Images.Whole(photo, width, height) : Images.Fill(photo, width, height);
             }
             else
             {

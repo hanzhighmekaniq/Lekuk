@@ -24,7 +24,7 @@ public partial class SettingsWindow
         Toggle("Selalu di atas jendela lain", s.WidgetsOnTop, (x, v) => x.WidgetsOnTop = v);
         Toggle("Kunci posisi", s.WidgetsLocked, (x, v) => x.WidgetsLocked = v);
         Toggle("Rapikan ke grid setelah digeser", s.WidgetsSnap, (x, v) => x.WidgetsSnap = v);
-        Range("Jarak dari tepi layar", 0, 80, 4, " px", s.WidgetMargin, (x, v) => x.WidgetMargin = v);
+        Range("Jarak dari tepi layar", 0, 80, 4, " px", s.WidgetMargin, (x, v) => (x.Widgets, x.WidgetMargin) = (WidgetGrid.Shift(x.Widgets, x.WidgetMargin, v, WidgetHost.AreaOf), v));
         Action("Kembalikan semua widget ke kanan atas", "Susun ulang", () => WidgetHost.Arrange(_app));
 
         Header("Galeri");

@@ -30,7 +30,7 @@ public partial class PlacePicker : Window
             HereButton.IsEnabled = false;
             Status.Text = T("Membaca lokasi.");
             if (await LocationReader.ReadAsync() is { } here)
-                Finish(new(T("Lokasi saya"), Math.Round(here.Latitude, 3), Math.Round(here.Longitude, 3), "", Math.Round(here.Elevation)));
+                Finish(PlaceFollower.At(here));
             else
             {
                 HereButton.IsEnabled = true;

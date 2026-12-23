@@ -70,14 +70,8 @@ public sealed class DockMenus(AppServices app, DockHost host)
         menu.Item("\uE713", T("Pengaturan Dock"), () => app.OpenSettings("Dock"));
     }
 
-    // Ditaruh sebelum bagian khusus di ujung, atau setelah aplikasi terakhir bila di sana sudah ada pemisah.
     private void AddSeparator(DockItem? beside) => app.Settings.Update(s =>
-    {
-        var items = s.DockItems.ToList();
-        int middle = beside is null ? items.Count / 2 : items.IndexOf(beside) / 2;
-        items.Insert(Math.Clamp(middle, 1, Math.Max(1, items.Count)), new(DockKind.Separator));
-        s.DockItems = DockItem.Clean([.. items]);
-    });
+        s.DockItems = DockItem.Separate(s.DockItems, beside is null ? s.DockItems.Length : Array.FindIndex(s.DockItems, i => ReferenceEquals(i, beside)) + 1));
 
     private void App(Flyout menu, DockWindow window, DockTile tile)
     {
@@ -89,7 +83,7 @@ public sealed class DockMenus(AppServices app, DockHost host)
 
         string program = tile.Running?.App.Path is { Length: > 0 } path ? path : tile.Pin is { } known ? host.Actions.PathOf(known) : "";
         bool web = tile.Pin?.Target.Contains("_crx_") == true || tile.Running?.App.Target.Contains("_crx_") == true;
-        foreach (var profile in web ? [] : Profiles(program)) menu.Item("\uE77B", T("Buka sebagai {0}", profile.Name), () => Shell.Open(program, BrowserProfiles.Argument(profile)));
+        foreach (var profile in web ? [] : Profiles(program)) menu.Item("\uE77B", T("Buka sebagai {0}", profile.Name), () => Shell.Open(program, profile.Argument));
         if (program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(program) && !web) menu.Item("\uE838", T("Buka lokasi berkas"), () => Shell.Open("explorer.exe", $"/select,\"{program}\""));
 
         menu.Line();
@@ -121,13 +115,13 @@ public sealed class DockMenus(AppServices app, DockHost host)
         return row;
     }
 
-    private static BrowserProfile[] Profiles(string program)
+    private BrowserProfile[] Profiles(string program)
     {
         var known = BrowserProfiles.Known.FirstOrDefault(k => Path.GetFileName(program).Equals(k.Program, StringComparison.OrdinalIgnoreCase));
-        if (known.Data is null) return [];
+        if (known.File is null || !app.Settings.Current.DockProfiles) return [];
         try
         {
-            var profiles = BrowserProfiles.Read(File.ReadAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), known.Data, "Local State")));
+            var profiles = BrowserProfiles.Read(File.ReadAllText(Path.Combine(Environment.GetFolderPath(known.Root), known.File)));
             return profiles.Length < 2 ? [] : [.. profiles.Take(8)];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }

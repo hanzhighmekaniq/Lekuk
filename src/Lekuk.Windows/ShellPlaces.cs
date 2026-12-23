@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 
 namespace Lekuk.Windows;
 
@@ -17,10 +18,15 @@ public static class ShellPlaces
         }
     }
 
+    /// <summary>Cukup mencari satu berkas. SHQueryRecycleBin menjumlahkan ukuran semuanya, dan itu terasa bila isinya banyak karena keadaannya diperiksa terus.</summary>
     public static bool IsRecycleBinEmpty()
     {
-        var info = new SHQUERYRBINFO { Size = Marshal.SizeOf<SHQUERYRBINFO>() };
-        return SHQueryRecycleBin(null, ref info) != 0 || info.Count == 0;
+        using var user = WindowsIdentity.GetCurrent();
+        return !DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable).Any(d =>
+        {
+            try { return Directory.EnumerateFiles(Path.Combine(d.Name, "$Recycle.Bin", user.User!.Value), "$I*").Any(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; } // drive tanpa Tempat Sampah atau tanpa kartu
+        });
     }
 
     /// <summary>Windows menanyakan dulu sebelum benar-benar menghapus.</summary>
@@ -33,19 +39,12 @@ public static class ShellPlaces
         SHFileOperation(ref work);
     }
 
-    /// <summary>Sama dengan Win+D: menurunkan semua jendela, atau mengembalikannya.</summary>
-    public static void ToggleDesktop()
-    {
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
-        try { shell.ToggleDesktop(); }
-        finally { Marshal.FinalReleaseComObject(shell); }
-    }
+    /// <summary>Menekan Win+D: menurunkan semua jendela, atau mengembalikannya. Perintah yang sama lewat Shell.Application tidak berefek di Windows 11 terbaru.</summary>
+    public static void ToggleDesktop() => InputSender.Press(0x5B, 0x44);
 
-    [StructLayout(LayoutKind.Sequential)] private struct SHQUERYRBINFO { public int Size; public long Bytes, Count; }
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct SHFILEOPSTRUCT { public nint Window; public uint Function; public string From; public string? To; public ushort Flags; public bool Aborted; public nint Mappings; public string? Title; }
     [DllImport("shell32.dll")] private static extern int SHGetKnownFolderPath(in Guid id, uint flags, nint token, out nint path);
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SHQueryRecycleBin(string? root, ref SHQUERYRBINFO info);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SHEmptyRecycleBin(nint owner, string? root, uint flags);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern int SHFileOperation(ref SHFILEOPSTRUCT work);
 }

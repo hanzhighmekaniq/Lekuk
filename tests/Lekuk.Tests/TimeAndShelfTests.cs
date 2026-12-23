@@ -118,6 +118,11 @@ public sealed class TimeAndShelfTests : IDisposable
         shelf.Remove(file);
         Assert.Equal([_folder], shelf.Paths);
         Assert.True(File.Exists(file));
+
+        Assert.Equal(file, FileShelf.Resolve($" \"{file}\" "));
+        Assert.Equal(file, FileShelf.Resolve(new Uri(file).AbsoluteUri));
+        Assert.Equal(Path.GetTempPath().TrimEnd('\\'), FileShelf.Resolve("%TEMP%")?.TrimEnd('\\'), true);
+        Assert.All(["", "relatif.txt", "https://contoh.id/a.txt", Path.Combine(_folder, "tidak ada")], bad => Assert.Null(FileShelf.Resolve(bad)));
     }
 
     [Theory]

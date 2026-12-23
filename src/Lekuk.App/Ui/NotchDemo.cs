@@ -104,10 +104,6 @@ public sealed class NotchDemo : Grid
         _delay.Start();
     }
 
-    private void Animate(DependencyProperty property, double to, double milliseconds, IEasingFunction? easing = null)
-    {
-        var move = new DoubleAnimation(to, SystemParameters.ClientAreaAnimation ? TimeSpan.FromMilliseconds(milliseconds) : TimeSpan.Zero) { EasingFunction = easing ?? new CubicEase { EasingMode = EasingMode.EaseOut } };
-        Timeline.SetDesiredFrameRate(move, _app.AnimationFps());
-        _shape.BeginAnimation(property, move);
-    }
+    private void Animate(DependencyProperty property, double to, double milliseconds, IEasingFunction? easing = null) =>
+        _shape.Play(property, to, milliseconds, easing ?? new CubicEase { EasingMode = EasingMode.EaseOut });
 }

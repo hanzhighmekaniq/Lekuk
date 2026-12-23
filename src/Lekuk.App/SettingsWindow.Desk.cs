@@ -50,10 +50,13 @@ public partial class SettingsWindow
             Say(!ok ? T("Wallpaper asli tidak bisa dipasang kembali.") : _app.Wallpaper.WasManaged ? T("Gambar aslinya kembali. Slideshow atau Spotlight perlu dinyalakan lagi di Pengaturan Windows.") : T("Wallpaper asli sudah kembali."));
         };
 
-        FrameworkElement? palette = null, tile = null, source = null;
+        FrameworkElement? palette = null, tile = null, source = null, whole = null;
         Choice("Jenis", [("Gradasi", WallpaperKind.Gradient), ("Abstrak", WallpaperKind.Abstract), ("Foto", WallpaperKind.Photo), ("Pola dari gambar", WallpaperKind.Pattern)], s.WallpaperKind, (x, v) => x.WallpaperKind = v);
         palette = PaletteRow();
         source = ImageRow();
+        var fit = new ComboBox { Width = 210, ItemsSource = new[] { T("Penuhi layar"), T("Utuh, sisanya buram") }, SelectedIndex = s.WallpaperWhole ? 1 : 0 };
+        fit.SelectionChanged += (_, _) => _settings.Update(x => x.WallpaperWhole = fit.SelectedIndex == 1);
+        whole = Row("Penempatan foto", fit, fit);
         tile = Range("Ukuran pola", 80, 800, 40, " px", s.WallpaperTile, (x, v) => x.WallpaperTile = v, 60);
         Range("Butiran", 0, 100, 5, "%", s.WallpaperGrain, (x, v) => x.WallpaperGrain = v);
         Choice("Ganti otomatis", [("Tidak", WallpaperRotation.Off), ("Tiap jam", WallpaperRotation.Hourly), ("Tiap hari", WallpaperRotation.Daily)], s.WallpaperRotation, (x, v) => x.WallpaperRotation = v);
@@ -73,6 +76,7 @@ public partial class SettingsWindow
             if (palette is not null) palette.Visibility = now.WallpaperKind == WallpaperKind.Photo ? Visibility.Collapsed : Visibility.Visible;
             if (source is not null) source.Visibility = painted ? Visibility.Collapsed : Visibility.Visible;
             if (tile is not null) tile.Visibility = now.WallpaperKind == WallpaperKind.Pattern ? Visibility.Visible : Visibility.Collapsed;
+            if (whole is not null) whole.Visibility = now.WallpaperKind == WallpaperKind.Photo ? Visibility.Visible : Visibility.Collapsed;
             int mine = ++version;
             await Task.Delay(60);
             if (mine != version) return;
@@ -176,6 +180,7 @@ public partial class SettingsWindow
     {
         var s = _settings.Current;
         Header("Prompter");
+        Action("Naskah, tulisan, dan tombol mulai", "Buka prompter", () => _app.OpenPage(NotchPage.Prompter));
         Range("Kecepatan", 40, 300, 10, T(" kata/mnt"), s.PrompterSpeed, (x, v) => x.PrompterSpeed = v, 96);
         Range("Ukuran huruf", 18, 48, 2, " px", s.PrompterFont, (x, v) => x.PrompterFont = v);
         Toggle("Hitung mundur 3 detik sebelum mulai", s.PrompterCountdown, (x, v) => x.PrompterCountdown = v);

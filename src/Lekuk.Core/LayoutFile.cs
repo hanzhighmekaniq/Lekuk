@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -12,7 +11,7 @@ public static class LayoutFile
     /// <summary>Tidak pernah diekspor; saat impor, nilai yang sekarang dipertahankan.</summary>
     public static readonly string[] Personal =
     [
-        nameof(AppSettings.Place), nameof(AppSettings.WeatherPlace), nameof(AppSettings.Calendars), nameof(AppSettings.CustomTimes), nameof(AppSettings.MusicWebUrl),
+        nameof(AppSettings.Place), nameof(AppSettings.PlaceAuto), nameof(AppSettings.WeatherPlace), nameof(AppSettings.Calendars), nameof(AppSettings.CustomTimes), nameof(AppSettings.MusicWebUrl),
         nameof(AppSettings.ChatProvider), nameof(AppSettings.ChatModels), nameof(AppSettings.ChatInstructions), nameof(AppSettings.MutedApps), nameof(AppSettings.WindowsNotifications),
         nameof(AppSettings.CaptureFolder), nameof(AppSettings.PrayerSoundFile), nameof(AppSettings.WallpaperImage), nameof(AppSettings.WallpaperOn), nameof(AppSettings.DockIconFolder),
         nameof(AppSettings.StartImage), nameof(AppSettings.PrompterTitle), nameof(AppSettings.PrompterHint), nameof(AppSettings.NotchMonitor), nameof(AppSettings.LastPage),
@@ -42,13 +41,7 @@ public static class LayoutFile
 
         Texts(body, t => t.StartsWith(Home + '\\', StringComparison.OrdinalIgnoreCase) ? profile + t[Home.Length..] : t);
         var next = current.Clone();
-        foreach (var property in typeof(AppSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        {
-            if (Personal.Contains(property.Name) || !property.CanWrite || !body.TryGetPropertyValue(property.Name, out var value) || value is null) continue;
-            // Pilihan dari versi lain yang belum dikenal dilewati, bukan menggagalkan seluruh berkas.
-            try { if (value.Deserialize(property.PropertyType, JsonText.Options) is { } read) property.SetValue(next, read); }
-            catch (JsonException) { }
-        }
+        JsonText.Fill(next, body, name => !Personal.Contains(name));
         next.Shortcuts = [.. (next.Shortcuts ?? []).Where(s => s?.Target is { } t && Present(t))];
         next.DockItems = Usable(next.DockItems);
         next.StartPins = Usable(next.StartPins);

@@ -22,7 +22,8 @@ public enum ShelfStyle { Bento, Classic }
 public enum WaterStyle { Ring, Classic }
 public enum WorshipMode { Prayer, Custom }
 public enum PrayerStyle { Sky, Ring }
-public enum PrayerSound { Tone, File, None }
+/// <summary>Takbir hanya memutar awal berkas azan; File memutar seluruhnya.</summary>
+public enum PrayerSound { Tone, Takbir, File, None }
 public enum AlertStyle { Card, Line }
 public enum AlertDuration { Short, Normal, Long }
 
@@ -71,7 +72,7 @@ public sealed class AppSettings
     public bool NotchLocked { get; set; } = true;
     /// <summary>Hanya jam saat tertutup.</summary>
     public bool NotchMinimal { get; set; }
-    /// <summary>Notch minimal melebar sebentar tiap sekian menit; 0 berarti tidak.</summary>
+    /// <summary>Tiap sekian menit notch minimal melebar sebentar, dan notch biasa membuka halaman pertamanya; 0 berarti tidak.</summary>
     public int PeekMinutes { get; set; }
     /// <summary>Logo kecil di notch tipis dan notch minimal.</summary>
     public bool ThinLogo { get; set; } = true;
@@ -134,6 +135,9 @@ public sealed class AppSettings
     public int PomodoroLong { get; set; } = 15;
     public int PomodoroLongEvery { get; set; } = 4;
     public bool PomodoroAutoNext { get; set; } = true;
+    public bool PomodoroSound { get; set; } = true;
+    /// <summary>Selain di notch, juga sebagai notifikasi Windows.</summary>
+    public bool PomodoroDesktop { get; set; }
 
     public bool ClipboardEnabled { get; set; } = true;
     public int ClipboardLimit { get; set; } = 30;
@@ -158,11 +162,14 @@ public sealed class AppSettings
     public int WaterFrom { get; set; } = 8;
     public int WaterTo { get; set; } = 21;
     public bool WaterRepeat { get; set; }
+    public bool WaterDesktop { get; set; }
     public WaterStyle WaterStyle { get; set; } = WaterStyle.Ring;
 
     /// <summary>Kota untuk jadwal salat, dan untuk cuaca bila kota cuaca tidak diisi.</summary>
     public Place? Place { get; set; }
     public Place? WeatherPlace { get; set; }
+    /// <summary>Kotanya mengikuti lokasi perangkat, misalnya saat bepergian.</summary>
+    public bool PlaceAuto { get; set; }
     public bool Fahrenheit { get; set; }
 
     public WorshipMode Worship { get; set; } = WorshipMode.Prayer;
@@ -179,6 +186,10 @@ public sealed class AppSettings
     public PrayerSound PrayerSound { get; set; } = PrayerSound.Tone;
     public string PrayerSoundFile { get; set; } = "";
     public int PrayerVolume { get; set; } = 70;
+    /// <summary>Panjang bagian awal berkas azan yang diputar untuk pilihan takbir.</summary>
+    public int PrayerTakbirSeconds { get; set; } = 15;
+    /// <summary>Pengingatnya juga diucapkan.</summary>
+    public bool PrayerVoice { get; set; }
     public bool PrayerPauseMusic { get; set; } = true;
 
     public string Currency { get; set; } = "Rp";
@@ -186,6 +197,8 @@ public sealed class AppSettings
     public ControlModule[] ControlModules { get; set; } = Enum.GetValues<ControlModule>();
     public ControlModule[] KnownModules { get; set; } = Enum.GetValues<ControlModule>();
     public ControlSize ControlSize { get; set; } = ControlSize.Medium;
+    /// <summary>Kepekatan ubin Pusat Kontrol.</summary>
+    public int ControlOpacity { get; set; } = 100;
 
     public bool HudVolume { get; set; } = true;
     /// <summary>Mengambil alih tombol volume supaya indikator bawaan Windows tidak ikut muncul.</summary>
@@ -239,6 +252,8 @@ public sealed class AppSettings
     /// <summary>Berkas gambar atau folder foto.</summary>
     public string WallpaperImage { get; set; } = "";
     public int WallpaperTile { get; set; } = 240;
+    /// <summary>Foto tampil utuh di atas salinannya yang buram, bukan dipotong agar memenuhi layar.</summary>
+    public bool WallpaperWhole { get; set; }
 
     /// <summary>0 berarti mati.</summary>
     public int StandbyMinutes { get; set; }
@@ -269,12 +284,20 @@ public sealed class AppSettings
     public bool DockRunning { get; set; } = true;
     /// <summary>Nama selalu tampil di bawah ikon, bukan hanya saat ditunjuk.</summary>
     public bool DockLabels { get; set; }
-    /// <summary>Ikon sistem dan jam di ujung kanan, khusus Dock selebar layar.</summary>
-    public bool DockStatus { get; set; } = true;
+    /// <summary>Ikon sistem dan jam di ujung kanan Dock.</summary>
+    public DockSystem DockSystem { get; set; } = DockSystem.Wide;
+    /// <summary>Ikon tersembunyi milik Windows ikut di antaranya; masih uji coba.</summary>
+    public bool DockTray { get; set; } = true;
+    /// <summary>Profil peramban tampil di menu klik kanan.</summary>
+    public bool DockProfiles { get; set; } = true;
+    /// <summary>Jendela mengecil ke ikonnya di Dock saat diminimalkan.</summary>
+    public bool DockMinimize { get; set; } = true;
     public PartTheme DockTheme { get; set; } = PartTheme.Same;
     public DockMaterial DockMaterial { get; set; } = DockMaterial.Glass;
     public int DockBlur { get; set; } = 60;
     public int DockOpacity { get; set; } = 55;
+    /// <summary>Opasitas seluruh alasnya, termasuk kacanya.</summary>
+    public int DockFade { get; set; } = 100;
     public bool DockBorder { get; set; } = true;
     public int DockCorner { get; set; } = 20;
     public int DockSize { get; set; } = 44;
@@ -334,7 +357,7 @@ public sealed class AppSettings
     /// <summary>Pengaturan bawaan, dengan bahasa dan daftar buatan pengguna yang tidak bisa dibuat ulang dengan mudah.</summary>
     public AppSettings Fresh() => new AppSettings
     {
-        Language = Language, Clock = Clock, Place = Place, WeatherPlace = WeatherPlace, Calendars = Calendars, CustomTimes = CustomTimes, Worship = Worship,
+        Language = Language, Clock = Clock, Place = Place, PlaceAuto = PlaceAuto, WeatherPlace = WeatherPlace, Calendars = Calendars, CustomTimes = CustomTimes, Worship = Worship,
         ChatProvider = ChatProvider, ChatModels = ChatModels, WallpaperOn = WallpaperOn, WallpaperKind = WallpaperKind, WallpaperImage = WallpaperImage,
     }.Normalize();
 
@@ -376,6 +399,8 @@ public sealed class AppSettings
         CustomTimes = [.. (CustomTimes ?? []).Where(t => t is { Name.Length: > 0 }).Take(12)];
         PrayerEarlyMinutes = Math.Clamp(PrayerEarlyMinutes, 0, 60);
         PrayerVolume = Math.Clamp(PrayerVolume, 0, 100);
+        PrayerTakbirSeconds = Math.Clamp(PrayerTakbirSeconds, 5, 60);
+        ControlOpacity = Math.Clamp(ControlOpacity, 20, 100);
         Currency = (Currency ?? "").Trim() is { Length: > 0 and <= 5 } currency ? currency : "Rp";
         LyricsOffsetMs = Math.Clamp(LyricsOffsetMs, -5000, 5000);
         MusicWebUrl = IsWebUrl(MusicWebUrl) ? MusicWebUrl.Trim() : "";
@@ -400,6 +425,7 @@ public sealed class AppSettings
         DockItems = DockItem.Clean(DockItems);
         DockBlur = Math.Clamp(DockBlur, 0, 100);
         DockOpacity = Math.Clamp(DockOpacity, 0, 100);
+        DockFade = Math.Clamp(DockFade, 20, 100);
         DockCorner = Math.Clamp(DockCorner, 0, 40);
         DockSize = Math.Clamp(DockSize, 28, 80);
         DockMagnify = Math.Clamp(DockMagnify, 100, 200);

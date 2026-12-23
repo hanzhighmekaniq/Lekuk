@@ -18,6 +18,15 @@ public sealed class DailyTests : IDisposable
         Directory.Delete(_folder, true);
     }
 
+    [Fact]
+    public void Jarak_antar_tempat_dihitung_di_permukaan_bumi()
+    {
+        var jakarta = new Place("Jakarta", -6.2088, 106.8456);
+        Assert.InRange(jakarta.KilometersTo(-6.9175, 107.6191), 112, 120); // Bandung
+        Assert.Equal(0, jakarta.KilometersTo(jakarta.Latitude, jakarta.Longitude));
+        Assert.InRange(new Place("Fiji", -17, 179.9).KilometersTo(-17, -179.9), 15, 30); // melewati garis tanggal
+    }
+
     private static string Data(string name) => Path.Combine(AppContext.BaseDirectory, "Data", name);
 
     [Theory]

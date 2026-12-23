@@ -52,6 +52,9 @@ public sealed class AppWindows
         return DwmGetWindowAttribute(hwnd, 14, out int cloaked, sizeof(int)) != 0 || cloaked == 0;
     }
 
+    /// <summary>Jendela teratas yang memiliki kotak dialog ini, atau jendela itu sendiri.</summary>
+    public static nint OwnerOf(nint hwnd) => GetAncestor(hwnd, 3);
+
     public static void Activate(nint hwnd)
     {
         if (IsIconic(hwnd)) ShowWindowAsync(hwnd, 9);
@@ -66,11 +69,11 @@ public sealed class AppWindows
     public static bool IsTopmost(nint hwnd) => (GetWindowLongPtr(hwnd, -20) & 8) != 0;
     public static void SetTopmost(nint hwnd, bool on) => SetWindowPos(hwnd, on ? -1 : -2, 0, 0, 0, 0, 0x4013); // tanpa memindahkan, mengubah ukuran, atau menunggu
 
-    /// <summary>Menaruh jendela di separuh area kerja monitornya.</summary>
+    /// <summary>Menaruh jendela di separuh area kerja monitornya. Menunggu aplikasinya, jadi jangan dipanggil dari thread tampilan.</summary>
     public static void Snap(nint hwnd, bool left)
     {
         var info = new MONITORINFOEX { Size = Marshal.SizeOf<MONITORINFOEX>(), Device = "" };
-        if (!GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info)) return;
+        if (IsHungAppWindow(hwnd) || !GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info)) return;
         if (IsZoomed(hwnd) || IsIconic(hwnd)) ShowWindow(hwnd, 9);
         // Bingkai yang tidak terlihat dihitung supaya jendelanya benar-benar rapat ke tepi.
         GetWindowRect(hwnd, out var outer);
@@ -82,9 +85,29 @@ public sealed class AppWindows
 
     public static bool IsMinimized(nint hwnd) => IsIconic(hwnd);
     public static bool Exists(nint hwnd) => IsWindow(hwnd);
+    public static bool IsShown(nint hwnd) => IsWindowVisible(hwnd) && !IsIconic(hwnd);
+
+    /// <summary>Mengembalikan fokus ke jendela yang tadi dipakai. Yang sudah ditutup, diperkecil, atau tersembunyi diganti jendela terdepan.</summary>
+    public static void HandBack(nint before) => OverlayWindow.Activate(IsShown(before) ? before : Front());
+
+    /// <summary>Jendela aplikasi lain yang paling depan; 0 bila semuanya diperkecil.</summary>
+    private static nint Front()
+    {
+        nint found = 0;
+        EnumWindows((hwnd, _) =>
+        {
+            if (IsIconic(hwnd) || !IsTaskbarWindow(hwnd)) return true;
+            GetWindowThreadProcessId(hwnd, out uint process);
+            if (process == Environment.ProcessId) return true;
+            found = hwnd;
+            return false;
+        }, 0);
+        return found;
+    }
 
     /// <summary>Sama seperti menekan tombol silang: aplikasinya masih bisa bertanya soal pekerjaan yang belum disimpan.</summary>
-    public static void Close(nint hwnd) => PostMessage(hwnd, 0x112, 0xF060, 0);
+    /// <returns>Salah bila Windows menolaknya, yaitu untuk aplikasi yang berjalan sebagai administrator.</returns>
+    public static bool Close(nint hwnd) => PostMessage(hwnd, 0x112, 0xF060, 0) || !IsWindow(hwnd);
 
     /// <summary>Batas jendela yang terlihat mata, tanpa bingkai bayangannya.</summary>
     public static ScreenRect Bounds(nint hwnd)
@@ -175,6 +198,8 @@ public sealed class AppWindows
     [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PROPVARIANT value);
     [DllImport("user32.dll")] private static extern bool EnumWindows(WindowProc proc, nint data);
     [DllImport("user32.dll")] private static extern bool IsWindow(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool IsHungAppWindow(nint hwnd);
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint hwnd, uint flags);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint hwnd);
     [DllImport("user32.dll")] private static extern bool IsZoomed(nint hwnd);

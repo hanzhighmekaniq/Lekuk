@@ -90,6 +90,8 @@ public sealed class RunningApps : IDisposable
 
     private void OnForeground(nint hwnd)
     {
+        // Kotak dialog mewakili jendela pemiliknya.
+        if (!AppWindows.IsTaskbarWindow(hwnd) && AppWindows.OwnerOf(hwnd) is var owner && AppWindows.IsTaskbarWindow(owner)) hwnd = owner;
         if (AppWindows.IsTaskbarWindow(hwnd)) { Active = hwnd; _flashing.Remove(hwnd); }
         else if (ForegroundWatch.ClassOf(hwnd) is "Progman" or "WorkerW") Active = 0;
         else return;
@@ -110,7 +112,7 @@ public sealed class RunningApps : IDisposable
         int what = (int)w;
         if (what == ShellEvents.MinimizeTarget)
         {
-            if (IconOf?.Invoke(ShellEvents.Minimizing(l)) is not { } place) return 0;
+            if (!_app.Settings.Current.DockMinimize || IconOf?.Invoke(ShellEvents.Minimizing(l)) is not { } place) return 0;
             ShellEvents.Aim(l, place);
             handled = true;
             return 1;
@@ -125,9 +127,10 @@ public sealed class RunningApps : IDisposable
     private void Read()
     {
         if (_source is null) return;
+        Match.Own = [.. _app.Settings.Current.DockItems.SelectMany(i => i.Items.Append(i)).Where(i => i.Id.Length > 0).Select(i => i.Id)];
         var windows = _windows.Read();
         _flashing.IntersectWith(windows.Select(w => w.Handle));
-        if (Active != 0 && windows.All(w => w.Handle != Active)) Active = 0;
+        if (Active != 0 && windows.All(w => w.Handle != Active) && !AppWindows.IsTaskbarWindow(Active)) Active = 0; // yang belum berjudul tetap jendela aktif
         var groups = windows.GroupBy(w => Match.Find(w.Id, w.Path)).ToDictionary(g => g.Key, g => g.ToArray());
         // Yang sudah tampil tidak berpindah tempat; yang baru menyusul di belakang.
         var next = _apps.Where(a => groups.ContainsKey(a.App)).Select(a => a.App).Concat(groups.Keys).Distinct().Select(a => new RunningApp(a, groups[a])).ToList();

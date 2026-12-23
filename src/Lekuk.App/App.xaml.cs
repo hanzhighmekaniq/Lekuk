@@ -7,8 +7,8 @@ namespace Lekuk.App;
 public partial class App : Application
 {
     private Mutex? _mutex;
-    private EventWaitHandle? _showSignal;
-    private RegisteredWaitHandle? _showWait;
+    private EventWaitHandle? _showSignal, _quitSignal;
+    private RegisteredWaitHandle? _showWait, _quitWait;
     private TrayIcon? _tray;
     private AppServices? _services;
     private SettingsWindow? _settingsWindow;
@@ -16,6 +16,7 @@ public partial class App : Application
     private IntroWindow? _intro;
     private TourWindow? _tour;
     private LanguageInfo? _language;
+    private bool _stopping;
     private Widgets.WidgetHost? _widgets;
     private StandbyService? _standby;
     private Docking.DockHost? _dock;
@@ -37,13 +38,11 @@ public partial class App : Application
         if (e.Args is [Program.Restarted, var before, ..] && int.TryParse(before, out int old))
             try { System.Diagnostics.Process.GetProcessById(old).WaitForExit(15_000); } catch (ArgumentException) { } // sudah selesai
 
-        // LEKUK_DATA memindahkan folder data, misalnya untuk pengujian, dan membuat instance terpisah.
-        string? custom = Environment.GetEnvironmentVariable("LEKUK_DATA");
-        string data = custom is { Length: > 0 } ? custom : AppServices.DefaultFolder;
-        string instance = Program.InstanceName(custom);
+        string instance = Program.InstanceName(Program.CustomFolder);
 
         _mutex = new Mutex(true, instance, out bool first);
         _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, instance + ".Show");
+        _quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, instance + Cleanup.QuitSignal);
         if (!first)
         {
             if (e.Args is not [Program.StartedByWindows]) _showSignal.Set();
@@ -51,6 +50,10 @@ public partial class App : Application
             return;
         }
 
+        _quitWait = ThreadPool.RegisterWaitForSingleObject(_quitSignal, (_, _) => Dispatcher.BeginInvoke(Quit), null, Timeout.Infinite, true);
+        _showWait = ThreadPool.RegisterWaitForSingleObject(_showSignal, (_, _) => Dispatcher.BeginInvoke(Reveal), null, Timeout.Infinite, false);
+        string data = Program.CustomFolder ?? AppServices.DefaultFolder;
+        new ErrorLog(data).Watch(this, () => { if (!_stopping) Restart(null); });
         _services = CreateServices(data);
         // Pemasangan baru: bahasa dan tampilan dipilih dulu, baru notch-nya muncul.
         if (_services.Settings.IsNew && e.Args is not [Program.StartedByWindows]) ShowIntro(true, () => Begin(e.Args, true));
@@ -60,6 +63,7 @@ public partial class App : Application
     private void Begin(string[] args, bool introduced)
     {
         _language = L.Current;
+        Ui.Guard.QuitRequested = Quit;
         _services!.SettingsRequested += OpenSettings;
         var window = _notch = new NotchWindow(_services);
         window.Show();
@@ -77,15 +81,25 @@ public partial class App : Application
         _stage = new(_services, _dock);
         _services.StartClock();
         _services.Start();
-        _tray = new TrayIcon(window, _services, Shutdown);
-        _showWait = ThreadPool.RegisterWaitForSingleObject(_showSignal!,
-            (_, _) => Dispatcher.BeginInvoke(window.Reveal), null, Timeout.Infinite, false);
+        _tray = new TrayIcon(window, _services, Quit);
 
         var s = _services.Settings.Current;
         if (introduced) ShowTour();
         else if (args is [Program.Restarted, _, var section]) OpenSettings(section);
         else if (s.KeepOpen) window.Reveal();
         else if (s.Greeting) window.Greet(T("Halo"));
+    }
+
+    private void Quit()
+    {
+        _stopping = true;
+        Shutdown();
+    }
+
+    // Lekuk dibuka lagi padahal sudah berjalan.
+    private void Reveal()
+    {
+        if (_intro is not null) _intro.Activate(); else _notch?.Reveal();
     }
 
     private async void ShowTour()
@@ -101,7 +115,11 @@ public partial class App : Application
     {
         if (_intro is not null) { _intro.Activate(); return; }
         _intro = new IntroWindow(_services!, first);
-        _intro.Closed += (_, _) => { _intro = null; then(); };
+        _intro.Closed += (_, _) =>
+        {
+            _intro = null;
+            if (!_stopping) then();
+        };
         _intro.Show();
         _intro.Activate();
     }
@@ -111,7 +129,7 @@ public partial class App : Application
         var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { ArgumentList = { Program.Restarted, Environment.ProcessId.ToString(CultureInfo.InvariantCulture) } };
         if (section is not null) start.ArgumentList.Add(section);
         System.Diagnostics.Process.Start(start)?.Dispose();
-        Shutdown();
+        Quit();
     }
 
     public static AppServices CreateServices(string folder)
@@ -140,9 +158,16 @@ public partial class App : Application
         _settingsWindow.Activate();
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        _stopping = true;
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         _showWait?.Unregister(null);
+        _quitWait?.Unregister(null);
         _tray?.Dispose();
         _stage?.Dispose();
         _start?.Dispose();
@@ -152,6 +177,7 @@ public partial class App : Application
         _widgets?.Dispose();
         _services?.Dispose();
         _showSignal?.Dispose();
+        _quitSignal?.Dispose();
         _mutex?.Dispose();
         base.OnExit(e);
         Lekuk.Windows.ProcessExit.Now(e.ApplicationExitCode);

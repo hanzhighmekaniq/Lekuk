@@ -99,11 +99,5 @@ public partial class NotchWindow
         UpdateIdle();
     }
 
-    private void Fade(UIElement element, double? from, double to, Action? done = null)
-    {
-        var animation = new DoubleAnimation { From = from, To = to, Duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? 140 : 0) };
-        Timeline.SetDesiredFrameRate(animation, EffectiveFps);
-        if (done is not null) animation.Completed += (_, _) => done();
-        element.BeginAnimation(OpacityProperty, animation);
-    }
+    private static void Fade(UIElement element, double? from, double to, Action? done = null) => element.Play(OpacityProperty, to, 140, from: from, done: done);
 }

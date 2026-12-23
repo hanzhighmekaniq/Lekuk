@@ -26,11 +26,19 @@
             <Grid DockPanel.Dock="Top" Margin="0,0,0,8" Height="31">
                 <TextBlock Text="{ui:T 'Berkas'}" Style="{StaticResource Strong}" VerticalAlignment="Center" Margin="4,0,0,0" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button x:Name="AddFile" Style="{StaticResource IconButton}" Content="&#xE710;" ToolTip="{ui:T 'Pilih berkas'}" AutomationProperties.Name="{ui:T 'Pilih berkas'}" />
+                    <Button x:Name="AddFile" Style="{StaticResource IconButton}" Content="&#xE710;" ToolTip="{ui:T 'Tambah berkas atau folder'}" AutomationProperties.Name="{ui:T 'Tambah berkas atau folder'}" />
                     <Button x:Name="PasteFile" Style="{StaticResource IconButton}" Content="&#xE77F;" ToolTip="{ui:T 'Tambah dari clipboard'}" AutomationProperties.Name="{ui:T 'Tambah dari clipboard'}" />
                     <Button x:Name="ClearFiles" Style="{StaticResource IconButton}" Content="&#xE74D;" ToolTip="{ui:T 'Kosongkan rak. Berkas aslinya tetap ada.'}" AutomationProperties.Name="{ui:T 'Kosongkan rak'}" />
                 </StackPanel>
             </Grid>
+            <StackPanel x:Name="Adding" DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="Collapsed">
+                <DockPanel>
+                    <Button x:Name="PickFolder" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8B7;" ToolTip="{ui:T 'Pilih folder'}" AutomationProperties.Name="{ui:T 'Pilih folder'}" />
+                    <Button x:Name="PickFile" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE8A5;" ToolTip="{ui:T 'Pilih berkas'}" AutomationProperties.Name="{ui:T 'Pilih berkas'}" Margin="4,0,0,0" />
+                    <TextBox x:Name="Address" Tag="{ui:T 'Alamat berkas'}" Padding="10,5" FontSize="13" AutomationProperties.Name="{ui:T 'Alamat berkas atau folder'}" />
+                </DockPanel>
+                <TextBlock x:Name="Missing" Style="{StaticResource Dim}" FontSize="12" TextWrapping="Wrap" Margin="11,4,0,0" />
+            </StackPanel>
             <Grid>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><WrapPanel x:Name="Files" /></ScrollViewer>
                 <TextBlock x:Name="FileEmpty" Style="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="16,0"

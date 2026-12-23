@@ -26,7 +26,8 @@ public class NotchRulesTests
         var s = new AppSettings { NotchMinimal = true, PeekMinutes = 15, GlanceMinutes = 5 };
         Assert.Equal(ClosedLook.Minimal, NotchRules.Look(s, default));
         Assert.Equal(ClosedLook.Full, NotchRules.Look(s, new(false, false, false, true)));
-        Assert.Equal((15, 5, 0), (NotchRules.GlanceEvery(s, ClosedLook.Minimal), NotchRules.GlanceEvery(s, ClosedLook.Thin), NotchRules.GlanceEvery(s, ClosedLook.Full)));
+        Assert.Equal((15, 5, 15), (NotchRules.GlanceEvery(s, ClosedLook.Minimal), NotchRules.GlanceEvery(s, ClosedLook.Thin), NotchRules.GlanceEvery(s, ClosedLook.Full)));
+        Assert.Equal(0, NotchRules.GlanceEvery(s, ClosedLook.Hidden)); // yang disembunyikan tidak muncul sendiri
     }
 
     [Theory]

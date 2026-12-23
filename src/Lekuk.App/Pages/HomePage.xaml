@@ -43,5 +43,15 @@
         <StackPanel x:Name="Shortcuts" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" />
         <StackPanel x:Name="Clips" Grid.Column="2" VerticalAlignment="Center" Margin="24,0,0,0" />
         <StackPanel x:Name="Strip" Grid.Row="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="-12,0,0,0" />
+        <Border x:Name="Foot" Grid.Row="1" Grid.ColumnSpan="3" MinHeight="42" CornerRadius="12" Background="{DynamicResource Faint}" Margin="-12,0,-2,2" Padding="2">
+            <DockPanel>
+                <StackPanel x:Name="Mini" DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,4,0" />
+                <TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource FgFaint}" Margin="13,0,0,0" />
+                <Grid>
+                    <ContentControl x:Name="LastClip" Focusable="False" />
+                    <TextBlock x:Name="NoClip" Text="{ui:T 'Teks yang Anda salin akan muncul di sini.'}" Style="{StaticResource Dim}" Foreground="{DynamicResource FgFaint}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                </Grid>
+            </DockPanel>
+        </Border>
     </Grid>
 </local:PageView>

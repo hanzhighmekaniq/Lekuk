@@ -134,10 +134,65 @@ public class DockTests
     public void Profil_peramban_dibaca_dari_berkasnya()
     {
         var found = BrowserProfiles.Read("""{"profile":{"info_cache":{"Profile 2":{"name":"Kerja"},"Default":{"name":"Budi"},"Profile 3":{}}}}""");
-        Assert.Equal([("Budi", "Default"), ("Kerja", "Profile 2"), ("Profile 3", "Profile 3")], found.Select(p => (p.Name, p.Folder)));
-        Assert.Equal("--profile-directory=\"Profile 2\"", BrowserProfiles.Argument(found[1]));
+        Assert.Equal([("Budi", "Default"), ("Kerja", "Profile 2"), ("Profile 3", "Profile 3")], found.Select(p => (p.Name, p.Argument.Split('"')[1])));
+        Assert.Equal("--profile-directory=\"Profile 2\"", found[1].Argument);
         Assert.Empty(BrowserProfiles.Read("rusak"));
         Assert.Empty(BrowserProfiles.Read("{}"));
+    }
+
+    [Fact]
+    public void Profil_firefox_dibaca_tanpa_profil_kosong_bawaannya()
+    {
+        const string install = "[Install308046B0AF4A39CB]\r\nDefault=Profiles/x.default-release\r\nLocked=1\r\n\r\n";
+        var found = BrowserProfiles.Read(install + "[Profile1]\r\nName=default\r\nIsRelative=1\r\n\r\n[Profile0]\r\nName=default-release\r\n\r\n[Profile2]\r\nName=Kerja kantor\r\n\r\n[General]\r\nName=bukan profil\r\n");
+        Assert.Equal([("default-release", "-P \"default-release\""), ("Kerja kantor", "-P \"Kerja kantor\"")], found.Select(p => (p.Name, p.Argument)));
+        Assert.Equal("default", Assert.Single(BrowserProfiles.Read("[Profile0]\nName=default\n")).Name);
+        Assert.Empty(BrowserProfiles.Read("[Profile0]\nName=ada \" kutip\n")); // tidak bisa ditulis dengan aman di baris perintah
+    }
+
+    [Fact]
+    public void Pintasan_dengan_perintah_tambahan_bukan_aplikasi_polosnya()
+    {
+        const string chrome = @"C:\Program Files\Google\Chrome\Application\chrome.exe";
+        Assert.Equal(@"shell:AppsFolder\Chrome", Match.Pin("Chrome", @"C:\p\Chrome.lnk", "", chrome).Target);
+        var work = Match.Pin("Kerja", @"C:\p\Kerja.lnk", "Chrome.UserData.Profile1", chrome, "--profile-directory=\"Profile 1\"");
+        Assert.Equal((@"C:\p\Kerja.lnk", "Chrome.UserData.Profile1", ""), (work.Target, work.Id, work.Program));
+
+        // Selama profil itu punya ikon sendiri, jendelanya tidak bergabung dengan Chrome biasa.
+        var own = new AppMatch([new("Google Chrome", @"shell:AppsFolder\Chrome", chrome)]) { Own = [work.Id.ToUpperInvariant()] };
+        var window = own.Find(work.Id, chrome);
+        Assert.True(own.Is(work, window));
+        Assert.False(own.Is(new(DockKind.App, "Chrome", @"shell:AppsFolder\Chrome"), window));
+        Assert.Equal("Google Chrome", own.Find("Chrome", chrome).Name);
+
+        var unlisted = Match.Pin("Permainan", @"C:\p\Permainan.lnk", "", @"D:\Permainan\seru.exe");
+        Assert.True(Match.Is(unlisted, Match.Find("", @"D:\Permainan\seru.exe")));
+        // Jendela baris perintah bukan milik satu pintasan tertentu.
+        Assert.False(Match.Is(Match.Pin("Skrip", @"C:\p\Skrip.lnk", "", @"C:\Windows\System32\cmd.exe"), Match.Find("", @"C:\Windows\System32\cmd.exe")));
+    }
+
+    [Fact]
+    public void Isi_yang_dikembalikan_tidak_menimpa_perubahan_lain()
+    {
+        DockItem a = new(DockKind.App, "A", "a.exe"), b = new(DockKind.App, "B", "b.exe"), c = new(DockKind.App, "C", "c.exe"), trash = new(DockKind.Trash);
+        Assert.Equal([a, b, c], DockItem.PutBack([a, c], b, 1));
+        Assert.Equal([c, b], DockItem.PutBack([c], b, 7)); // sementara itu isi lain ikut dilepas
+        Assert.Equal([a, b], DockItem.PutBack([a, b], b, 0)); // sudah disematkan lagi
+        Assert.Equal([trash], DockItem.PutBack([trash], new(DockKind.Trash), 0));
+        DockItem[] clean = [a, new(DockKind.Group, "G") { Items = [b] }];
+        Assert.All(clean.Zip(DockItem.Clean(clean)), p => Assert.Same(p.First, p.Second));
+    }
+
+    [Fact]
+    public void Pemisah_baru_selalu_di_tempat_yang_berguna()
+    {
+        DockItem a = new(DockKind.App, "A", "a.exe"), b = new(DockKind.App, "B", "b.exe"), c = new(DockKind.App, "C", "c.exe"), line = new(DockKind.Separator);
+        Assert.Equal([a, line, b, c], DockItem.Separate([a, b, c], 1));
+        Assert.Equal([a, b, line, c], DockItem.Separate([a, b, c], 3)); // bukan di ujung
+        Assert.Equal([a, line, b, line, c], DockItem.Separate([a, b, line, c], 3)); // tidak menempel pada pemisah lain
+        Assert.Equal([a, line, b], DockItem.Separate([a, line, b], 1)); // tidak ada tempat lagi
+        Assert.Equal([a], DockItem.Separate([a], 0));
+        Assert.Empty(DockItem.Separate([], 0));
     }
 }
 

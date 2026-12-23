@@ -93,6 +93,20 @@ public class AiSessionsTests
     }
 
     [Fact]
+    public void Idle_notice_ends_a_turn_whose_stop_was_missed()
+    {
+        Send("UserPromptSubmit");
+        Assert.Equal(AiState.Done, Send("Notification", notification: "idle_prompt")!.State);
+        Send("UserPromptSubmit");
+        Send("Notification", notification: "permission_prompt");
+        Send("Notification", notification: "idle_prompt");
+        Assert.Equal(AiState.NeedsPermission, Only.State); // izinnya masih ditunggu
+        Send("Stop");
+        Send("Notification", notification: "idle_prompt");
+        Assert.Equal(AiState.Done, Only.State);
+    }
+
+    [Fact]
     public void Question_needs_reply() =>
         Assert.Equal(AiState.NeedsReply, Send("PreToolUse", tool: "AskUserQuestion", id: "1")!.State);
 

@@ -14,6 +14,7 @@ public partial class MusicPage : PageView
     // Cukup halus untuk bilah posisi dan pergantian lirik, dan hanya berjalan saat halaman terlihat.
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(120) };
     private bool _dragging, _updating;
+    private Lyrics? _words;
 
     public MusicPage(AppServices app) : base(app)
     {
@@ -36,7 +37,7 @@ public partial class MusicPage : PageView
         App.Settings.Changed += Refresh;
     }
 
-    public override Size PageSize => App.Media.Current is null ? new(560, 208) : new(560, 270);
+    public override Size PageSize => App.Media.Current is null ? new(560, 208) : new(560, _words is null ? 270 : 360);
 
     protected override void OnShown() => UpdateClock();
     protected override void OnHidden() { _clock.Stop(); Cassette.Spin(false); }
@@ -49,6 +50,17 @@ public partial class MusicPage : PageView
         Player.Visibility = media is null ? Visibility.Collapsed : Visibility.Visible;
         Empty.Visibility = media is null ? Visibility.Visible : Visibility.Collapsed;
         OpenPlayer.Visibility = settings.MusicWebUrl.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // Tanpa penanda waktu, baris yang sedang dinyanyikan tidak diketahui; seluruh liriknya ditampilkan untuk digulir.
+        var words = App.Media.Lyrics is { IsSynced: false } plain ? plain : null;
+        if (words != _words)
+        {
+            _words = words;
+            AllWords.Text = words is null ? "" : string.Join('\n', words.Lines.Select(l => l.Text)).Trim();
+            Words.ScrollToTop();
+            changed = true;
+        }
+        Words.Show(words is not null);
+        Singing.Show(words is null);
         if (changed) RequestResize();
         UpdateClock();
         if (media is null) return;
@@ -112,7 +124,6 @@ public partial class MusicPage : PageView
         LineNow.Text = "";
         LineNext.Text = App.Media.LyricsState switch
         {
-            LyricsState.Found => T("Lirik ada, tetapi tanpa penanda waktu."),
             LyricsState.Loading => T("Mencari lirik…"),
             LyricsState.NotFound => T("Lirik belum ditemukan untuk lagu ini."),
             LyricsState.Instrumental => T("Lagu instrumental."),

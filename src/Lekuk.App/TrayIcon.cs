@@ -7,10 +7,13 @@ namespace Lekuk.App;
 public sealed class TrayIcon : IDisposable
 {
     private readonly Forms.NotifyIcon _icon;
-    private readonly Drawing.Icon _image = Draw();
+    private readonly AppServices _app;
+    private Drawing.Icon? _image;
+    private bool? _light;
 
     public TrayIcon(NotchWindow window, AppServices app, Action exit)
     {
+        _app = app;
         var settings = app.Settings;
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add(T("Sematkan / lepas notch"), null, (_, _) => window.TogglePin());
@@ -44,11 +47,14 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(T("Keluar"), null, (_, _) => exit());
 
-        _icon = new Forms.NotifyIcon { Icon = _image, Text = "Lekuk", ContextMenuStrip = menu, Visible = true };
-        // Cadangan saat notch disembunyikan aplikasi layar penuh.
+        _icon = new Forms.NotifyIcon { Text = "Lekuk", ContextMenuStrip = menu };
+        Paint();
+        _icon.Visible = true;
+        app.ThemeChanged += Paint;
+        // Cadangan saat notch disembunyikan aplikasi layar penuh, dan untuk peringatan yang memang diminta tampil di Windows.
         app.Alerts.Raised += alert =>
         {
-            if (!window.IsVisible) _icon.ShowBalloonTip(5000, alert.Title, alert.Body.Length > 0 ? alert.Body : " ", Forms.ToolTipIcon.None);
+            if (!window.IsVisible || alert.Desktop) _icon.ShowBalloonTip(5000, alert.Title, alert.Body.Length > 0 ? alert.Body : " ", Forms.ToolTipIcon.None);
         };
         _icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) window.TogglePin(); };
     }
@@ -60,16 +66,29 @@ public sealed class TrayIcon : IDisposable
         parent.DropDownItems.Add(item);
     }
 
-    private static Drawing.Icon Draw()
+    // Taskbar terang butuh ikon gelap, dan sebaliknya.
+    private void Paint()
+    {
+        bool light = Lekuk.Windows.WindowsTheme.TaskbarIsLight();
+        if (light == _light) return;
+        _light = light;
+        var before = _image;
+        _icon.Icon = _image = Draw(light ? Drawing.Brushes.Black : Drawing.Brushes.White);
+        if (before is not null) { DestroyIcon(before.Handle); before.Dispose(); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool DestroyIcon(nint icon);
+
+    private static Drawing.Icon Draw(Drawing.Brush color)
     {
         using var bitmap = new Drawing.Bitmap(32, 32);
         using (var g = Drawing.Graphics.FromImage(bitmap))
         {
             g.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.FillRectangle(Drawing.Brushes.White, 1, 5, 30, 3);
-            g.FillRectangle(Drawing.Brushes.White, 6, 5, 20, 11);
-            g.FillEllipse(Drawing.Brushes.White, 6, 8, 16, 16);
-            g.FillEllipse(Drawing.Brushes.White, 10, 8, 16, 16);
+            g.FillRectangle(color, 1, 5, 30, 3);
+            g.FillRectangle(color, 6, 5, 20, 11);
+            g.FillEllipse(color, 6, 8, 16, 16);
+            g.FillEllipse(color, 10, 8, 16, 16);
         }
         // Ikon hidup selama aplikasi berjalan; Windows membebaskan handle saat proses berakhir.
         return Drawing.Icon.FromHandle(bitmap.GetHicon());
@@ -77,9 +96,10 @@ public sealed class TrayIcon : IDisposable
 
     public void Dispose()
     {
+        _app.ThemeChanged -= Paint;
         _icon.Visible = false;
         _icon.ContextMenuStrip?.Dispose();
         _icon.Dispose();
-        _image.Dispose();
+        _image?.Dispose();
     }
 }

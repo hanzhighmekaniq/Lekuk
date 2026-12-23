@@ -25,6 +25,7 @@
                 <ui:RingGauge x:Name="Ring" />
                 <TextBlock x:Name="WheelDigits" Style="{StaticResource Digits}" FontSize="26" LineHeight="30" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Grid>
+            <ui:BlockGrid x:Name="Blocks" Width="104" Height="104" VerticalAlignment="Center" Margin="0,0,20,0" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                 <TextBlock x:Name="Digits" Style="{StaticResource Digits}" />
                 <TextBlock x:Name="Phase" Style="{StaticResource Title}" />

@@ -60,6 +60,28 @@ public static class Images
         return Pixels(target);
     }
 
+    /// <summary>Gambar utuh di tengah; sisa tempatnya diisi salinan buramnya sendiri.</summary>
+    public static byte[] Whole(BitmapSource image, int width, int height)
+    {
+        // Dibuat kecil lalu diperbesar: lebih cepat, dan hasil akhirnya sama halusnya.
+        const int small = 320;
+        int low = Math.Max(1, small * height / width);
+        var pixels = Fill(image, small, low);
+        Core.Desk.Blur.Soften(pixels, small, low, 14);
+        double scale = Math.Min(width / (double)image.PixelWidth, height / (double)image.PixelHeight), w = image.PixelWidth * scale, h = image.PixelHeight * scale;
+        var visual = new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawImage(FromPixels(pixels, small, low), new Rect(0, 0, width, height));
+            dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0x48, 0, 0, 0)), null, new Rect(0, 0, width, height));
+            dc.DrawImage(image, new Rect((width - w) / 2, (height - h) / 2, w, h));
+        }
+        var target = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        target.Render(visual);
+        return Pixels(target);
+    }
+
     public static byte[] Pixels(BitmapSource image)
     {
         if (image.Format != PixelFormats.Pbgra32) image = new FormatConvertedBitmap(image, PixelFormats.Pbgra32, null, 0);

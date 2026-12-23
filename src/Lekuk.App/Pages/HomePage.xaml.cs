@@ -23,7 +23,7 @@ public partial class HomePage : PageView
 
     private bool IsWide => App.Settings.Current.HomeWide;
 
-    public override Size PageSize => IsWide ? new(780, Strip.Children.Count > 0 ? 270 : 208) : new(560, 208);
+    public override Size PageSize => IsWide ? new(780, Strip.Children.Count > 0 ? 270 : 208) : new(560, Foot.Visibility == Visibility.Visible ? 248 : 208);
 
     public override void Refresh()
     {
@@ -40,6 +40,8 @@ public partial class HomePage : PageView
         _built = signature;
         Shortcuts.Children.Clear();
         Strip.Children.Clear();
+        Mini.Children.Clear();
+        foreach (var item in s.Shortcuts.Take(NarrowShortcuts)) Mini.Children.Add(Make.Shortcut(item, true));
         var panel = IsWide ? Strip : Shortcuts;
         foreach (var item in s.Shortcuts.Take(IsWide ? WideShortcuts : NarrowShortcuts)) panel.Children.Add(Make.Shortcut(item));
         ShowMusic();
@@ -51,6 +53,7 @@ public partial class HomePage : PageView
         var media = App.Media.Current;
         Music.Show(media is not null);
         Shortcuts.Show(media is null && !IsWide);
+        Mini.Show(media is not null); // tempatnya dipakai lagu, jadi pindah ke bawah dalam ukuran kecil
         ShowClips();
         if (media is null) return;
         Cover.ImageSource = App.Media.Cover;
@@ -64,15 +67,24 @@ public partial class HomePage : PageView
     private void ShowClips()
     {
         Clips.Show(IsWide);
+        bool foot = !IsWide && (App.Settings.Current.ClipboardEnabled || Mini.Visibility == Visibility.Visible), changed = foot != (Foot.Visibility == Visibility.Visible);
+        Foot.Show(foot);
+        if (changed) RequestResize();
         SideColumn.Width = !IsWide ? GridLength.Auto : new GridLength(App.Media.Current is null ? 420 : 268);
-        if (!IsWide) return;
+        if (!IsWide)
+        {
+            var last = App.Shelf.History.Items.FirstOrDefault();
+            LastClip.Content = last is null ? null : ClipRow.Create(App, last, true);
+            NoClip.Show(last is null);
+            return;
+        }
         Clips.Children.Clear();
         var heading = Make.Text(T("Terakhir disalin"));
         heading.Margin = new Thickness(10, 0, 0, 4);
         Clips.Children.Add(heading);
         foreach (var item in App.Shelf.History.Items.Take(3)) Clips.Children.Add(ClipRow.Create(App, item, true));
         if (Clips.Children.Count > 1) return;
-        var empty = Make.Text(T("Teks yang kamu salin akan muncul di sini."), "Dim");
+        var empty = Make.Text(T("Teks yang Anda salin akan muncul di sini."), "Dim");
         empty.TextWrapping = TextWrapping.Wrap;
         empty.Margin = new Thickness(10, 6, 0, 0);
         empty.Tint("FgFaint");

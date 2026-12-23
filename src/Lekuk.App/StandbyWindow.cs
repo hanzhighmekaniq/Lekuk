@@ -99,6 +99,8 @@ public sealed class StandbyWindow : Window
     private readonly ImageBrush _cover = new() { Stretch = Stretch.UniformToFill };
     private readonly TextBlock _track = Text(22, 0xF2), _artist = Text(19, 0x98);
     private readonly FrameworkElement _weatherPart, _prayerPart, _musicPart;
+    private readonly StackPanel _day = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 40, 0, 0) };
+    private string _dayLook = "";
 
     public StandbyWindow(AppServices app, ScreenRect monitor, bool main)
     {
@@ -125,16 +127,19 @@ public sealed class StandbyWindow : Window
     private void Compose()
     {
         var clock = Stack(_date, _clock);
-        clock.Margin = new Thickness(0, 0, 0, 96);
-        var bottom = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 64) };
-        foreach (var part in new[] { _weatherPart, _prayerPart, _musicPart }) bottom.Children.Add(part);
+        clock.Margin = new Thickness(0, 0, 0, 150);
+        var parts = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        foreach (var part in new[] { _weatherPart, _prayerPart, _musicPart }) parts.Children.Add(part);
+        var bottom = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 56) };
+        bottom.Children.Add(parts);
+        bottom.Children.Add(_day);
         _content.Children.Add(clock);
         _content.Children.Add(bottom);
         (_content.Width, _content.Height) = (1600, 900);
         // Ukurannya mengikuti layar, dari laptop kecil sampai monitor besar.
         var view = new Viewbox { Child = _content, Stretch = Stretch.Uniform };
         Content = view;
-        if (SystemParameters.ClientAreaAnimation) view.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(900)));
+        view.Play(OpacityProperty, 1, 900, from: 0);
     }
 
     public void Refresh()
@@ -157,8 +162,10 @@ public sealed class StandbyWindow : Window
         var at = _app.Prayer.Now;
         var next = s.StandbyPrayer && _app.Prayer.IsReady ? _app.Prayer.Next(at) : null;
         _prayerPart.Show(next is not null);
+        _day.Show(next is not null);
         if (next is not null)
         {
+            ShowDay(at, next);
             _prayer.Text = next.Name;
             _prayerTime.Text = PrayerService.Clock(next.At);
             _prayerLeft.Text = T("{0} lagi", PrayerService.Left(next.At - at));
@@ -170,6 +177,28 @@ public sealed class StandbyWindow : Window
         // Redup di malam hari, dan bergeser sedikit tiap menit supaya tidak membekas di layar OLED.
         _content.Opacity = now.Hour is >= 22 or < 5 ? 0.55 : 1;
         _content.RenderTransform = new TranslateTransform(14 * Math.Sin(now.Minute * 0.9), 10 * Math.Cos(now.Minute * 1.3));
+    }
+
+    // Yang sudah lewat redup, yang berikutnya paling terang. Setelah jadwal terakhir hari ini, yang tampil jadwal besok.
+    private void ShowDay(DateTimeOffset now, WorshipTime next)
+    {
+        var times = _app.Prayer.Day(DateOnly.FromDateTime(next.At.DateTime));
+        string look = string.Join('|', times.Select(t => $"{t.Name}{PrayerService.Clock(t.At)}{t.At <= now}")) + next.Key;
+        if (look == _dayLook) return;
+        _dayLook = look;
+        _day.Children.Clear();
+        foreach (var time in times)
+        {
+            byte gray = time.At <= now ? (byte)0x5E : time.Key == next.Key ? (byte)0xF2 : (byte)0xA6;
+            var (name, at) = (Text(18, gray), Text(25, gray));
+            (name.Text, at.Text) = (time.Name, PrayerService.Clock(time.At));
+            name.HorizontalAlignment = at.HorizontalAlignment = HorizontalAlignment.Center;
+            at.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
+            if (time.Key == next.Key) name.FontWeight = at.FontWeight = FontWeights.SemiBold;
+            var cell = Stack(name, at);
+            (cell.MinWidth, cell.Margin) = (92, new Thickness(12, 0, 12, 0));
+            _day.Children.Add(cell);
+        }
     }
 
     private static TextBlock Text(double size, byte gray) => new()

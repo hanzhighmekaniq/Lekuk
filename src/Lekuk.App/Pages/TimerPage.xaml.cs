@@ -48,8 +48,11 @@ public partial class TimerPage : PageView
     public override void Refresh()
     {
         var state = App.Timers.State;
-        bool wheel = _kind == TimerKind.Pomodoro && App.Settings.Current.PomodoroStyle == PomodoroStyle.Wheel;
+        bool pomodoro = _kind == TimerKind.Pomodoro, wheel = pomodoro && App.Settings.Current.PomodoroStyle == PomodoroStyle.Wheel;
         Wheel.Show(wheel);
+        Blocks.Show(pomodoro && !wheel);
+        Digits.FontSize = pomodoro ? 46 : 58;
+        Digits.LineHeight = pomodoro ? 50 : 62;
         Digits.Show(!wheel);
         Phase.Show(_kind == TimerKind.Pomodoro);
         Wheel.Margin = new Thickness(0, 0, wheel ? 22 : 0, 0);
@@ -124,7 +127,10 @@ public partial class TimerPage : PageView
                 var p = state.Pomodoro;
                 var left = p.Clock.Remaining(now);
                 Digits.Text = WheelDigits.Text = TimeText.Countdown(left);
-                Ring.Set(p.Clock.IsActive ? left / p.Clock.Length : 1, p.Phase == PomodoroPhase.Focus ? Theme.Accent : Theme.Blue, Theme.Track);
+                var color = p.Phase == PomodoroPhase.Focus ? Theme.Accent : Theme.Blue;
+                double share = p.Clock.IsActive ? left / p.Clock.Length : 1;
+                Ring.Set(share, color, Theme.Track);
+                Blocks.Set(1 - share, p.Clock.Length.TotalMinutes, color, Theme.Track);
                 Phase.Text = p.Phase switch { PomodoroPhase.Focus => T("Fokus"), PomodoroPhase.ShortBreak => T("Jeda pendek"), _ => T("Jeda panjang") };
                 Caption.Text = p.Clock.EndsAt is { } until ? T("Sampai pukul {0}", L.Clock(until.ToLocalTime().DateTime))
                     : p.Clock.IsActive ? T("Dijeda") : T("Siap dimulai");

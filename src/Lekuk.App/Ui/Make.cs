@@ -87,18 +87,27 @@ public static class Make
     }
 
     /// <summary>Tombol pintasan dengan ikon asli aplikasi atau berkasnya.</summary>
-    public static Button Shortcut(ShortcutItem item)
+    /// <param name="mini">Ikonnya saja, dalam ukuran kecil.</param>
+    public static Button Shortcut(ShortcutItem item, bool mini = false)
     {
         string name = T(item.Name);
+        double side = mini ? 18 : 26;
         FrameworkElement icon;
-        if (item.Glyph is { } glyph) icon = Glyph(glyph, 21);
+        if (item.Glyph is { } glyph) icon = Glyph(glyph, mini ? 15 : 21);
         else
         {
-            var image = new Image { Width = 26, Height = 26 };
+            var image = new Image { Width = side, Height = side };
             LoadIcon(image, item.Target, 64);
             icon = image;
         }
-        icon.Height = 26;
+        icon.Height = side;
+        if (mini)
+        {
+            var small = Clickable(icon, () => Shell.Open(item.Target));
+            (small.Width, small.Height, small.Padding, small.ToolTip, small.VerticalAlignment) = (36, 34, new Thickness(0), name, VerticalAlignment.Center);
+            AutomationProperties.SetName(small, name);
+            return small;
+        }
         var label = new TextBlock { Text = name, FontSize = 12, Margin = new Thickness(4, 6, 4, 0), HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         var content = new StackPanel();
         content.Children.Add(icon);

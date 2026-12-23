@@ -20,7 +20,8 @@ public sealed class AppServices : IDisposable
     {
         Folder = folder;
         // Data uji di folder lain tidak boleh menyentuh rahasia milik pengguna.
-        Secrets = new(folder == DefaultFolder ? "Lekuk" : "Lekuk-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder)))[..12]);
+        Secrets = new(ScopeOf(folder));
+        Ui.Motion.Follow(this);
         Settings = new(Path.Combine(folder, "pengaturan.json"));
         Theme.Apply(Settings.Current);
         Settings.Changed += () => Theme.Apply(Settings.Current); // harus pelanggan pertama
@@ -37,12 +38,13 @@ public sealed class AppServices : IDisposable
         Water = new(Settings, Alerts, Data);
         Reminders = new(Alerts, folder);
         Weather = new(Settings, Http, folder);
+        Follower = new(Settings);
         Prayer = new(Settings, Alerts, Media);
         Money = new(Data);
         Calendar = new(Settings, Alerts, Http, Secrets, folder);
         System = new();
         Hud = new(Settings, System, Alerts, Media);
-        Input = new(Settings) { IsFullscreen = () => IsFullscreen };
+        Input = new(Settings) { IsFullscreen = DisplayInfo.IsForegroundFullscreen };
         Notices = new(Settings, Alerts);
         Capture = new(Settings, Alerts, Shelf);
         Chat = new(Settings, Secrets, Alerts, folder == DefaultFolder ? null : Environment.GetEnvironmentVariable("LEKUK_AI")) { OpenPage = () => OpenPage(NotchPage.Chat) };
@@ -55,6 +57,7 @@ public sealed class AppServices : IDisposable
     }
 
     public static string DefaultFolder => Program.DefaultFolder;
+    public static string ScopeOf(string folder) => folder == DefaultFolder ? "Lekuk" : "Lekuk-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder)))[..12];
     public string Folder { get; }
     public Secrets Secrets { get; }
     public HttpClient Http { get; } = CreateHttp();
@@ -73,6 +76,7 @@ public sealed class AppServices : IDisposable
     public ForegroundWatch Foreground { get; } = new();
     public ReminderService Reminders { get; }
     public WeatherService Weather { get; }
+    public PlaceFollower Follower { get; }
     public PrayerService Prayer { get; }
     public MoneyService Money { get; }
     public CalendarService Calendar { get; }
@@ -126,7 +130,7 @@ public sealed class AppServices : IDisposable
     /// <summary>Layar tempat notch berada.</summary>
     public MonitorBounds NotchMonitor => DisplayInfo.Named(Settings.Current.NotchMonitor);
 
-    public bool IsFullscreenOn(MonitorBounds monitor) => monitor.Device == _notchDevice ? IsFullscreen : DisplayInfo.IsFullscreenAppActive(monitor);
+    public bool IsFullscreenOn(MonitorBounds monitor) => monitor.Device == _notchDevice ? IsFullscreen : DisplayInfo.FullscreenWindow(monitor) != 0;
     private string _notchDevice = "";
 
     public void StartClock()
@@ -155,7 +159,8 @@ public sealed class AppServices : IDisposable
         Stats.Sample();
         var monitor = NotchMonitor;
         _notchDevice = monitor.Device;
-        bool fullscreen = DisplayInfo.IsFullscreenAppActive(monitor), browser = fullscreen && NotchRules.IsBrowser(AppWindows.IdentityOf(OverlayWindow.Foreground()).Path);
+        nint covering = DisplayInfo.FullscreenWindow(monitor);
+        bool fullscreen = covering != 0, browser = fullscreen && NotchRules.IsBrowser(AppWindows.IdentityOf(covering).Path);
         if (fullscreen != IsFullscreen || browser != IsFullscreenBrowser)
         {
             (IsFullscreen, IsFullscreenBrowser) = (fullscreen, browser);
@@ -169,6 +174,7 @@ public sealed class AppServices : IDisposable
         Calendar.Tick(now);
         Hud.Tick(Stats.Power);
         Notices.Tick(now);
+        Follower.Tick(now);
         Prayer.Tick(DateTimeOffset.Now);
         Battery.Tick(now, Stats.Power.Percent, Stats.Power.PluggedIn);
         Wallpaper.Tick(now);

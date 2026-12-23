@@ -55,47 +55,98 @@ public static class Taskbar
 /// </summary>
 public sealed class TaskbarRecord(string folder)
 {
-    private const string RunOnce = @"Software\Microsoft\Windows\CurrentVersion\RunOnce";
+    private const string RunOnce = @"Software\Microsoft\Windows\CurrentVersion\RunOnce", TurnName = @"Local\Lekuk.Taskbar.Giliran", OwnerName = @"Local\Lekuk.Taskbar.Pemilik";
     private readonly string _file = Path.Combine(folder, "taskbar-asli.txt");
 
     // Tanda seru: Windows baru menghapus perintahnya setelah selesai dijalankan.
-    private string Name => "!Lekuk.Taskbar." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder)))[..8];
+    private string Prefix => "!Lekuk.Taskbar." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder)))[..8];
 
-    public bool Exists => File.Exists(_file);
+    /// <summary>Pilihan sembunyi otomatis yang asli; null bila tidak ada catatan.</summary>
+    public bool? Read()
+    {
+        try { return File.ReadAllText(_file).StartsWith('1'); }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
+        catch (IOException) { return false; }
+    }
 
-    /// <param name="recovery">Perintah pemulihan yang dijalankan Windows saat masuk berikutnya, untuk keadaan seperti listrik padam.</param>
-    public void Save(bool autoHide, string recovery)
+    public void Save(bool autoHide)
     {
         Directory.CreateDirectory(folder);
-        using (var stream = new FileStream(_file, FileMode.Create))
-        {
-            stream.WriteByte((byte)(autoHide ? '1' : '0'));
-            stream.Flush(true); // sampai ke disk, bukan hanya ke memori
-        }
+        using var stream = new FileStream(_file, FileMode.Create);
+        stream.WriteByte((byte)(autoHide ? '1' : '0'));
+        stream.Flush(true); // sampai ke disk, bukan hanya ke memori
+    }
+
+    /// <summary>Mendaftarkan pemulihan yang dijalankan Windows saat masuk berikutnya, untuk keadaan seperti listrik padam.</summary>
+    /// <remarks>Windows menghapus perintah yang sudah dijalankan, jadi tiap kali dipakai nama yang baru.</remarks>
+    public void Register(string recovery)
+    {
         using var key = Registry.CurrentUser.CreateSubKey(RunOnce);
-        key.SetValue(Name, recovery);
+        string name = $"{Prefix}.{Environment.ProcessId}";
+        key.SetValue(name, recovery);
+        foreach (string old in key.GetValueNames().Where(n => n.StartsWith(Prefix, StringComparison.Ordinal) && n != name)) key.DeleteValue(old, false);
     }
 
     /// <summary>Mengembalikan taskbar seperti semula. Aman dipanggil berulang.</summary>
-    public void Restore()
+    /// <param name="known">Keadaan asli menurut proses ini, bila catatannya hilang.</param>
+    /// <param name="patience">Lama menunggu Explorer yang belum siap.</param>
+    /// <returns>Salah bila taskbarnya belum bisa dikembalikan; catatannya tetap disimpan untuk dicoba lagi.</returns>
+    public bool Restore(bool? known = null, TimeSpan? patience = null)
     {
-        bool autoHide;
-        try { autoHide = File.ReadAllText(_file).StartsWith('1'); }
-        catch (FileNotFoundException) { return; }
-        catch (IOException) { autoHide = false; }
-        for (int i = 0; i < 40 && Taskbar.Windows().Count == 0; i++) Thread.Sleep(500); // Explorer belum siap
-        Taskbar.AutoHide = autoHide;
-        Taskbar.Show(true);
+        if ((Read() ?? known) is not { } autoHide) return true;
+        for (var left = patience ?? TimeSpan.FromSeconds(20); left > TimeSpan.Zero && Taskbar.Windows().Count == 0; left -= TimeSpan.FromSeconds(0.5)) Thread.Sleep(500);
         // Explorer bisa memproses perintah pertama terlambat.
-        for (int i = 0; i < 20 && (!Taskbar.IsVisible || Taskbar.AutoHide != autoHide); i++) { Thread.Sleep(100); Taskbar.AutoHide = autoHide; Taskbar.Show(true); }
-        Delete();
+        for (int i = 0; i < 20; i++)
+        {
+            Taskbar.AutoHide = autoHide;
+            Taskbar.Show(true);
+            if (Taskbar.IsVisible && Taskbar.AutoHide == autoHide) { Delete(); return true; }
+            Thread.Sleep(100);
+        }
+        return false;
     }
 
     private void Delete()
     {
-        try { File.Delete(_file); } catch (IOException) { }
-        using var key = Registry.CurrentUser.OpenSubKey(RunOnce, true);
-        key?.DeleteValue(Name, false);
+        // Terpisah, supaya yang satu tetap dihapus bila yang lain ditolak.
+        Try(() => File.Delete(_file));
+        Try(() =>
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunOnce, true);
+            foreach (string name in key?.GetValueNames().Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)) ?? []) key!.DeleteValue(name, false);
+        });
+
+        static void Try(Action step)
+        {
+            try { step(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+        }
+    }
+
+    /// <summary>Menandai proses ini sebagai yang menyembunyikan taskbar. Tandanya hilang sendiri bila prosesnya berhenti.</summary>
+    /// <returns>Null bila sudah ada Lekuk lain yang menyembunyikannya.</returns>
+    public static EventWaitHandle? Claim()
+    {
+        var mine = new EventWaitHandle(false, EventResetMode.ManualReset, OwnerName, out bool first);
+        if (first) return mine;
+        mine.Dispose();
+        return null;
+    }
+
+    public static bool IsClaimed
+    {
+        get { bool taken = EventWaitHandle.TryOpenExisting(OwnerName, out var other); other?.Dispose(); return taken; }
+    }
+
+    /// <summary>Satu proses pada satu waktu: penjaga lama bisa masih memulihkan saat Lekuk yang baru mulai menyembunyikan.</summary>
+    public static T InTurn<T>(Func<T> work)
+    {
+        using var turn = new Mutex(false, TurnName);
+        bool mine;
+        try { mine = turn.WaitOne(TimeSpan.FromSeconds(30)); }
+        catch (AbandonedMutexException) { mine = true; }
+        try { return work(); }
+        finally { if (mine) turn.ReleaseMutex(); }
     }
 }
 
@@ -113,6 +164,8 @@ public sealed class TaskbarHider(string folder) : IDisposable
     private nint _hook;
     private uint _explorer;
     private Process? _keeper;
+    private EventWaitHandle? _claim;
+    private bool? _original;
 
     public bool IsHidden { get; private set; }
 
@@ -122,22 +175,39 @@ public sealed class TaskbarHider(string folder) : IDisposable
         lock (_lock)
         {
             if (IsHidden) return null;
-            try
-            {
-                // Catatan lama berarti pemulihan sebelumnya belum sempat berjalan; keadaan aslinya jangan ditimpa.
-                if (!_record.Exists) _record.Save(Taskbar.AutoHide, $"\"{Environment.ProcessPath}\" {RecoverMode} \"{folder}\"");
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return T("Keadaan asli taskbar tidak bisa dicatat, jadi taskbar tidak disembunyikan."); }
-            if (!StartKeeper())
-            {
-                _record.Restore();
-                return T("Penjaga taskbar tidak bisa dijalankan, jadi taskbar tidak disembunyikan.");
-            }
-            IsHidden = true;
-            Press();
-            return null;
+            // Saat baru masuk Windows, Explorer bisa lebih lambat daripada Lekuk.
+            for (int i = 0; i < 240 && Taskbar.Windows().Count == 0; i++) Thread.Sleep(500);
+            if (Taskbar.Windows().Count == 0) return T("Taskbar Windows tidak ditemukan.");
+            if ((_claim = TaskbarRecord.Claim()) is null) return T("Taskbar sudah disembunyikan oleh Lekuk lain yang sedang berjalan.");
+            string? problem = TaskbarRecord.InTurn(Hide);
+            if (problem is not null) Unclaim();
+            return problem;
         }
     });
+
+    private string? Hide()
+    {
+        try
+        {
+            // Catatan lama berarti pemulihan sebelumnya belum sempat berjalan; keadaan aslinya jangan ditimpa.
+            _original = _record.Read();
+            if (_original is null) _record.Save((_original = Taskbar.AutoHide).Value);
+            _record.Register($"\"{Environment.ProcessPath}\" {RecoverMode} \"{(folder.EndsWith('\\') ? folder + '\\' : folder)}\""); // garis miring sebelum tanda kutip harus dobel
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            _record.Restore(_original);
+            return T("Keadaan asli taskbar tidak bisa dicatat, jadi taskbar tidak disembunyikan.");
+        }
+        if (!StartKeeper())
+        {
+            _record.Restore(_original);
+            return T("Penjaga taskbar tidak bisa dijalankan, jadi taskbar tidak disembunyikan.");
+        }
+        IsHidden = true;
+        Press();
+        return null;
+    }
 
     public Task ShowAsync() => Task.Run(Show);
 
@@ -145,15 +215,22 @@ public sealed class TaskbarHider(string folder) : IDisposable
     {
         lock (_lock)
         {
-            // Juga memulihkan sisa dari proses sebelumnya yang tidak sempat dibereskan.
-            if (!IsHidden) { _record.Restore(); return; }
+            // Juga memulihkan sisa dari proses sebelumnya yang tidak sempat dibereskan, kecuali Lekuk lain sedang memakainya.
+            if (!IsHidden) { if (!TaskbarRecord.IsClaimed) TaskbarRecord.InTurn(() => _record.Restore()); return; }
             IsHidden = false;
-            _record.Restore();
-            // Penjaganya dihentikan setelah taskbar pulih, bukan sebelumnya.
-            try { _keeper?.Kill(); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            bool restored = TaskbarRecord.InTurn(() => _record.Restore(_original));
+            Unclaim();
+            // Penjaganya dihentikan setelah taskbar pulih. Bila belum bisa, dialah yang melanjutkannya.
+            if (restored) try { _keeper?.Kill(); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
             _keeper?.Dispose();
             _keeper = null;
         }
+    }
+
+    private void Unclaim()
+    {
+        _claim?.Dispose();
+        _claim = null;
     }
 
     private static void Press()
@@ -173,12 +250,11 @@ public sealed class TaskbarHider(string folder) : IDisposable
         uint explorer = Taskbar.ExplorerProcess();
         if (explorer != 0 && explorer != _explorer)
         {
-            bool restarted = _explorer != 0;
             Unhook();
             _explorer = explorer;
             _callback = (_, _, hwnd, obj, _, _, _) => { if (obj == 0 && IsHidden && Taskbar.Windows().Contains(hwnd)) Taskbar.Show(false); };
             _hook = SetWinEventHook(0x8002, 0x8002, 0, _callback, explorer, 0, 0); // EVENT_OBJECT_SHOW
-            if (restarted) Task.Run(() => { lock (_lock) if (IsHidden) Press(); });
+            Task.Run(() => { lock (_lock) if (IsHidden) Press(); });
         }
         else if (Taskbar.IsVisible) Taskbar.Show(false);
     }
@@ -196,7 +272,7 @@ public sealed class TaskbarHider(string folder) : IDisposable
             using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, ReadyName(Environment.ProcessId));
             ready.Reset();
             var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory };
-            foreach (string arg in new[] { WatchMode, Environment.ProcessId.ToString(), folder }) start.ArgumentList.Add(arg);
+            foreach (string arg in new[] { WatchMode, Environment.ProcessId.ToString(), folder, _original == true ? "1" : "0" }) start.ArgumentList.Add(arg);
             _keeper = Process.Start(start);
             if (_keeper is null || !ready.WaitOne(TimeSpan.FromSeconds(8))) return false;
             _keeper.Exited += (_, _) =>
@@ -211,7 +287,8 @@ public sealed class TaskbarHider(string folder) : IDisposable
     }
 
     /// <summary>Isi proses penjaga: menunggu Lekuk berhenti, lalu memulihkan taskbar bila belum pulih.</summary>
-    public static int Watch(int process, string folder)
+    /// <param name="original">Pilihan sembunyi otomatis yang asli, bila catatannya hilang.</param>
+    public static int Watch(int process, string folder, bool? original)
     {
         try
         {
@@ -220,7 +297,13 @@ public sealed class TaskbarHider(string folder) : IDisposable
             main.WaitForExit();
         }
         catch (ArgumentException) { } // sudah berhenti
-        new TaskbarRecord(folder).Restore();
+        var record = new TaskbarRecord(folder);
+        for (int i = 0; i < 90; i++)
+        {
+            // Explorer bisa ikut dihentikan, lalu baru dijalankan lagi beberapa menit kemudian.
+            for (int wait = 0; wait < 20 && Taskbar.Windows().Count == 0; wait++) Thread.Sleep(1000);
+            if (TaskbarRecord.InTurn(() => TaskbarRecord.IsClaimed || record.Restore(original))) break; // Lekuk yang baru sudah mengurusnya, atau sudah pulih
+        }
         return 0;
     }
 
@@ -233,7 +316,7 @@ public sealed class TaskbarHider(string folder) : IDisposable
             if (i >= 20 && Taskbar.Windows().Count > 0) break;
             Thread.Sleep(1000);
         }
-        new TaskbarRecord(folder).Restore();
+        TaskbarRecord.InTurn(() => TaskbarRecord.IsClaimed || new TaskbarRecord(folder).Restore());
         return 0;
     }
 

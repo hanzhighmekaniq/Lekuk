@@ -63,7 +63,7 @@ public sealed class StatusStrip : StackPanel
             case BarItem.Control: Icon(item, () => "\uE9E9", _ => _app.OpenPage(NotchPage.Control)); break;
             case BarItem.Tray: Icon(item, () => "\uE70E", _ => TrayIcons.Open(_app)); break;
             case BarItem.Wifi:
-                Icon(item, () => _app.System.Network switch
+                Icon(item, () => _app.System.FreshNetwork switch
                 {
                     { IsWifi: true, Bars: { } bars } => bars switch { <= 1 => "\uE872", 2 => "\uE873", 3 => "\uE874", _ => "\uE701" },
                     { Online: true } => "\uE839",
@@ -284,7 +284,7 @@ public sealed class StatusStrip : StackPanel
             Text(name, title);
             Make.Show(button, title.Length > 0);
             var top = active == 0 ? [] : AppMenus.Top(active).Where(m => m.Submenu != 0 && !m.IsSeparator).Take(9).ToArray();
-            string look = string.Join('|', top.Select(m => m.Text));
+            string look = string.Join('|', top.Select(m => m.Text + m.Submenu)); // satu jendela bisa mengganti seluruh menunya
             if (shown == (active, look)) return;
             shown = (active, look);
             menus.Children.Clear();
@@ -310,7 +310,10 @@ public sealed class StatusStrip : StackPanel
         return button;
     }
 
-    private static void Fill(Flyout menu, nint window, MenuEntry parent, int position)
+    /// <summary>Windows tidak mengizinkan aplikasi biasa memerintah aplikasi yang berjalan sebagai administrator.</summary>
+    private void Check(bool obeyed) { if (!obeyed) _app.Hud.Show(new("\uE72E", T("Aplikasi ini berjalan sebagai administrator"), Warn: true)); }
+
+    private void Fill(Flyout menu, nint window, MenuEntry parent, int position)
     {
         menu.Items.Clear();
         menu.Title(parent.Text);
@@ -318,7 +321,7 @@ public sealed class StatusStrip : StackPanel
         {
             if (entry.IsSeparator) { menu.Line(); continue; }
             var row = entry.Submenu != 0 ? menu.Item("\uE76C", entry.Text, () => Fill(menu, window, entry, i), true)
-                : menu.Item(entry.IsChecked ? "\uE73E" : "", entry.Text, () => { AppWindows.Activate(window); AppMenus.Run(window, entry.Command); });
+                : menu.Item(entry.IsChecked ? "\uE73E" : "", entry.Text, () => { AppWindows.Activate(window); Check(AppMenus.Run(window, entry.Command)); });
             row.IsEnabled = entry.IsEnabled;
             if (entry.Shortcut.Length > 0) menu.Hint(row, entry.Shortcut);
         }
@@ -342,8 +345,8 @@ public sealed class StatusStrip : StackPanel
         bool maximized = AppWindows.IsMaximized(active);
         menu.Item("\uE921", T("Perkecil"), () => AppWindows.Minimize(active));
         menu.Item(maximized ? "\uE923" : "\uE922", maximized ? T("Kembalikan ukuran") : T("Maksimalkan"), () => AppWindows.Maximize(active));
-        menu.Item("\uE90C", T("Setengah kiri"), () => AppWindows.Snap(active, true));
-        menu.Item("\uE90D", T("Setengah kanan"), () => AppWindows.Snap(active, false));
+        menu.Item("\uE90C", T("Setengah kiri"), () => Task.Run(() => AppWindows.Snap(active, true)));
+        menu.Item("\uE90D", T("Setengah kanan"), () => Task.Run(() => AppWindows.Snap(active, false)));
         bool above = AppWindows.IsTopmost(active);
         menu.Item(above ? "\uE77A" : "\uE718", above ? T("Berhenti selalu di atas") : T("Selalu di atas"), () => AppWindows.SetTopmost(active, !above));
         if (running.Windows.Length > 1)
@@ -352,7 +355,7 @@ public sealed class StatusStrip : StackPanel
             foreach (var w in running.Windows.Take(8)) menu.Item(w.Handle == active ? "\uE73E" : "", w.Title, () => AppWindows.Activate(w.Handle));
         }
         menu.Line();
-        menu.Item("\uE8BB", T("Tutup jendela"), () => AppWindows.Close(active));
+        menu.Item("\uE8BB", T("Tutup jendela"), () => Check(AppWindows.Close(active)));
         menu.OpenBeside(area, _above);
     }
 }

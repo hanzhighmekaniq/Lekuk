@@ -43,6 +43,7 @@ public sealed class WidgetWindow : Window
         _hwnd = new WindowInteropHelper(this).EnsureHandle();
         OverlayWindow.MakeOverlay(_hwnd);
         HwndSource.FromHwnd(_hwnd)!.AddHook(OnMessage);
+        Guard.Keep(this);
         Place();
         UpdateVisibility();
         ApplyLevel();

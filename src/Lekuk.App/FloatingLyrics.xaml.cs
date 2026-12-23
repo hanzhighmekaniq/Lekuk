@@ -24,7 +24,7 @@ public partial class FloatingLyrics : Window
             DragMove();
             _app.Settings.Update(s => (s.FloatingLyricsX, s.FloatingLyricsY) = (Left, Top));
         };
-        SourceInitialized += (_, _) => OverlayWindow.MakeOverlay(Handle);
+        SourceInitialized += (_, _) => { OverlayWindow.MakeOverlay(Handle); Ui.Guard.Keep(this); };
     }
 
     private nint Handle => new WindowInteropHelper(this).Handle;

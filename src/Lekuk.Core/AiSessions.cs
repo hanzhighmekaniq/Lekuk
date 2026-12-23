@@ -118,6 +118,8 @@ public sealed class AiSessions
             case "Notification":
                 if (e.NotificationType == "permission_prompt" && !s.NeedsAttention) s.State = AiState.NeedsPermission;
                 else if (e.NotificationType is "elicitation_dialog" or "elicitation_url_dialog") s.State = AiState.NeedsReply;
+                // Claude sudah lama menunggu pengguna, jadi event berhentinya terlewat, misalnya karena Lekuk baru dibuka.
+                else if (e.NotificationType == "idle_prompt" && s.State == AiState.Working) End(AiState.Done);
                 break;
 
             case "TaskCreated" when e.TaskId is not null: s.CreatedTasks.Add(e.TaskId); break;

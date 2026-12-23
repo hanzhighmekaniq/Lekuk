@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Lekuk.App.Ui;
 using Lekuk.Core;
+using Lekuk.Core.Docking;
 using Lekuk.Core.Chat;
 using Lekuk.Core.Control;
 using Lekuk.Core.Daily;
@@ -55,11 +56,18 @@ public static class Diagnostics
         foreach (var page in app.Settings.Current.Pages) await Page(page, "isi");
         app.Settings.Update(s => s.MusicStyle = MusicStyle.Cassette);
         await Page(NotchPage.Music, "kaset");
+        app.Settings.Update(s => s.MusicStyle = new AppSettings().MusicStyle);
+        app.Media.ShowLyrics(Core.Media.Lyrics.FromPlain(string.Join('\n', Enumerable.Range(1, 14).Select(i => i % 5 == 0 ? "" : $"Baris ke-{i} dari lirik yang tidak punya penanda waktu"))), LyricsState.Found);
+        await Page(NotchPage.Music, "lirik-polos");
+        app.Media.ShowLyrics(SampleData.Lyrics, LyricsState.Found);
+        app.Settings.Update(s => s.MusicStyle = MusicStyle.Cassette);
         app.Settings.Update(s => (s.PrayerStyle, s.WaterStyle) = (PrayerStyle.Ring, WaterStyle.Classic));
         await Page(NotchPage.Prayer, "cincin");
         app.Settings.Update(s => (s.CalendarWeekView, s.ControlSize) = (true, ControlSize.Small));
         await Page(NotchPage.Control, "kecil");
-        app.Settings.Update(s => s.ControlSize = ControlSize.Large);
+        app.Settings.Update(s => s.ControlOpacity = 40);
+        await Page(NotchPage.Control, "tembus");
+        app.Settings.Update(s => (s.ControlSize, s.ControlOpacity) = (ControlSize.Large, 100));
         await Page(NotchPage.Control, "besar");
         Find<Pages.ControlPage>(NotchPage.Control).ShowPower(true);
         await Page(NotchPage.Control, "daya");
@@ -111,6 +119,9 @@ public static class Diagnostics
         ((System.Windows.Controls.RadioButton)Find<Pages.TimerPage>(NotchPage.Timer).FindName("PomodoroTab")).IsChecked = true;
         await Page(NotchPage.Timer, "roda");
         await Page(NotchPage.Shelf, "klasik");
+        foreach (string part in new[] { "Adding", "Missing" }) ((UIElement)Find<Pages.ShelfPage>(NotchPage.Shelf).FindName(part)).Visibility = Visibility.Visible;
+        ((System.Windows.Controls.TextBlock)Find<Pages.ShelfPage>(NotchPage.Shelf).FindName("Missing")).Text = T("Alamat ini tidak ditemukan.");
+        await Page(NotchPage.Shelf, "alamat");
 
         typeof(System.Windows.Controls.Primitives.ButtonBase).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(window.MoreButton, null);
         await Task.Delay(420);
@@ -121,6 +132,11 @@ public static class Diagnostics
         app.Alerts.Show(new(T("Sesi fokus selesai"), T("Jeda {0} menit.", 5), "\uE916") { Actions = [new(T("Mulai"), () => { }), new(T("Nanti"), () => { })] });
         await Task.Delay(500);
         Save(window, "pesan-kartu");
+        window.Controller.ForceClose();
+        await Task.Delay(700);
+        app.Reminders.Ring(app.Reminders.Book.Items[0]);
+        await Task.Delay(900);
+        Save(window, "pesan-pengingat");
         window.Controller.ForceClose();
         await Task.Delay(700);
         app.Settings.Update(s => s.AlertStyle = AlertStyle.Line);
@@ -198,7 +214,34 @@ public static class Diagnostics
             await Task.Delay(250);
             Save(settings, $"atur-{i:00}");
         }
+        if (Wanted("periksa")) File.WriteAllLines(Path.Combine(folder, "periksa.txt"), await CheckAsync());
         settings.Close();
+
+        // Hal yang tidak terlihat di gambar.
+        async Task<List<string>> CheckAsync()
+        {
+            var lines = new List<string>();
+            void Check(string name, bool ok, string detail = "") => lines.Add($"{(ok ? "OK   " : "GAGAL")} {name} {detail}");
+            string[] Labels() => [.. settings.RowLabels];
+            DockItem[] three = [new(DockKind.App, "Satu", "1.exe"), new(DockKind.App, "Dua", "2.exe"), new(DockKind.App, "Tiga", "3.exe")];
+            app.Settings.Update(s => (s.DockSeeded, s.DockItems) = (true, three));
+            settings.Select("Dock");
+            await Task.Delay(250);
+            string before = string.Join(' ', Labels().Where(l => l is "Satu" or "Dua" or "Tiga"));
+            app.Settings.Update(s => s.DockItems = [three[2], three[0]]); // seperti saat ikonnya diseret di Dock
+            await Task.Delay(250);
+            string after = string.Join(' ', Labels().Where(l => l is "Satu" or "Dua" or "Tiga"));
+            Check("daftar di pengaturan mengikuti perubahan dari luar", (before, after) == ("Satu Dua Tiga", "Tiga Satu"), $"{before} -> {after}");
+
+            string notes = Path.Combine(folder, "catatan-galat");
+            Directory.CreateDirectory(notes);
+            int restarts = 0;
+            new ErrorLog(notes).Watch(Application.Current, () => restarts++);
+            _ = Application.Current.Dispatcher.BeginInvoke((Action)(() => throw new InvalidOperationException("galat contoh")));
+            await Task.Delay(300);
+            Check("galat dicatat dan aplikasi tetap berjalan", ErrorLog.FileIn(notes) is { } log && File.ReadAllText(log).Contains("galat contoh") && restarts == 0);
+            return lines;
+        }
 
         async Task LooksAsync()
         {
@@ -438,8 +481,10 @@ internal static class SampleData
             IsPlaying = true, CanSeek = true, CanNext = true, CanPrevious = true,
             Duration = TimeSpan.FromSeconds(245), Position = TimeSpan.FromSeconds(83), PositionAt = DateTimeOffset.Now,
         }, Cover());
-        app.Media.ShowLyrics(Lyrics.FromLrc("[01:10.00]Baris lirik sebelumnya\n[01:20.00]Ini baris yang sedang dinyanyikan\n[02:50.00]Lalu ini baris berikutnya"), LyricsState.Found);
+        app.Media.ShowLyrics(Lyrics, LyricsState.Found);
     }
+
+    public static Core.Media.Lyrics? Lyrics => Core.Media.Lyrics.FromLrc("[01:10.00]Baris lirik sebelumnya\n[01:20.00]Ini baris yang sedang dinyanyikan\n[02:50.00]Lalu ini baris berikutnya");
 
     private static void Daily(AppServices app)
     {

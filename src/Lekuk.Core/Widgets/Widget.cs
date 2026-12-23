@@ -67,6 +67,36 @@ public static class WidgetGrid
         }
     }
 
+    /// <summary>
+    /// Menggeser widget setelah jarak tepinya diubah. Tiap widget mengikuti grid asalnya, dari kiri atau dari kanan;
+    /// yang ditaruh bebas hanya dijaga supaya tidak lebih dekat ke tepi.
+    /// </summary>
+    public static Widget[] Shift(Widget[] widgets, double before, double after, Func<Widget, (double Width, double Height)> area)
+    {
+        var moved = new List<Widget>();
+        var old = widgets.ToDictionary(w => w.Id, w => w.Bounds());
+        foreach (var w in widgets)
+        {
+            var (width, height) = Size(w.Size);
+            var (areaWidth, areaHeight) = area(w);
+            var (x, y) = Place(Axis(w.X, width, areaWidth), Axis(w.Y, height, areaHeight), w.Size, areaWidth, areaHeight, after, false);
+            var others = moved.Where(o => o.Monitor == w.Monitor).ToList();
+            // Kolomnya bisa jadi tidak muat lagi. Yang memang ditumpuk pengguna dibiarkan.
+            if (others.Any(o => o.Bounds().Overlaps(new(x, y, width, height), 0) && !old[o.Id].Overlaps(old[w.Id], 0))) (x, y) = FindFree(others, w.Size, areaWidth, areaHeight, after);
+            moved.Add(w with { X = x, Y = y });
+        }
+        return [.. moved];
+
+        double Axis(double at, double length, double space)
+        {
+            bool first = OnGrid(at - before), last = OnGrid(space - before - length - at);
+            if (first && last) first = at + length / 2 <= space / 2;
+            return first ? at + after - before : last ? at + before - after : at;
+        }
+
+        static bool OnGrid(double distance) => Math.Abs(distance - Math.Round(distance / Cell) * Cell) < 0.6;
+    }
+
     /// <summary>Tempat kosong pertama, dari kanan atas ke bawah lalu ke kiri; ikon desktop biasanya di kiri.</summary>
     public static (double X, double Y) FindFree(IEnumerable<Widget> others, WidgetSize size, double areaWidth, double areaHeight, double margin)
     {

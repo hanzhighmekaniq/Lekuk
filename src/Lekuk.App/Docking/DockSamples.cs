@@ -40,6 +40,13 @@ internal static class DockSamples
         await Shot("dock-polos", s => (s.DockMaterial, s.DockOpacity, s.DockCorner, s.DockSize) = (DockMaterial.Flat, 90, 10, 36));
         await Shot("dock-kiri-besar", s => (s.DockPlace, s.DockSize, s.DockMagnify) = (DockPlace.Left, 56, 170), 260);
         await Shot("dock-taskbar", s => (s.DockLayout, s.DockSize, s.DockPlace) = (DockLayout.Taskbar, 36, DockPlace.Center));
+        await Shot("dock-sistem", s => (s.DockSystem, s.DockFade) = (DockSystem.Always, 60));
+        await Shot("dock-sistem-kanan", s => (s.DockSystem, s.DockPlace, s.DockTray) = (DockSystem.Always, DockPlace.Right, false), 1500);
+        var usual = app.Settings.Current.DockItems;
+        DockItem[] many = [new(DockKind.Start), .. Enumerable.Range(0, 34).Select(i => Pin(i) with { Name = $"Aplikasi {i + 1}", Target = @"C:\contoh\" + i + ".exe" })];
+        await Shot("dock-penuh", s => (s.DockItems, s.DockSize, s.DockLabels, s.DockSystem) = (many, 56, true, DockSystem.Always));
+        await Shot("dock-penuh-taskbar", s => (s.DockItems, s.DockLayout, s.DockSize) = (many, DockLayout.Taskbar, 48));
+        app.Settings.Update(s => s.DockItems = usual);
 
         if (wanted("dock-periksa")) System.IO.File.WriteAllLines(System.IO.Path.Combine(app.Folder, "dock-periksa.txt"), await CheckAsync());
         await Bar("dock-bar-kaca", _ => { });
@@ -134,9 +141,70 @@ internal static class DockSamples
             window.PointerMove(spot, false);
             for (int i = 0; i < 20; i++) { await Task.Delay(16); seen.Add(window.InputHitTest(spot) is DependencyObject d ? Up(d) : null); }
             Check("ikon di bawah mouse tetap sama saat membesar", seen.Count == 1 && seen.First() == aim, $"{seen.Count} ikon");
+            void Change(Action<AppSettings> change) { app.Settings.Update(change); window.Apply(); } // jendela contoh ini tidak diurus DockHost
+            // Ikon sistem di ujung Dock tetap tombol biasa; klik pada ikon aplikasi ditangani Dock.
+            Change(s => (s.DockItems, s.DockSystem) = (keep, DockSystem.Always));
+            await Task.Delay(400);
+            bool Taken(DependencyObject? on)
+            {
+                var press = new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseDownEvent };
+                (on as UIElement)?.RaiseEvent(press);
+                return press.Handled;
+            }
+            var system = Down<StatusStrip>(window).SelectMany(Down<Button>).ToList();
+            Check("ikon sistem di Dock menerima klik", system.Count > 4 && system.All(b => !Taken(b)) && Taken(Tile(t => t.Kind == DockKind.Trash)), $"{system.Count} tombol");
+            Change(s => s.DockSystem = DockSystem.Wide);
+
+            // Dua pemisah punya kunci yang sama; keduanya harus memegang ikonnya sendiri setelah isi lain berubah.
+            Change(s => s.DockItems = DockItem.Separate(s.DockItems, 3));
+            await Task.Delay(300);
+            var lines2 = window.Tiles.Where(t => t.Kind == DockKind.Separator).ToList();
+            Change(s => s.DockItems = [.. s.DockItems.Where(i => i.Kind != DockKind.Notes)]);
+            await Task.Delay(300);
+            Check("dua pemisah tidak dibuat ulang", lines2.Count == 2 && lines2.SequenceEqual(window.Tiles.Where(t => t.Kind == DockKind.Separator)), $"{lines2.Count} pemisah");
+
+            // Isi lain hilang selagi satu ikon diseret.
+            var held = Tile(t => t.Kind == DockKind.Trash);
+            window.PointerDown(held, Middle(held));
+            for (int i = 1; i <= 4; i++) { window.PointerMove(Middle(held) + new Vector(-6 * i, 0), true); await Task.Delay(16); }
+            Change(s => s.DockItems = [s.DockItems[0], s.DockItems.First(i => i.Kind == DockKind.Trash)]);
+            for (int i = 1; i <= 4; i++) { window.PointerMove(new(700 + i * 6, window.ActualHeight - 34), true); await Task.Delay(16); }
+            window.PointerUp(null, System.Windows.Input.ModifierKeys.None);
+            await Task.Delay(200);
+            Check("isi berkurang selagi diseret", app.Settings.Current.DockItems.Any(i => i.Kind == DockKind.Trash), Order());
+
+            // Melepas, mengubah hal lain, lalu mengembalikan: perubahan di antaranya tetap ada.
+            Change(s => s.DockItems = keep);
+            Alert? told = null;
+            void Hear(Alert a) => told = a;
+            app.Alerts.Raised += Hear;
+            var gone = app.Settings.Current.DockItems.First(i => i.Target == known[1].Target);
+            int place = Array.IndexOf(app.Settings.Current.DockItems, gone);
+            host.Actions.Unpin(gone);
+            app.Alerts.Raised -= Hear;
+            Change(s => s.DockItems = [.. s.DockItems.Where(i => i.Kind != DockKind.Downloads)]);
+            told?.Actions[0].Run();
+            var after = app.Settings.Current.DockItems;
+            Check("mengembalikan isi tidak membatalkan perubahan lain", after[place].Target == gone.Target && after.All(i => i.Kind != DockKind.Downloads), Order());
+            host.Actions.Pin(known[1]);
+            Check("menyematkan dua kali tidak menggandakan", app.Settings.Current.DockItems.Length == after.Length);
+            Change(s => s.DockItems = [.. Enumerable.Range(0, DockItem.Most).Select(i => new DockItem(DockKind.App, $"{i}", $@"C:\contoh\{i}.exe"))]);
+            host.Actions.Pin(known[1]);
+            Check("Dock yang penuh tidak membuang isi lain", app.Settings.Current.DockItems.Length == DockItem.Most && app.Settings.Current.DockItems[^1].Name == $"{DockItem.Most - 1}");
+            await Task.Delay(300);
             window.Close();
             app.Settings.Update(s => s.DockItems = keep);
             return lines;
+
+            static IEnumerable<TPart> Down<TPart>(DependencyObject root) where TPart : DependencyObject
+            {
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+                {
+                    var child = VisualTreeHelper.GetChild(root, i);
+                    if (child is TPart part) yield return part;
+                    foreach (var deeper in Down<TPart>(child)) yield return deeper;
+                }
+            }
 
             static DockTile? Up(DependencyObject d) { while (d is not null and not DockTile) d = VisualTreeHelper.GetParent(d); return d as DockTile; }
         }
@@ -188,6 +256,7 @@ internal static class DockSamples
             var before = new AppSettings();
             app.Settings.Update(s => (s.DockBorder, s.DockOpacity, s.DockBlur, s.DockLabels, s.DockSize, s.DockSpacing, s.DockMaterial, s.DockCorner, s.DockPlace, s.DockMagnify, s.DockLayout) =
                 (before.DockBorder, before.DockOpacity, before.DockBlur, before.DockLabels, before.DockSize, before.DockSpacing, before.DockMaterial, before.DockCorner, before.DockPlace, before.DockMagnify, before.DockLayout));
+            app.Settings.Update(s => (s.DockSystem, s.DockTray, s.DockFade) = (before.DockSystem, before.DockTray, before.DockFade));
         }
     }
 }

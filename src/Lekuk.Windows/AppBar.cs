@@ -19,7 +19,9 @@ public sealed class AppBar(nint hwnd)
     {
         if (_added && !again && _asked == (top, monitor, thickness)) return _granted;
         var data = new APPBARDATA { Size = Marshal.SizeOf<APPBARDATA>(), Window = hwnd, Callback = (uint)Message, Edge = top ? 1u : 3u };
-        if (!_added) _added = SHAppBarMessage(0, ref data) != 0;
+        // Windows juga menjawab gagal bila jendelanya masih terdaftar, misalnya setelah skala layar berubah. Keduanya berarti tempatnya harus dilepas nanti.
+        if (!_added) SHAppBarMessage(0, ref data);
+        _added = true;
         (data.Left, data.Top, data.Right, data.Bottom) = (monitor.Left, monitor.Top, monitor.Left + monitor.Width, monitor.Top + monitor.Height);
         if (top) data.Bottom = data.Top + thickness; else data.Top = data.Bottom - thickness;
         SHAppBarMessage(2, ref data);

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace Lekuk.Windows;
@@ -9,7 +10,7 @@ namespace Lekuk.Windows;
 public sealed record ShortcutFile(string Name, string Path, string Id, string Target, string Arguments);
 
 /// <summary>Membaca pintasan .lnk, termasuk yang tersemat di taskbar.</summary>
-public static class ShortcutFiles
+public static partial class ShortcutFiles
 {
     private static readonly Guid AppModel = new("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), Link = new("B9B4B3FC-2B51-4A42-B5D8-324146AFCF25"), LinkArguments = new("436F2667-14E2-4FEB-B30A-146C53B5B674");
 
@@ -22,23 +23,23 @@ public static class ShortcutFiles
         finally { Marshal.ReleaseComObject(item); }
     }
 
-    /// <summary>Aplikasi yang tersemat di taskbar, dengan urutan yang sama seperti di sana.</summary>
+    /// <summary>Aplikasi yang tersemat di taskbar, dengan urutan yang sama seperti di sana. Aplikasi Microsoft Store tidak punya berkas, hanya Id.</summary>
     public static ShortcutFile[] Pinned()
     {
         string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
         if (!Directory.Exists(folder)) return [];
         // Folder itu tidak menyimpan urutan. Urutannya ada di registry sebagai deretan nama berkas.
-        string order = "";
+        string even = "", odd = "";
         using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Taskband"))
-            if (key?.GetValue("Favorites") is byte[] { Length: > 0 } data) order = Encoding.Unicode.GetString(data) + "\n" + Encoding.Unicode.GetString(data, 1, (data.Length - 1) / 2 * 2);
-        int Place(string file)
-        {
-            int at = order.IndexOf(Path.GetFileName(file), StringComparison.OrdinalIgnoreCase), half = order.IndexOf('\n');
-            // Nama yang jatuh di alamat ganjil terbaca di belahan kedua.
-            return at < 0 ? int.MaxValue : at > half ? at - half - 1 : at;
-        }
-        return [.. Directory.GetFiles(folder, "*.lnk").OrderBy(Place).ThenBy(f => f, StringComparer.CurrentCultureIgnoreCase).Select(Read)];
+            // Teks di alamat ganjil baru terbaca bila mulainya digeser satu byte.
+            if (key?.GetValue("Favorites") is byte[] { Length: > 1 } data) (even, odd) = (Encoding.Unicode.GetString(data, 0, data.Length / 2 * 2), Encoding.Unicode.GetString(data, 1, (data.Length - 1) / 2 * 2));
+        int Place(string text) => new[] { even, odd }.Select(half => half.IndexOf(text, StringComparison.OrdinalIgnoreCase)).Where(at => at >= 0).DefaultIfEmpty(int.MaxValue).Min();
+        var store = new[] { even, odd }.SelectMany(half => StoreId().Matches(half)).Select(m => m.Value).Distinct(StringComparer.OrdinalIgnoreCase).Select(id => (At: Place(id), Item: new ShortcutFile("", "", id, "", "")));
+        return [.. Directory.GetFiles(folder, "*.lnk").Select(f => (At: Place(Path.GetFileName(f)), Item: Read(f))).Concat(store).OrderBy(p => p.At).ThenBy(p => p.Item.Name, StringComparer.CurrentCultureIgnoreCase).Select(p => p.Item)];
     }
+
+    // Nama paket, 13 huruf penerbit, lalu nama aplikasi di dalam paketnya.
+    [GeneratedRegex(@"[A-Za-z0-9.\-]{3,}_[a-hjkmnp-tv-z0-9]{13}![A-Za-z0-9._\-]+")] private static partial Regex StoreId();
 
     private static string Text(IShellItem2 item, Guid id, int number)
     {

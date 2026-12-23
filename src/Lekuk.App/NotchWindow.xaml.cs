@@ -45,6 +45,8 @@ public partial class NotchWindow : Window
     private readonly Queue<Alert> _alerts = new();
     private readonly DispatcherTimer _alertTimer = new();
     private Alert? _alert;
+    /// <summary>Peringatan sebagai kartu yang menggantikan halaman; yang punya halaman sendiri tampil di sana.</summary>
+    private bool HasCard => _alert is { Page: null };
 
     /// <summary>Digambar di luar layar, untuk pemeriksa tampilan: pengguna tidak terganggu dan layar penuh tidak menyembunyikannya.</summary>
     internal bool IsOffscreen { get; init; }
@@ -121,6 +123,7 @@ public partial class NotchWindow : Window
         base.OnSourceInitialized(e);
         _hwnd = new WindowInteropHelper(this).Handle;
         OverlayWindow.MakeOverlay(_hwnd);
+        Guard.Keep(this, CloseNotch);
         Place();
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
     }
@@ -165,7 +168,7 @@ public partial class NotchWindow : Window
         var at = spot.TranslatePoint(default, Normal);
         (Spotlight.Width, Spotlight.Height, Spotlight.Margin) = (spot.ActualWidth + 8, spot.ActualHeight + 8, new Thickness(at.X - 4, at.Y - 4, 0, 0));
         Spotlight.Show(true);
-        if (SystemParameters.ClientAreaAnimation) Spotlight.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(620)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3), FillBehavior = FillBehavior.Stop });
+        if (Motion.IsOn) Spotlight.Play(OpacityProperty, new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(620)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3), FillBehavior = FillBehavior.Stop });
     }
 
     internal void EndTour()
@@ -194,6 +197,7 @@ public partial class NotchWindow : Window
 
     public void SelectPage(NotchPage page)
     {
+        if (_alert is { Page: { } ringing } && ringing != page) CloseAlert();
         _guest = page;
         ShowPage(page);
         _view?.OnSelected();
@@ -313,10 +317,13 @@ public partial class NotchWindow : Window
     {
         var s = _app.Settings.Current;
         var scene = Scene ?? (IsOffscreen ? default : new(_app.IsFullscreen, _app.IsFullscreenBrowser, _split, false));
-        bool glancing = _glancer.Update(DateTime.Now, NotchRules.GlanceEvery(s, NotchRules.Look(s, scene)));
+        var still = NotchRules.Look(s, scene);
+        bool before = _glancer.IsGlancing, glancing = _glancer.Update(DateTime.Now, NotchRules.GlanceEvery(s, still));
+        // Notch biasa sudah memperlihatkan semua isinya, jadi yang diintip halaman pertamanya.
+        if (glancing && !before && still == ClosedLook.Full) Peek(_navPages[0], NotchRules.GlanceTime);
         var look = NotchRules.Look(s, scene with { Glancing = glancing || scene.Glancing });
         if (look == _look) return;
-        var before = _look;
+        bool wasHidden = _look == ClosedLook.Hidden;
         _look = look;
         TakeVolumeKeys();
         if (look == ClosedLook.Hidden)
@@ -326,7 +333,7 @@ public partial class NotchWindow : Window
             Hide();
             return;
         }
-        if (before == ClosedLook.Hidden) { if (!IsVisible) Show(); Place(); }
+        if (wasHidden) { if (!IsVisible) Show(); Place(); }
         UpdateIdle();
         Fade(Idle, 0, _hudShown ? 0 : 1);
     }
@@ -439,13 +446,12 @@ public partial class NotchWindow : Window
             }
             _view = next;
             next.Visibility = Visibility.Visible;
-            if (Controller.IsOpen && SystemParameters.ClientAreaAnimation)
-                next.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
+            if (Controller.IsOpen) next.Play(OpacityProperty, 1, 180, from: 0);
         }
         _page = id;
         PageTitle.Text = T(PageCatalog.Get(id).Title);
         foreach (RadioButton tab in Nav.Children) tab.IsChecked = (NotchPage)tab.Tag == id;
-        next.SetShown(Controller.IsOpen && _alert is null);
+        next.SetShown(Controller.IsOpen && !HasCard);
         next.Refresh();
         Resize();
     }
@@ -458,7 +464,7 @@ public partial class NotchWindow : Window
         ShowNav();
         AllPages.Show(show);
         PageHost.Show(!show);
-        _view?.SetShown(!show && Controller.IsOpen && _alert is null);
+        _view?.SetShown(!show && Controller.IsOpen && !HasCard);
         if (!show) { Resize(); return; }
         AllPages.Children.Clear();
         foreach (var id in _navPages)
@@ -489,7 +495,7 @@ public partial class NotchWindow : Window
 
     private void Resize()
     {
-        var size = _alert is not null || _restoreAfterAlert ? AlertCard.PageSize
+        var size = HasCard || _restoreAfterAlert ? AlertCard.PageSize
             : _showAll ? new Size(560, 78 + 74 * ((_navPages.Length + 5) / 6)) : _view!.PageSize;
         Nav.Measure(new Size(double.PositiveInfinity, 40));
         MoreButton.Show(_showAll || Nav.DesiredSize.Width > size.Width - 40 - 8 - 2 * 34);
@@ -503,19 +509,8 @@ public partial class NotchWindow : Window
         OnGeometry();
     }
 
-    private void Animate(DependencyProperty property, double to, double milliseconds, IEasingFunction? easing = null, Action? done = null)
-    {
-        var animation = new DoubleAnimation
-        {
-            // Tanpa From: arah bisa berbalik di tengah jalan tanpa lompatan.
-            To = to,
-            Duration = SystemParameters.ClientAreaAnimation ? TimeSpan.FromMilliseconds(milliseconds * (_app.Settings.Current.FastAnimation ? 0.55 : 1)) : TimeSpan.Zero,
-            EasingFunction = easing ?? Smooth,
-        };
-        Timeline.SetDesiredFrameRate(animation, EffectiveFps);
-        if (done is not null) animation.Completed += (_, _) => done();
-        Shape.BeginAnimation(property, animation);
-    }
+    private void Animate(DependencyProperty property, double to, double milliseconds, IEasingFunction? easing = null, Action? done = null) =>
+        Shape.Play(property, to, milliseconds, easing ?? Smooth, done: done);
 
     private void OnAlert(Alert alert)
     {
@@ -530,12 +525,24 @@ public partial class NotchWindow : Window
         _alert = alert;
         _restoreAfterAlert = false;
         EndTyping(true);
-        _view?.SetShown(false);
-        AlertCard.Show(alert, _app.Settings.Current.AlertStyle, FinishAlert);
-        Normal.Visibility = Visibility.Collapsed;
-        Controller.Peek(_time.Elapsed, TimeSpan.FromMinutes(1));
-        Controller.SetHeld(true, _time.Elapsed);
-        Resize();
+        if (alert.Page is { } page)
+        {
+            ShowNormal();
+            Controller.Peek(_time.Elapsed, TimeSpan.FromMinutes(1));
+            Controller.SetHeld(true, _time.Elapsed);
+            _guest = page; // juga bila halamannya sedang tidak dipakai
+            ShowPage(page);
+            _view!.Announce(alert, FinishAlert);
+        }
+        else
+        {
+            _view?.SetShown(false);
+            AlertCard.Show(alert, _app.Settings.Current.AlertStyle, FinishAlert);
+            Normal.Visibility = Visibility.Collapsed;
+            Controller.Peek(_time.Elapsed, TimeSpan.FromMinutes(1));
+            Controller.SetHeld(true, _time.Elapsed);
+            Resize();
+        }
         _alertTimer.Interval = TimeSpan.FromSeconds(_app.Settings.Current.AlertDuration switch
         { AlertDuration.Short => 4, AlertDuration.Long => 15, _ => 8 } * (alert.Persistent ? 4 : 1));
         _alertTimer.Start();
@@ -565,10 +572,12 @@ public partial class NotchWindow : Window
 
     private void CloseAlert()
     {
+        var closed = _alert;
         _alert = null;
         _alertTimer.Stop();
         _app.Alerts.Finished();
-        _restoreAfterAlert = true;
+        if (closed?.Page is { } page) View(page).Announce(null, FinishAlert);
+        else _restoreAfterAlert = true;
         Controller.SetHeld(_heldByPage, _time.Elapsed);
     }
 
@@ -680,6 +689,11 @@ public partial class NotchWindow : Window
         e.Handled = true;
         if (_showAll) { ShowAll(false); return; }
         if (_view?.OnEscape() == true) return;
+        CloseNotch();
+    }
+
+    private void CloseNotch()
+    {
         EndTyping(true);
         Controller.ForceClose();
         UpdatePin();

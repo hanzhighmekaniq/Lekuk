@@ -53,25 +53,43 @@ public static class DisplayInfo
         return EnumDisplaySettings(device, -1, ref mode) ? (int)mode.dmDisplayFrequency : 0;
     }
 
-    /// <summary>Benar bila jendela aktif aplikasi lain menutupi seluruh monitor.</summary>
-    public static bool IsFullscreenAppActive(MonitorBounds monitor)
+    /// <summary>Jendela aplikasi lain yang menutupi seluruh monitor ini, juga saat pengguna sedang memakai monitor lain; 0 bila tidak ada.</summary>
+    public static nint FullscreenWindow(MonitorBounds monitor)
     {
-        nint hwnd = GetForegroundWindow();
-        if (hwnd == 0 || hwnd == GetShellWindow()) return false;
+        nint front = GetForegroundWindow(), found = 0;
+        if (IsApp(front) && Covers(front, monitor)) return front;
+        // Jendela aktifnya di monitor lain atau hanya panel kecil: yang menentukan adalah aplikasi terdepan di monitor ini.
+        EnumWindows((hwnd, _) =>
+        {
+            if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || !Touches(hwnd, monitor) || !IsApp(hwnd)) return true;
+            const long ToolWindow = 0x80, NoActivate = 0x08000000, Transparent = 0x20, Topmost = 0x8;
+            long style = GetWindowLongPtr(hwnd, -20);
+            if ((style & (ToolWindow | NoActivate | Transparent)) != 0 || DwmGetWindowAttribute(hwnd, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return true;
+            if (Covers(hwnd, monitor)) found = hwnd;
+            else if ((style & Topmost) != 0) return true; // panel kecil yang selalu di atas
+            return false;
+        }, 0);
+        return found;
+    }
 
+    /// <summary>Aplikasi yang sedang dipakai memenuhi monitornya, di monitor mana pun.</summary>
+    public static bool IsForegroundFullscreen() => GetForegroundWindow() is var front && IsApp(front) && All().Any(m => Covers(front, m));
+
+    private static bool IsApp(nint hwnd)
+    {
+        if (hwnd == 0 || hwnd == GetShellWindow()) return false;
         GetWindowThreadProcessId(hwnd, out uint pid);
         if (pid == Environment.ProcessId) return false;
-
         var name = new char[64];
         int length = GetClassName(hwnd, name, name.Length);
-        if (new string(name, 0, length) is "WorkerW" or "Progman") return false;
-
-        if (!GetWindowRect(hwnd, out RECT r)) return false;
-        return r.Left <= monitor.Left && r.Top <= monitor.Top
-            && r.Right >= monitor.Left + monitor.Width
-            && r.Bottom >= monitor.Top + monitor.Height
-            && !IsMaximizedWithCaption(hwnd);
+        return new string(name, 0, length) is not ("WorkerW" or "Progman" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd");
     }
+
+    private static bool Covers(nint hwnd, MonitorBounds m) => GetWindowRect(hwnd, out RECT r)
+        && r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Left + m.Width && r.Bottom >= m.Top + m.Height && !IsMaximizedWithCaption(hwnd);
+
+    private static bool Touches(nint hwnd, MonitorBounds m) => GetWindowRect(hwnd, out RECT r)
+        && r.Left < m.Left + m.Width && r.Right > m.Left && r.Top < m.Top + m.Height && r.Bottom > m.Top && r.Right > r.Left && r.Bottom > r.Top;
 
     // Jendela maksimal biasa bisa menutupi monitor saat taskbar auto-hide.
     private static bool IsMaximizedWithCaption(nint hwnd)
@@ -122,6 +140,11 @@ public static class DisplayInfo
     }
 
     [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(nint monitor, int type, out uint x, out uint y);
+    private delegate bool WindowProc(nint hwnd, nint data);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(WindowProc proc, nint data);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint hwnd);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out int value, int size);
     private delegate bool MonitorProc(nint monitor, nint dc, nint rect, nint data);
     [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(nint dc, nint clip, MonitorProc proc, nint data);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT at);

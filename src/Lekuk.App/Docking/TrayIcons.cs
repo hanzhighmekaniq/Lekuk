@@ -27,7 +27,7 @@ public static class TrayIcons
                 if (button.TryGetCurrentPattern(TogglePattern.Pattern, out object toggle)) { ((TogglePattern)toggle).Toggle(); return true; }
             }
         }
-        catch (Exception ex) when (ex is ElementNotAvailableException or System.Runtime.InteropServices.COMException or InvalidOperationException) { }
+        catch (Exception ex) when (ex is ElementNotAvailableException or System.Runtime.InteropServices.COMException or InvalidOperationException or TimeoutException) { } // Explorer sedang sibuk
         return false;
     }
 }

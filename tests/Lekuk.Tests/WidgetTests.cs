@@ -36,6 +36,21 @@ public sealed class WidgetTests
     }
 
     [Fact]
+    public void Changing_the_margin_moves_each_widget_with_its_own_edge()
+    {
+        // Kiri atas, kanan atas, dan yang ditaruh bebas di tengah.
+        Widget[] all = [New(M, M, id: "kiri"), New(W - M - 168, M, id: "kanan"), New(701.5, 333, id: "bebas")];
+        var moved = WidgetGrid.Shift(all, M, 40, _ => (W, H));
+        Assert.Equal([(40, 40), (W - 40 - 168, 40), (701.5, 333)], moved.Select(w => (w.X, w.Y)));
+        Assert.Equal(all, WidgetGrid.Shift(moved, 40, M, _ => (W, H))); // dan kembali tepat ke tempat semula
+
+        // Satu kolom penuh tidak muat lagi dengan jarak yang lebih besar; tidak ada yang bertumpuk.
+        var column = Enumerable.Range(0, 4).Select(i => New(M, M + i * 176, id: $"{i}")).ToArray();
+        var tight = WidgetGrid.Shift(column, M, 60, _ => (W, 4 * 176 + M));
+        for (int i = 0; i < 4; i++) for (int j = 0; j < i; j++) Assert.False(tight[i].Bounds().Overlaps(tight[j].Bounds(), 0));
+    }
+
+    [Fact]
     public void New_widgets_fill_free_space_from_the_top_right()
     {
         var placed = new List<Widget>();

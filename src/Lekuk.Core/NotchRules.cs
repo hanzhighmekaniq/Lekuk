@@ -33,7 +33,7 @@ public static class NotchRules
     }
 
     /// <summary>Jarak antar intipan untuk bentuk ini; 0 berarti tidak mengintip.</summary>
-    public static int GlanceEvery(AppSettings s, ClosedLook look) => look switch { ClosedLook.Minimal => s.PeekMinutes, ClosedLook.Thin => s.GlanceMinutes, _ => 0 };
+    public static int GlanceEvery(AppSettings s, ClosedLook look) => look switch { ClosedLook.Hidden => 0, ClosedLook.Thin => s.GlanceMinutes, _ => s.PeekMinutes };
 
     /// <summary>Skala dalam persen; 0 memilih sendiri menurut lebar layar setelah skala Windows.</summary>
     public static int Scale(int percent, double screenWidth) => percent > 0 ? percent : screenWidth switch { >= 3000 => 150, >= 2400 => 130, >= 1900 => 115, _ => 100 };

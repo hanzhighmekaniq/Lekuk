@@ -59,7 +59,8 @@ public sealed class DockHost : IDisposable
             RunningApp? mine = null;
             foreach (var one in item.Kind == DockKind.Group ? item.Items : [item])
             {
-                if (free.Find(r => Running.Match.Is(one, r.App)) is not { } found) continue;
+                // Aplikasi yang tersemat dua kali, misalnya juga di dalam grup, tampak berjalan di kedua tempatnya.
+                if (Running.Apps.FirstOrDefault(r => Running.Match.Is(one, r.App)) is not { } found) continue;
                 free.Remove(found);
                 mine = mine is null ? found : mine with { Windows = [.. mine.Windows, .. found.Windows] };
             }
@@ -97,7 +98,7 @@ public sealed class DockHost : IDisposable
 
     private static string Look(AppSettings s) => string.Join('|',
         s.Theme, s.Accent, s.StartLogo, s.StartImage, s.DockTheme, s.DockMaterial, s.DockBlur, s.DockOpacity, s.DockBorder, s.DockCorner, s.DockSize, s.DockMagnify, s.DockSpacing, s.DockMargin,
-        s.DockLayout, s.DockPlace, s.DockSpace, s.DockHiding, s.DockRunning, s.DockLabels, s.DockStatus, s.DockIconFolder, s.DockHideTaskbar);
+        s.DockLayout, s.DockPlace, s.DockSpace, s.DockHiding, s.DockRunning, s.DockLabels, s.DockSystem, s.DockTray, s.DockFade, s.DockIconFolder, s.DockHideTaskbar);
 
     private void Arrange()
     {
@@ -158,7 +159,7 @@ public sealed class DockHost : IDisposable
             var apps = await _app.Apps.GetAsync();
             var match = new AppMatch(apps.Select(a => new KnownApp(a.Name, a.Target, a.Path)));
             var pinned = await StaTask.Run(ShortcutFiles.Pinned);
-            var items = pinned.Select(p => match.Pin(p.Name, p.Path, p.Id, p.Target));
+            var items = pinned.Select(p => Actions.Keep(p, match)).ToArray();
             _app.Settings.Update(s =>
             {
                 s.DockSeeded = true;

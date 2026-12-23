@@ -13,7 +13,7 @@ public sealed class SystemService : IDisposable
     private readonly DispatcherTimer _networkSettle = new() { Interval = TimeSpan.FromSeconds(1.5) };
     private VolumeKeyHook? _keys;
     private bool _audioReady, _started;
-    private long _ownVolumeUntil, _ownLightUntil;
+    private long _ownVolumeUntil, _ownLightUntil, _signalAt;
     private RadioStates _beforeAirplane = new(null, null);
 
     public SystemService()
@@ -28,6 +28,16 @@ public sealed class SystemService : IDisposable
     public AudioState Audio { get; private set; } = new();
     public int? Brightness { get; private set; }
     public NetworkState Network { get; private set; } = new(false, "", false, null);
+
+    /// <summary>Kekuatan sinyal tidak dikabarkan Windows, jadi dibaca ulang tiap beberapa detik selama ada yang menampilkannya.</summary>
+    public NetworkState FreshNetwork
+    {
+        get
+        {
+            if (Network.IsWifi && Environment.TickCount64 > _signalAt + 10_000) { _signalAt = Environment.TickCount64; ReadSignal(); }
+            return Network;
+        }
+    }
     public RadioStates Radios { get; private set; } = new(null, null);
     public bool? Hotspot { get; private set; }
     public bool IsLight { get; private set; } = WindowsTheme.AppsUseLight();
@@ -117,6 +127,16 @@ public sealed class SystemService : IDisposable
             if (key == VolumeKeyHook.VolumeKey.Mute) _audio.ToggleMute();
             else _audio.Step(key == VolumeKeyHook.VolumeKey.Up);
         }) : null;
+    }
+
+    private async void ReadSignal()
+    {
+        if (!_started) return;
+        var now = await Task.Run(Connections.Read);
+        // Perubahan jaringannya sendiri tetap lewat jalur biasa, yang menunggu sampai tenang.
+        if (now.Name != Network.Name || now.Online != Network.Online || now.Bars == Network.Bars) return;
+        Network = now;
+        Changed?.Invoke();
     }
 
     public async Task RefreshAsync()

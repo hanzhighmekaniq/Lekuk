@@ -100,6 +100,7 @@ public partial class SettingsWindow
         Header("Tentang");
         Row(T("Lekuk {0}", typeof(SettingsWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]), new TextBlock(), Rows);
         Action("Pengaturan, tugas, dan catatan tersimpan di folder ini", "Buka folder", () => Shell.Open(_app.Folder));
+        if (ErrorLog.FileIn(_app.Folder) is { } errors) Action("Catatan galat, hanya tersimpan di komputer ini", "Buka", () => Shell.Open(errors));
         string licenses = Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt");
         if (File.Exists(licenses)) Action("Lisensi komponen yang dipakai", "Buka", () => Shell.Open(licenses));
 
