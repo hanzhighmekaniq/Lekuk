@@ -29,5 +29,8 @@ public abstract class PageView(AppServices app) : UserControl
     protected virtual void OnShown() { }
     protected virtual void OnHidden() { }
 
+    /// <returns>Benar bila Esc sudah dipakai halaman, misalnya untuk membatalkan perubahan.</returns>
+    public virtual bool OnEscape() => false;
+
     protected void RequestResize() => ResizeRequested?.Invoke();
 }

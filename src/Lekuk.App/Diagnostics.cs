@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Lekuk.App.Ui;
 using Lekuk.Core;
+using Lekuk.Core.Daily;
 using Lekuk.Core.Media;
 
 namespace Lekuk.App;
@@ -49,6 +50,9 @@ public static class Diagnostics
         foreach (var page in app.Settings.Current.Pages) await Page(page, "isi");
         app.Settings.Update(s => s.MusicStyle = MusicStyle.Cassette);
         await Page(NotchPage.Music, "kaset");
+        app.Settings.Update(s => (s.PrayerStyle, s.WaterStyle) = (PrayerStyle.Ring, WaterStyle.Classic));
+        await Page(NotchPage.Prayer, "cincin");
+        await Page(NotchPage.Water, "klasik");
         app.Settings.Update(s => (s.HomeWide, s.Shortcuts) = (true, [.. s.Shortcuts, new("Notepad", Path.Combine(Environment.SystemDirectory, "notepad.exe"))]));
         await Page(NotchPage.Home, "lebar");
 
@@ -65,6 +69,10 @@ public static class Diagnostics
         await Page(NotchPage.Timer, "roda");
         await Page(NotchPage.Shelf, "klasik");
 
+        typeof(System.Windows.Controls.Primitives.ButtonBase).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(window.MoreButton, null);
+        await Task.Delay(420);
+        Save(window, "hal-99-semua");
+        window.SelectPage(NotchPage.Home);
         app.Alerts.Show(new(T("Sesi fokus selesai"), T("Jeda {0} menit.", 5), "\uE916") { Actions = [new(T("Mulai"), () => { }), new(T("Nanti"), () => { })] });
         await Task.Delay(500);
         Save(window, "pesan-kartu");
@@ -197,6 +205,7 @@ internal static class SampleData
     {
         Ai(app.Ai);
         var now = DateTimeOffset.Now;
+        Daily(app);
         app.Shelf.History.Add("https://contoh.id/dokumen/rencana-proyek", now.AddMinutes(-42));
         app.Shelf.History.Add("Halo tim, rapat besok dipindah ke pukul 10.00 di ruang Melati. Tolong bawa catatan minggu lalu ya.", now.AddMinutes(-9));
         app.Shelf.History.Add("SELECT nama, total FROM pesanan WHERE status = 'lunas'", now);
@@ -208,6 +217,41 @@ internal static class SampleData
             Duration = TimeSpan.FromSeconds(245), Position = TimeSpan.FromSeconds(83), PositionAt = DateTimeOffset.Now,
         }, Cover());
         app.Media.ShowLyrics(Lyrics.FromLrc("[01:10.00]Baris lirik sebelumnya\n[01:20.00]Ini baris yang sedang dinyanyikan\n[02:50.00]Lalu ini baris berikutnya"), LyricsState.Found);
+    }
+
+    private static void Daily(AppServices app)
+    {
+        var now = DateTime.Now;
+        app.Tasks.Change((b, _) =>
+        {
+            b.Add(new("Kirim proposal ke klien", null, now.AddHours(-3)), now);
+            b.Add(QuickText.Task("rapat tim 23.55", now), now);
+            b.Add(QuickText.Task("bayar listrik besok", now), now);
+            b.Add(QuickText.Task("servis motor sabtu 09.00-11.00", now), now);
+            b.Add(new("Cari ide kado"), now);
+            b.SetDone(b.Add(new("Balas email Rani"), now), true, now);
+        });
+        app.Data.Run("DELETE FROM water");
+        int[] past = [1500, 2250, 1250, 2000, 750, 1750];
+        for (int i = 0; i < past.Length; i++) app.Data.Insert("INSERT INTO water(at, ml) VALUES($at, $ml)", ("$at", now.AddDays(i - past.Length)), ("$ml", past[i]));
+        app.Water.Add(1000);
+        app.Water.Add(250);
+        app.Reminders.Change((b, t) =>
+        {
+            b.Items.Clear();
+            b.Add(new("Berdiri dan regangkan badan", 30, null), t);
+            b.Add(new("Minum vitamin", 0, new TimeOnly(7, 0)), t);
+            b.Add(new("Cek pesan masuk", 120, null), t);
+            b.Change(3, r => r with { Enabled = false });
+        });
+        app.Data.Run("DELETE FROM money");
+        app.Money.Change(b => { foreach (string text in new[] { "+7,5jt gaji", "sewa kos 1,8jt", "belanja bulanan 640rb", "bensin 85rb", "makan siang 32.000", "kopi 25rb", "obat 48rb", "bioskop 100rb", "kado 150rb" }) b.Add(QuickText.Money(text)!, now); });
+        app.Settings.Update(s => s.Place = new("Jakarta", -6.1754, 106.8272, "Asia/Jakarta", 8, "Indonesia"));
+        var hour = now.Date.AddHours(now.Hour);
+        Sky[] skies = [Sky.PartlyCloudy, Sky.Cloudy, Sky.Drizzle, Sky.Rain, Sky.Storm, Sky.Fog, Sky.Clear, Sky.Snow];
+        app.Weather.Set(new(DateTimeOffset.Now, "Jakarta", 28.4, 32.1, 84, 9, Sky.PartlyCloudy, true,
+            [.. Enumerable.Range(0, 24).Select(i => new HourForecast(hour.AddHours(i), 28 - i % 5, skies[i % 8], i % 2 == 0, i * 13 % 90))],
+            [.. Enumerable.Range(0, 7).Select(i => new DayForecast(now.Date.AddDays(i), 32 - i % 3, 24 - i % 2, skies[(i + 1) % 8], i * 17 % 95, now.Date.AddHours(5.6), now.Date.AddHours(18.1)))], 25200));
     }
 
     private static void Ai(AiMonitor ai)

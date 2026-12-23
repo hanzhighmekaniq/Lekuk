@@ -36,7 +36,7 @@ public partial class NotchWindow : Window
     private int _displayHz;
     private nint _hwnd, _previousWindow;
     private double _top, _scale = 1, _closedWidth, _canvasHeight;
-    private bool _typing, _restoreAfterAlert;
+    private bool _typing, _restoreAfterAlert, _showAll;
     private readonly Queue<Alert> _alerts = new();
     private readonly DispatcherTimer _alertTimer = new();
     private Alert? _alert;
@@ -63,6 +63,7 @@ public partial class NotchWindow : Window
         Root.DragOver += OnDrag;
         Root.DragLeave += (_, _) => { Controller.PointerLeft(_time.Elapsed); ArmDelay(); };
         Root.Drop += OnDrop;
+        MoreButton.Click += (_, _) => ShowAll(!_showAll);
         PinButton.Click += (_, _) => TogglePin();
         SettingsButton.Click += (_, _) => _app.OpenSettings();
 
@@ -76,8 +77,11 @@ public partial class NotchWindow : Window
         _app.Media.Changed += UpdateIdle;
         _app.Ai.StateChanged += OnAiChanged;
         _app.Timers.Changed += UpdateIdle;
+        _app.Tasks.Changed += UpdateIdle;
+        _app.Water.Changed += UpdateIdle;
         _app.Alerts.Raised += OnAlert;
         _app.PasteIntoPrevious = PasteIntoPrevious;
+        _app.FocusField = box => { BeginTyping(); box.Focus(); };
         _alertTimer.Tick += (_, _) => OnAlertTimeout();
 
         _page = app.Settings.Current.RememberLastPage ? app.Settings.Current.LastPage : app.Settings.Current.Pages[0];
@@ -245,6 +249,7 @@ public partial class NotchWindow : Window
         else
         {
             EndTyping(true);
+            if (_showAll) ShowAll(false);
             _view?.SetShown(false);
             if (_alert is not null) CloseAlert();
         }
@@ -268,6 +273,7 @@ public partial class NotchWindow : Window
     private void ShowPage(NotchPage id)
     {
         if (!_navPages.Contains(id)) id = _navPages[0];
+        if (_showAll) ShowAll(false);
         var next = View(id);
         if (_view != next)
         {
@@ -289,6 +295,32 @@ public partial class NotchWindow : Window
         Resize();
     }
 
+    /// <summary>Semua halaman sebagai ubin, saat ikonnya tidak muat di baris navigasi.</summary>
+    private void ShowAll(bool show)
+    {
+        EndTyping(true);
+        _showAll = show;
+        AllPages.Show(show);
+        PageHost.Show(!show);
+        _view?.SetShown(!show && Controller.IsOpen && _alert is null);
+        if (!show) { Resize(); return; }
+        AllPages.Children.Clear();
+        foreach (var id in _navPages)
+        {
+            var info = PageCatalog.Get(id);
+            var content = new StackPanel();
+            content.Children.Add(Make.Glyph(info.Icon, 20));
+            var name = Make.Text(T(info.Title), null, 12.5);
+            (name.HorizontalAlignment, name.Margin) = (HorizontalAlignment.Center, new Thickness(0, 9, 0, 0));
+            content.Children.Add(name);
+            var tile = Make.Clickable(content, () => { ShowAll(false); SelectPage(id); });
+            (tile.Width, tile.Height, tile.Padding) = (84, 72, new Thickness(0));
+            AutomationProperties.SetName(tile, T(info.Title));
+            AllPages.Children.Add(tile);
+        }
+        Resize();
+    }
+
     private PageView View(NotchPage id)
     {
         if (_views.TryGetValue(id, out var view)) return view;
@@ -301,7 +333,10 @@ public partial class NotchWindow : Window
 
     private void Resize()
     {
-        var size = _alert is not null || _restoreAfterAlert ? AlertCard.PageSize : _view!.PageSize;
+        var size = _alert is not null || _restoreAfterAlert ? AlertCard.PageSize
+            : _showAll ? new Size(560, 78 + 74 * ((_navPages.Length + 5) / 6)) : _view!.PageSize;
+        Nav.Measure(new Size(double.PositiveInfinity, 40));
+        MoreButton.Show(_showAll || Nav.DesiredSize.Width > size.Width - 40 - 8 - 2 * 34);
         (OpenContent.Width, OpenContent.Height) = (size.Width, size.Height);
         // Selagi mulai terbuka, langsung pakai ukuran akhir agar hanya ada satu gerakan.
         bool instant = !Controller.IsOpen || Shape.Progress < 0.05;
@@ -376,6 +411,7 @@ public partial class NotchWindow : Window
     {
         _alert = null;
         _alertTimer.Stop();
+        _app.Alerts.Finished();
         _restoreAfterAlert = true;
         Controller.SetHeld(false, _time.Elapsed);
     }
@@ -475,6 +511,8 @@ public partial class NotchWindow : Window
     {
         if (e.Key != Key.Escape) return;
         e.Handled = true;
+        if (_showAll) { ShowAll(false); return; }
+        if (_view?.OnEscape() == true) return;
         EndTyping(true);
         Controller.ForceClose();
         UpdatePin();

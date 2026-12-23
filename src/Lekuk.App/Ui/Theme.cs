@@ -9,7 +9,7 @@ namespace Lekuk.App.Ui;
 /// <summary>Warna bersama untuk semua jendela Lekuk. Dipakai lewat DynamicResource.</summary>
 public static class Theme
 {
-    public static readonly Brush Red = Solid(0xFF, 0x45, 0x3A), Orange = Solid(0xFF, 0x9F, 0x0A), Green = Solid(0x34, 0xC7, 0x59),
+    public static readonly Brush Red = Solid(0xFF, 0x45, 0x3A), DeepRed = Solid(0xC4, 0x27, 0x1D), Orange = Solid(0xFF, 0x9F, 0x0A), Green = Solid(0x34, 0xC7, 0x59),
         Blue = Solid(0x0A, 0x84, 0xFF), Gray = Solid(0x8E, 0x8E, 0x93);
 
     public static bool IsLight { get; private set; }

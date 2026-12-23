@@ -22,4 +22,7 @@
     <ProjectReference Include="..\..\src\Lekuk.Core\Lekuk.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="Data\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

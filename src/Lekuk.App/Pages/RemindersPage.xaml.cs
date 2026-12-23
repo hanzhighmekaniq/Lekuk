@@ -1,0 +1,83 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using Lekuk.App.Ui;
+using Lekuk.Core.Daily;
+using Microsoft.Win32;
+
+namespace Lekuk.App.Pages;
+
+public partial class RemindersPage : PageView
+{
+    private bool _stale = true;
+
+    public RemindersPage(AppServices app) : base(app)
+    {
+        InitializeComponent();
+        Entry.Changed += ShowPreview;
+        Entry.Submitted += () =>
+        {
+            if (QuickText.Reminder(Entry.Text) is not { } reminder) return;
+            Entry.Text = "";
+            App.Reminders.Change((b, now) => b.Add(reminder, now));
+        };
+        App.Reminders.Changed += () => { _stale = true; if (IsShown) Build(); };
+    }
+
+    public override Size PageSize => new(560, 320);
+    public override void Refresh() { if (_stale) Build(); }
+
+    private void ShowPreview()
+    {
+        var reminder = QuickText.Reminder(Entry.Text);
+        Preview.Text = Entry.Text.Trim().Length == 0 ? "" : reminder is null ? T("Tambahkan jaraknya, misalnya: setiap 2 jam")
+            : ReminderBook.Interval(new(0, "", reminder.EveryMinutes, reminder.At, DateTime.Now));
+        Preview.Tint(reminder is null ? "FgDim" : "Fg");
+    }
+
+    private void Build()
+    {
+        _stale = false;
+        List.Children.Clear();
+        foreach (var item in App.Reminders.Book.Items) List.Children.Add(Row(item));
+        Empty.Show(List.Children.Count == 0);
+    }
+
+    private FrameworkElement Row(Reminder item)
+    {
+        var toggle = new CheckBox { IsChecked = item.Enabled, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+        toggle.SetResourceReference(StyleProperty, "Switch");
+        AutomationProperties.SetName(toggle, item.Text);
+        toggle.Click += (_, _) => App.Reminders.Change((b, now) => b.Change(item.Id, r => r with { Enabled = !item.Enabled, Last = now }));
+        var next = item.Next();
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 6) };
+        text.Children.Add(new TextBlock { Text = item.Text, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(Make.Text(item.Enabled ? T("{0}, berikutnya {1}", ReminderBook.Interval(item), next.Date == DateTime.Today ? TaskText.Clock(next) : $"{TaskText.Day(next, DateTime.Now).ToLower(Culture)} {TaskText.Clock(next)}")
+            : T("{0}, mati", ReminderBook.Interval(item)), "Dim", 12.5));
+        if (!item.Enabled) text.Opacity = 0.6;
+        var main = new DockPanel();
+        main.Children.Add(toggle);
+        main.Children.Add(text);
+
+        bool picture = item.Image is { } path && File.Exists(path);
+        var image = Make.IconButton(picture ? "\uE8B9" : "\uEB9F", picture ? T("Lepas gambar") : T("Tambah gambar"), () =>
+        {
+            string? chosen = null;
+            if (!picture)
+            {
+                var dialog = new OpenFileDialog { Title = T("Pilih gambar"), Filter = T("Gambar") + "|*.png;*.jpg;*.jpeg;*.bmp" };
+                if (dialog.ShowDialog() != true) return;
+                chosen = dialog.FileName;
+            }
+            App.Reminders.Change((b, _) => b.Change(item.Id, r => r with { Image = chosen }));
+        });
+        if (picture) image.SetResourceReference(ForegroundProperty, "Accent");
+        var delete = Make.IconButton("\uE74D", T("Hapus pengingat"), () =>
+        {
+            App.Reminders.Change((b, _) => b.Items.RemoveAll(r => r.Id == item.Id));
+            Undo.Show(T("Dihapus: {0}", item.Text), () => App.Reminders.Change((b, _) => b.Items.Add(item)));
+        });
+        return Make.Row(main, null, image, delete);
+    }
+}

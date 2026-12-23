@@ -1,7 +1,7 @@
 namespace Lekuk.Core;
 
 /// <summary>Nilai null berarti tidak tersedia.</summary>
-public readonly record struct SystemSnapshot(int? Battery, int? Cpu, int? Ram);
+public readonly record struct SystemSnapshot(int? Battery, int? Cpu, int? Ram, int? Tasks = null, int? Water = null);
 
 public static class IdleText
 {
@@ -12,6 +12,8 @@ public static class IdleText
         IdleSlot.Battery => Percent("", system.Battery),
         IdleSlot.Cpu => Percent("CPU ", system.Cpu),
         IdleSlot.Ram => Percent("RAM ", system.Ram),
+        IdleSlot.Tasks => system.Tasks is int n ? T("{0} tugas", n) : "",
+        IdleSlot.Water => Percent(T("Air") + " ", system.Water),
         _ => "",
     };
 

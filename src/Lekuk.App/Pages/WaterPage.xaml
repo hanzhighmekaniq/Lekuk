@@ -1,0 +1,33 @@
+<local:PageView x:Class="Lekuk.App.Pages.WaterPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Lekuk.App.Ui"
+                xmlns:local="clr-namespace:Lekuk.App.Pages">
+    <Grid Margin="34,4,28,18">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <Grid x:Name="RingPart" Width="146" Height="146" VerticalAlignment="Center">
+            <ui:RingGauge x:Name="Ring" />
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="Total" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock x:Name="Goal" Style="{StaticResource Dim}" HorizontalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+        <StackPanel x:Name="GlassPart" Width="176" VerticalAlignment="Center">
+            <TextBlock x:Name="ClassicTotal" FontSize="26" FontWeight="SemiBold" />
+            <TextBlock x:Name="ClassicGoal" Style="{StaticResource Dim}" Margin="0,0,0,10" />
+            <WrapPanel x:Name="Glasses" />
+        </StackPanel>
+
+        <DockPanel Grid.Column="1" Margin="30,0,0,0" LastChildFill="False">
+            <StackPanel DockPanel.Dock="Top">
+                <TextBlock x:Name="Remaining" Style="{StaticResource Title}" />
+                <TextBlock x:Name="NextText" Style="{StaticResource Dim}" Margin="0,2,0,10" />
+                <StackPanel x:Name="Amounts" Orientation="Horizontal" />
+            </StackPanel>
+            <Decorator x:Name="Chart" DockPanel.Dock="Bottom" />
+        </DockPanel>
+    </Grid>
+</local:PageView>

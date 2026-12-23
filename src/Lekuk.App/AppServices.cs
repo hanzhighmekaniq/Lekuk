@@ -2,6 +2,7 @@ using System.IO;
 using System.Net.Http;
 using System.Windows.Threading;
 using Lekuk.App.Ui;
+using Lekuk.Core.Daily;
 using Lekuk.Windows;
 using Microsoft.Win32;
 
@@ -24,6 +25,13 @@ public sealed class AppServices : IDisposable
         Timers = new(Settings, Alerts, folder);
         Shelf = new(Settings, folder);
         Apps = new();
+        Data = new(Path.Combine(folder, "data.db"));
+        Tasks = new(Settings, Alerts, Data);
+        Water = new(Settings, Alerts, Data);
+        Reminders = new(Alerts, folder);
+        Weather = new(Settings, Http, folder);
+        Prayer = new(Settings, Alerts, Media);
+        Money = new(Data);
         _timer.Tick += (_, _) => { Schedule(); OnTick(); };
     }
 
@@ -36,10 +44,20 @@ public sealed class AppServices : IDisposable
     public TimerService Timers { get; }
     public ShelfService Shelf { get; }
     public AppsService Apps { get; }
+    public Store Data { get; }
+    public TaskService Tasks { get; }
+    public WaterService Water { get; }
+    public ReminderService Reminders { get; }
+    public WeatherService Weather { get; }
+    public PrayerService Prayer { get; }
+    public MoneyService Money { get; }
     public SystemStats Stats { get; } = new();
 
     /// <summary>Menempel clipboard ke aplikasi yang dipakai pengguna sebelum menyentuh notch.</summary>
     public Action PasteIntoPrevious { get; set; } = () => { };
+
+    /// <summary>Memindahkan ketikan ke kolom di halaman notch.</summary>
+    public Action<System.Windows.Controls.TextBox> FocusField { get; set; } = _ => { };
 
     /// <summary>Tepat setiap pergantian detik.</summary>
     public event Action? Tick;
@@ -79,6 +97,11 @@ public sealed class AppServices : IDisposable
             FullscreenChanged?.Invoke();
         }
         Timers.Tick();
+        var now = DateTime.Now;
+        Tasks.Tick(now);
+        Water.Tick(now);
+        Reminders.Tick(now);
+        Prayer.Tick(DateTimeOffset.Now);
         Tick?.Invoke();
     }
 
@@ -106,7 +129,9 @@ public sealed class AppServices : IDisposable
         Ai.Dispose();
         Media.Dispose();
         Shelf.Dispose();
+        Prayer.StopSound();
         Settings.Flush();
+        Data.Dispose();
         Http.Dispose();
     }
 }

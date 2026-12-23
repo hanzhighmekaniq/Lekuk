@@ -11,7 +11,13 @@ public static class PageCatalog
         new(NotchPage.Home, "Beranda", "\uE80F", a => new HomePage(a)),
         new(NotchPage.Music, "Musik", "\uE8D6", a => new MusicPage(a)),
         new(NotchPage.Timer, "Waktu", "\uE916", a => new TimerPage(a)),
+        new(NotchPage.Tasks, "Tugas", "\uE9D5", a => new TasksPage(a)),
+        new(NotchPage.Water, "Air minum", "\uEB42", a => new WaterPage(a)),
         new(NotchPage.Shelf, "Rak", "\uE8C8", a => new ShelfPage(a)),
+        new(NotchPage.Prayer, "Ibadah", "\uE823", a => new PrayerPage(a)),
+        new(NotchPage.Weather, "Cuaca", "\uE753", a => new WeatherPage(a)),
+        new(NotchPage.Reminders, "Pengingat", "\uEA8F", a => new RemindersPage(a)),
+        new(NotchPage.Money, "Keuangan", "\uE8C7", a => new MoneyPage(a)),
         new(NotchPage.Ai, "AI coding", "\uE943", a => new AiPage(a)),
         new(NotchPage.System, "Sistem", "\uE9D9", a => new SystemPage(a)),
     ];

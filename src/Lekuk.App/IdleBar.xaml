@@ -11,6 +11,7 @@
         </Grid.ColumnDefinitions>
         <StackPanel x:Name="LeftPart" Orientation="Horizontal" Margin="14,0,0,0" HorizontalAlignment="Left">
             <ui:RingGauge x:Name="Ring" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center" />
+            <TextBlock x:Name="RingText" VerticalAlignment="Center" Margin="-1,0,9,0" Typography.NumeralAlignment="Tabular" />
             <TextBlock x:Name="Left" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
         </StackPanel>
         <StackPanel x:Name="CenterPart" Grid.Column="1" Orientation="Horizontal" Margin="14,0">

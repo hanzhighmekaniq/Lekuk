@@ -22,7 +22,7 @@ public partial class SettingsWindow : Window
         _sections =
         [
             ("Tampilan", BuildLook), ("Bilah tertutup", BuildBar), ("Halaman", BuildPages), ("Beranda", BuildHome), ("Interaksi", BuildInteraction),
-            ("Peringatan", BuildAlerts), ("Waktu", BuildTime), ("Rak dan clipboard", BuildShelf), ("Musik dan lirik", BuildMusic), ("AI coding", BuildAi),
+            ("Peringatan", BuildAlerts), ("Waktu", BuildTime), ("Harian", BuildDaily), ("Ibadah", BuildWorship), ("Lokasi dan cuaca", BuildPlace), ("Rak dan clipboard", BuildShelf), ("Musik dan lirik", BuildMusic), ("AI coding", BuildAi),
         ];
         foreach (var (title, _) in _sections) Sections.Items.Add(T(title));
         Sections.SelectionChanged += (_, _) => { Build(); Scroll.ScrollToTop(); };
@@ -79,13 +79,14 @@ public partial class SettingsWindow : Window
         (string, IdleSlot)[] slots =
         [
             ("Kosong", IdleSlot.Empty), ("Jam", IdleSlot.Clock), ("Tanggal", IdleSlot.Date),
-            ("Baterai", IdleSlot.Battery), ("CPU", IdleSlot.Cpu), ("RAM", IdleSlot.Ram),
+            ("Baterai", IdleSlot.Battery), ("CPU", IdleSlot.Cpu), ("RAM", IdleSlot.Ram), ("Tugas hari ini", IdleSlot.Tasks), ("Air minum", IdleSlot.Water),
         ];
         Header("Bilah tertutup");
         Choice("Kiri", slots, s.LeftSlot, (x, v) => x.LeftSlot = v);
         Choice("Tengah", slots, s.CenterSlot, (x, v) => x.CenterSlot = v);
         Choice("Kanan", slots, s.RightSlot, (x, v) => x.RightSlot = v);
-        Choice("Cincin status", [("Tanpa cincin", StatusRing.None), ("Baterai", StatusRing.Battery)], s.Ring, (x, v) => x.Ring = v);
+        Choice("Cincin status", [("Tanpa cincin", StatusRing.None), ("Baterai", StatusRing.Battery), ("Target air", StatusRing.Water), ("Tugas selesai", StatusRing.Tasks)], s.Ring, (x, v) => x.Ring = v);
+        Toggle("Tampilkan persentase cincin", s.RingPercent, (x, v) => x.RingPercent = v);
         Header("Kegiatan di tengah");
         Note("Kegiatan yang sedang berlangsung menggantikan slot tengah untuk sementara.");
         Toggle("Status AI coding", s.ShowAiInBar, (x, v) => x.ShowAiInBar = v);

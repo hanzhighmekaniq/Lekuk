@@ -137,7 +137,6 @@ Installer, startup Windows, bahasa, preset, impor/ekspor tata letak, pengenalan 
 - Perlu dibuktikan lewat prototipe sebelum dijanjikan: menyembunyikan indikator volume bawaan, hotspot, mode pesawat, cast, dan membaca notifikasi Windows tanpa paket MSIX.
 - Google Calendar dan Outlook butuh pendaftaran aplikasi OAuth. Rilis publik mungkin perlu verifikasi dari penyedia.
 - Berkas azan, font, dan ikon harus berlisensi jelas.
-- Sumber cuaca dan jadwal salat dipilih pada Tahap 6.
 - Installer tanpa sertifikat penandatanganan bisa memicu peringatan SmartScreen.
 
 ## 6. Status
@@ -193,11 +192,23 @@ Diuji di aplikasi asli: timer selesai memunculkan pesan, tambah 5 menit, timer l
 teks bertanda rahasia tidak tercatat, klik menyalin ulang, berkas masuk rak, mengosongkan rak tidak menghapus berkas.
 Belum diuji: seret dan lepas dengan mouse asli, laptop benar-benar tidur (baru lewat tes otomatis), tempel otomatis ke aplikasi lain.
 
+- [x] Tahap 6: tugas, air minum, pengingat, ibadah, cuaca, keuangan, mode tenang (160 tes lulus)
+
+Data harian disimpan di SQLite (`data.db`). Jadwal dibaca dari kalimat biasa ("rapat besok jam 10 sampai 11").
+Cuaca dari Open-Meteo: hanya koordinat kota yang dikirim, paling sering tiap 30 menit, dan hanya bila ada tampilan yang memintanya.
+Jadwal salat dihitung di komputer. Dibandingkan dengan jadwal resmi Kemenag untuk Jakarta, Bandung, Batam, Makassar, dan Jayapura
+pada empat tanggal: 101 dari 120 waktu persis sama, sisanya selisih 1 menit, kecuali terbit di Bandung yang sampai 2 menit.
+Tidak ada rekaman azan bawaan karena soal lisensi; pengguna memilih berkasnya sendiri.
+Diuji di aplikasi asli: tambah tugas, pesan tugas dengan tunda, air, pengingat berulang, keuangan, cuaca langsung, dan data bertahan.
+Belum diuji: lokasi perangkat, pengingat minum di aplikasi asli (baru lewat tes otomatis).
+
 ## Sumber
 
 - Claude Code hooks: https://code.claude.com/docs/en/hooks
 - Dukungan .NET: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core
 - WinRT di aplikasi desktop: https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/winrt-apis-desktop-apps
+- Cuaca dan pencarian kota: https://open-meteo.com/en/docs
+- Pembanding jadwal salat (data Kemenag): https://api.myquran.com
 - Lirik LRCLIB: https://lrclib.net/docs
 - Format clipboard yang dikecualikan: https://learn.microsoft.com/en-us/windows/win32/dataxchg/clipboard-formats
 - FPS animasi WPF: https://learn.microsoft.com/en-us/dotnet/api/system.windows.media.animation.timeline.desiredframerate

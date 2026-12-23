@@ -186,6 +186,28 @@
         </Setter>
     </Style>
 
+    <Style x:Key="Switch" TargetType="CheckBox">
+        <Setter Property="Focusable" Value="{DynamicResource KeyboardMode}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border x:Name="Rail" Width="36" Height="20" CornerRadius="10" Background="{DynamicResource Track}">
+                        <Ellipse x:Name="Knob" Width="14" Height="14" Fill="{DynamicResource Fg}" HorizontalAlignment="Left" Margin="3,0" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Rail" Property="Background" Value="{DynamicResource Accent}" />
+                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                            <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource OnAccent}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Rail" Property="Opacity" Value="0.4" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="RoundCheck" TargetType="CheckBox">
         <Setter Property="Focusable" Value="{DynamicResource KeyboardMode}" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />

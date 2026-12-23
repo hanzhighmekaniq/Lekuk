@@ -1,13 +1,19 @@
+using Lekuk.Core.Daily;
+
 namespace Lekuk.Core;
 
 public enum NotchTheme { Windows, Dark, Light }
 public enum NotchStyle { Attached, Floating }
-public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram }
-public enum StatusRing { None, Battery }
-public enum NotchPage { Home, Music, Timer, Shelf, Ai, System }
+public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram, Tasks, Water }
+public enum StatusRing { None, Battery, Water, Tasks }
+public enum NotchPage { Home, Music, Timer, Tasks, Water, Shelf, Prayer, Weather, Reminders, Money, Ai, System }
 public enum MusicStyle { Cover, Cassette }
 public enum PomodoroStyle { Blocks, Wheel }
 public enum ShelfStyle { Bento, Classic }
+public enum WaterStyle { Ring, Classic }
+public enum WorshipMode { Prayer, Custom }
+public enum PrayerStyle { Sky, Ring }
+public enum PrayerSound { Tone, File, None }
 public enum AlertStyle { Card, Line }
 public enum AlertDuration { Short, Normal, Long }
 
@@ -38,6 +44,7 @@ public sealed class AppSettings
     public IdleSlot CenterSlot { get; set; } = IdleSlot.Empty;
     public IdleSlot RightSlot { get; set; } = IdleSlot.Battery;
     public StatusRing Ring { get; set; } = StatusRing.None;
+    public bool RingPercent { get; set; }
 
     public NotchTrigger Trigger { get; set; } = NotchTrigger.Hover;
     public bool RememberLastPage { get; set; }
@@ -83,6 +90,42 @@ public sealed class AppSettings
     public ShelfStyle ShelfStyle { get; set; } = ShelfStyle.Bento;
     public bool ShelfStartEmpty { get; set; }
 
+    public bool TaskAlerts { get; set; } = true;
+    /// <summary>Jam pengingat untuk tugas seharian.</summary>
+    public int TaskMorningHour { get; set; } = 8;
+
+    public int WaterGoal { get; set; } = 2000;
+    public int WaterGlass { get; set; } = 250;
+    public bool WaterRemind { get; set; }
+    public int WaterInterval { get; set; } = 60;
+    public int WaterFrom { get; set; } = 8;
+    public int WaterTo { get; set; } = 21;
+    public bool WaterRepeat { get; set; }
+    public WaterStyle WaterStyle { get; set; } = WaterStyle.Ring;
+
+    /// <summary>Kota untuk jadwal salat, dan untuk cuaca bila kota cuaca tidak diisi.</summary>
+    public Place? Place { get; set; }
+    public Place? WeatherPlace { get; set; }
+    public bool Fahrenheit { get; set; }
+
+    public WorshipMode Worship { get; set; } = WorshipMode.Prayer;
+    public PrayerMethod PrayerMethod { get; set; } = PrayerMethod.Kemenag;
+    public bool HanafiAsr { get; set; }
+    /// <summary>Koreksi menit menurut urutan <see cref="Prayer"/>.</summary>
+    public int[] PrayerCorrections { get; set; } = new int[7];
+    public int HijriCorrection { get; set; }
+    public PrayerStyle PrayerStyle { get; set; } = PrayerStyle.Sky;
+    public CustomTime[] CustomTimes { get; set; } = [];
+    public bool PrayerAlerts { get; set; } = true;
+    public int PrayerEarlyMinutes { get; set; } = 10;
+    public bool PrayerInBar { get; set; } = true;
+    public PrayerSound PrayerSound { get; set; } = PrayerSound.Tone;
+    public string PrayerSoundFile { get; set; } = "";
+    public int PrayerVolume { get; set; } = 70;
+    public bool PrayerPauseMusic { get; set; } = true;
+
+    public string Currency { get; set; } = "Rp";
+
     public bool QuietMode { get; set; }
     public AlertSound AlertSound { get; set; } = AlertSound.Bell;
     public int AlertVolume { get; set; } = 60;
@@ -109,6 +152,18 @@ public sealed class AppSettings
         PomodoroLongEvery = Math.Clamp(PomodoroLongEvery, 2, 8);
         ClipboardLimit = Math.Clamp(ClipboardLimit, 5, 200);
         AlertVolume = Math.Clamp(AlertVolume, 0, 100);
+        TaskMorningHour = Math.Clamp(TaskMorningHour, 4, 20);
+        WaterGoal = Math.Clamp(WaterGoal, 500, 6000);
+        WaterGlass = Math.Clamp(WaterGlass, 50, 1000);
+        WaterInterval = Math.Clamp(WaterInterval, 15, 240);
+        WaterFrom = Math.Clamp(WaterFrom, 0, 22);
+        WaterTo = Math.Clamp(WaterTo, WaterFrom + 1, 24);
+        PrayerCorrections = [.. (PrayerCorrections ?? []).Concat(new int[7]).Take(7).Select(m => Math.Clamp(m, -30, 30))];
+        HijriCorrection = Math.Clamp(HijriCorrection, -2, 2);
+        CustomTimes = [.. (CustomTimes ?? []).Where(t => t is { Name.Length: > 0 }).Take(12)];
+        PrayerEarlyMinutes = Math.Clamp(PrayerEarlyMinutes, 0, 60);
+        PrayerVolume = Math.Clamp(PrayerVolume, 0, 100);
+        Currency = (Currency ?? "").Trim() is { Length: > 0 and <= 5 } currency ? currency : "Rp";
         LyricsOffsetMs = Math.Clamp(LyricsOffsetMs, -5000, 5000);
         MusicWebUrl = IsWebUrl(MusicWebUrl) ? MusicWebUrl.Trim() : "";
 
