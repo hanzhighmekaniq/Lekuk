@@ -63,9 +63,8 @@ public partial class SettingsWindow
         // Geseran penggeser datang beruntun; cukup gambar yang terakhir.
         int version = 0;
         Action changed = Refresh;
-        _settings.Changed += changed;
+        stage.Loaded += (_, _) => { _settings.Changed += changed; Refresh(); };
         stage.Unloaded += (_, _) => _settings.Changed -= changed;
-        Refresh();
 
         async void Refresh()
         {
@@ -92,7 +91,7 @@ public partial class SettingsWindow
         {
             int index = i;
             var chip = new RadioButton { GroupName = "palet", IsChecked = _settings.Current.WallpaperPalette == i, Style = null, Margin = new Thickness(0, 0, 8, 8), ToolTip = i < 0 ? T("Acak") : T(WallpaperPalette.All[i].Name), Cursor = System.Windows.Input.Cursors.Hand };
-            chip.Template = SwatchTemplate(i < 0 ? null : WallpaperPalette.All[i]);
+            chip.Template = SwatchTemplate(i < 0 ? [.. WallpaperPalette.All.Take(9).Where((_, n) => n % 2 == 0).Select(p => p.Colors[2])] : WallpaperPalette.All[i].Colors);
             AutomationProperties.SetName(chip, (string)chip.ToolTip);
             chip.Checked += (_, _) => { _settings.Update(x => x.WallpaperPalette = index); };
             panel.Children.Add(chip);
@@ -108,7 +107,7 @@ public partial class SettingsWindow
         return row;
     }
 
-    private static ControlTemplate SwatchTemplate(WallpaperPalette? palette)
+    private static ControlTemplate SwatchTemplate(string[] colors)
     {
         var ring = new FrameworkElementFactory(typeof(Border), "Ring");
         ring.SetValue(Border.CornerRadiusProperty, new CornerRadius(11));
@@ -120,7 +119,8 @@ public partial class SettingsWindow
         fill.SetValue(HeightProperty, 26.0);
         fill.SetValue(Rectangle.RadiusXProperty, 7.0);
         fill.SetValue(Rectangle.RadiusYProperty, 7.0);
-        var colors = palette?.Colors ?? [.. WallpaperPalette.All.Take(9).Where((_, i) => i % 2 == 0).Select(p => p.Colors[2])];
+        // Warna gelap tetap terlihat batasnya di jendela gelap, begitu juga sebaliknya.
+        fill.SetValue(Shape.StrokeProperty, new SolidColorBrush(Color.FromArgb(0x60, 0x80, 0x80, 0x80)));
         fill.SetValue(Shape.FillProperty, new LinearGradientBrush([.. colors.Select((c, i) => new GradientStop((Color)ColorConverter.ConvertFromString(c), i / (colors.Length - 1.0)))], 35));
         ring.AppendChild(fill);
         var template = new ControlTemplate(typeof(RadioButton)) { VisualTree = ring };

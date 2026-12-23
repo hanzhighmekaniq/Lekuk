@@ -8,25 +8,27 @@ public sealed class NotchShape : FrameworkElement
 {
     public static readonly DependencyProperty ProgressProperty = Animated(nameof(Progress), 0);
     public static readonly DependencyProperty ClosedWidthProperty = Animated(nameof(ClosedWidth), 204);
+    public static readonly DependencyProperty ClosedHeightProperty = Animated(nameof(ClosedHeight), 34);
     public static readonly DependencyProperty OpenWidthProperty = Animated(nameof(OpenWidth), 560);
     public static readonly DependencyProperty OpenHeightProperty = Animated(nameof(OpenHeight), 208);
 
-    private double _closedHeight = 34;
     private bool _floating;
     private Brush _fill = Brushes.Black;
+    private Brush? _grain;
 
     public double Progress { get => (double)GetValue(ProgressProperty); set => SetValue(ProgressProperty, value); }
     public double ClosedWidth { get => (double)GetValue(ClosedWidthProperty); set => SetValue(ClosedWidthProperty, value); }
+    public double ClosedHeight { get => (double)GetValue(ClosedHeightProperty); set => SetValue(ClosedHeightProperty, value); }
     public double OpenWidth { get => (double)GetValue(OpenWidthProperty); set => SetValue(OpenWidthProperty, value); }
     public double OpenHeight { get => (double)GetValue(OpenHeightProperty); set => SetValue(OpenHeightProperty, value); }
 
-    public Size Current => new(Math.Max(0, Lerp(ClosedWidth, OpenWidth)), Math.Max(0, Lerp(_closedHeight, OpenHeight)));
+    public Size Current => new(Math.Max(0, Lerp(ClosedWidth, OpenWidth)), Math.Max(0, Lerp(ClosedHeight, OpenHeight)));
 
     public event Action? GeometryChanged;
 
-    public void Configure(double closedHeight, bool floating, Brush fill)
+    public void Configure(bool floating, Brush fill, Brush? grain)
     {
-        (_closedHeight, _floating, _fill) = (closedHeight, floating, fill);
+        (_floating, _fill, _grain) = (floating, fill, grain);
         InvalidateVisual();
         GeometryChanged?.Invoke();
     }
@@ -37,12 +39,16 @@ public sealed class NotchShape : FrameworkElement
         double left = (ActualWidth - w) / 2;
         if (_floating)
         {
-            double radius = Lerp(_closedHeight / 2, 30);
-            dc.DrawRoundedRectangle(_fill, null, new Rect(left, 0, w, h), radius, radius);
+            double radius = Lerp(ClosedHeight / 2, 30);
+            var area = new Rect(left, 0, w, h);
+            dc.DrawRoundedRectangle(_fill, null, area, radius, radius);
+            if (_grain is not null) dc.DrawRoundedRectangle(_grain, null, area, radius, radius);
         }
         else
         {
-            dc.DrawGeometry(_fill, null, AttachedOutline(left, w, h));
+            var outline = AttachedOutline(left, w, h);
+            dc.DrawGeometry(_fill, null, outline);
+            if (_grain is not null) dc.DrawGeometry(_grain, null, outline);
         }
     }
 

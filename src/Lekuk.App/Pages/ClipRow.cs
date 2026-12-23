@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using Lekuk.Core;
 using Lekuk.App.Ui;
 using Lekuk.Core.Shelf;
 
@@ -18,7 +19,7 @@ public static class ClipRow
             MaxHeight = compact ? 18 : 36, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 5, 0, 5),
         };
         bool copied = app.Shelf.JustCopied == item.Text;
-        var state = Make.Text(copied ? T("Disalin") : item.At.ToLocalTime().ToString("HH.mm", Culture), "Dim", 12);
+        var state = Make.Text(copied ? T("Disalin") : L.Clock(item.At.ToLocalTime().DateTime), "Dim", 12);
         state.Margin = new Thickness(10, 0, 0, 0);
         if (copied) state.Tint("Accent");
 

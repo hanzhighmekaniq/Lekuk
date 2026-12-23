@@ -156,7 +156,7 @@ public sealed class StageWindow : Window
     public void CheckSpace()
     {
         if (_hwnd == 0 || Fixed is not null) return;
-        bool full = _monitor.Left == 0 && _monitor.Top == 0 ? _app.IsFullscreen : DisplayInfo.IsFullscreenAppActive(_monitor);
+        bool full = _app.IsFullscreenOn(_monitor);
         if (full != _full) { _full = full; this.Show(!full && _cards.Children.Count > 0); }
         if (!full) Slide(!_inside && Covered());
     }

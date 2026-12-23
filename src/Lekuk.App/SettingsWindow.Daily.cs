@@ -14,15 +14,15 @@ public partial class SettingsWindow
         var s = _settings.Current;
         Header("Tugas");
         Toggle("Ingatkan saat mulai dan tenggat", s.TaskAlerts, (x, v) => x.TaskAlerts = v);
-        Range("Pengingat tugas seharian", 4, 20, 1, ".00", s.TaskMorningHour, (x, v) => x.TaskMorningHour = v);
+        Range("Pengingat tugas seharian", 4, 20, 1, Hour, s.TaskMorningHour, (x, v) => x.TaskMorningHour = v);
         Header("Air minum");
         Choice("Tampilan", [("Cincin", WaterStyle.Ring), ("Klasik, gelas", WaterStyle.Classic)], s.WaterStyle, (x, v) => x.WaterStyle = v);
         Range("Target harian", 500, 6000, 250, " ml", s.WaterGoal, (x, v) => x.WaterGoal = v, 66);
         Range("Sekali minum", 50, 1000, 50, " ml", s.WaterGlass, (x, v) => x.WaterGlass = v, 66);
         Toggle("Ingatkan minum", s.WaterRemind, (x, v) => x.WaterRemind = v);
         Range("Jarak pengingat", 15, 240, 15, T(" mnt"), s.WaterInterval, (x, v) => x.WaterInterval = v, 66);
-        Range("Aktif mulai pukul", 0, 22, 1, ".00", s.WaterFrom, (x, v) => x.WaterFrom = v);
-        Range("Aktif sampai pukul", 1, 24, 1, ".00", s.WaterTo, (x, v) => x.WaterTo = v);
+        Range("Aktif mulai pukul", 0, 22, 1, Hour, s.WaterFrom, (x, v) => x.WaterFrom = v);
+        Range("Aktif sampai pukul", 1, 24, 1, Hour, s.WaterTo, (x, v) => x.WaterTo = v);
         Toggle("Ulangi bunyi sampai ditanggapi", s.WaterRepeat, (x, v) => x.WaterRepeat = v);
         Action("Catatan air hari ini", "Kosongkan", _app.Water.Clear);
         Header("Keuangan");
@@ -38,7 +38,7 @@ public partial class SettingsWindow
         Choice("Tampilan", [("Langit", PrayerStyle.Sky), ("Cincin", PrayerStyle.Ring)], s.PrayerStyle, (x, v) => x.PrayerStyle = v);
         if (s.Worship == WorshipMode.Custom)
         {
-            var box = new TextBox { AcceptsReturn = true, MinHeight = 130, Text = string.Join('\n', s.CustomTimes.Select(t => $"{t.Name} {t.At.ToString("HH.mm", Culture)}")), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var box = new TextBox { AcceptsReturn = true, MinHeight = 130, Text = string.Join('\n', s.CustomTimes.Select(t => $"{t.Name} {L.TypedClock(t.At)}")), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             System.Windows.Automation.AutomationProperties.SetName(box, T("Jadwal kustom"));
             box.LostKeyboardFocus += (_, _) => _settings.Update(x => x.CustomTimes = ReadTimes(box.Text));
             Rows.Children.Add(box);

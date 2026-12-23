@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Lekuk.Core.Chat;
 using Lekuk.Core.Control;
 using Lekuk.Core.Daily;
@@ -7,7 +8,7 @@ using Lekuk.Core.Widgets;
 
 namespace Lekuk.Core;
 
-public enum NotchTheme { Windows, Dark, Light }
+public enum NotchTheme { Windows, Dark, Light, Custom }
 /// <summary>Tema bagian lain seperti Dock; Same berarti sama dengan notch.</summary>
 public enum PartTheme { Same, Dark, Light }
 public enum StartLogo { Lekuk, Windows, Grid, Image }
@@ -37,7 +38,8 @@ public sealed record ChatPick(ChatProvider Provider, string Id, string Name);
 /// </summary>
 public sealed class AppSettings
 {
-    public static readonly int[] ScaleChoices = [100, 115, 130, 150];
+    /// <summary>0 berarti otomatis menurut lebar layar.</summary>
+    public static readonly int[] ScaleChoices = [0, 100, 115, 130, 150];
     public static readonly int[] FpsChoices = [30, 60, 120, 144];
     public static readonly string[] AccentChoices = ["#34C759", "#0A84FF", "#FF9F0A", "#FF6482", "#BF5AF2"];
     /// <summary>Semuanya cukup terang untuk teks gelap.</summary>
@@ -47,6 +49,7 @@ public sealed class AppSettings
     public const int MaxWidgets = 24;
 
     public AppLanguage Language { get; set; } = AppLanguage.Indonesian;
+    public ClockStyle Clock { get; set; } = ClockStyle.Auto;
 
     public NotchTheme Theme { get; set; } = NotchTheme.Dark;
     public string Accent { get; set; } = AccentChoices[0];
@@ -54,7 +57,29 @@ public sealed class AppSettings
     public int TopMargin { get; set; } = 8;
     public int ClosedHeight { get; set; } = 34;
     public int OpacityPercent { get; set; } = 100;
-    public int ScalePercent { get; set; } = 100;
+    public int ScalePercent { get; set; }
+    /// <summary>Warna latar untuk tema sendiri, dan warna kedua untuk gradien penuh.</summary>
+    public string SurfaceColor { get; set; } = "#16213A";
+    public string SurfaceColor2 { get; set; } = "#3A1C5C";
+    public SurfaceFill SurfaceFill { get; set; } = SurfaceFill.Plain;
+    public int SurfaceGrain { get; set; }
+
+    /// <summary>Nama perangkat layar tempat notch berada; kosong berarti layar utama.</summary>
+    public string NotchMonitor { get; set; } = "";
+    /// <summary>Geseran dari tengah layar, dalam piksel tanpa skala.</summary>
+    public int NotchOffset { get; set; }
+    public bool NotchLocked { get; set; } = true;
+    /// <summary>Hanya jam saat tertutup.</summary>
+    public bool NotchMinimal { get; set; }
+    /// <summary>Notch minimal melebar sebentar tiap sekian menit; 0 berarti tidak.</summary>
+    public int PeekMinutes { get; set; }
+    /// <summary>Logo kecil di notch tipis dan notch minimal.</summary>
+    public bool ThinLogo { get; set; } = true;
+    public bool IdleEyes { get; set; }
+    /// <summary>Sapaan singkat di notch setelah Lekuk dimulai.</summary>
+    public bool Greeting { get; set; } = true;
+    /// <summary>Sematan yang bertahan setelah Lekuk dimulai ulang.</summary>
+    public bool KeepOpen { get; set; }
 
     public IdleSlot LeftSlot { get; set; } = IdleSlot.Clock;
     public IdleSlot CenterSlot { get; set; } = IdleSlot.Empty;
@@ -65,7 +90,17 @@ public sealed class AppSettings
     public NotchTrigger Trigger { get; set; } = NotchTrigger.Hover;
     public bool RememberLastPage { get; set; }
     public NotchPage LastPage { get; set; } = NotchPage.Home;
-    public bool HideOnFullscreen { get; set; } = true;
+    public FullscreenMode Fullscreen { get; set; } = FullscreenMode.Hide;
+    /// <summary>Layar penuh di peramban, misalnya video, diperlakukan sama.</summary>
+    public bool FullscreenBrowsers { get; set; } = true;
+    public bool ThinOnSplit { get; set; }
+    /// <summary>Notch tipis melebar sebentar tiap sekian menit; 0 berarti tidak.</summary>
+    public int GlanceMinutes { get; set; }
+    /// <summary>Dari versi lama, hanya dibaca.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? HideOnFullscreen { get; set; }
+    /// <summary>Ikon halaman baru tampil saat bagian atas notch ditunjuk.</summary>
+    public bool NavOnHover { get; set; }
+    public bool FastAnimation { get; set; }
 
     /// <summary>Halaman yang tampil, sesuai urutan.</summary>
     public NotchPage[] Pages { get; set; } = Enum.GetValues<NotchPage>();
@@ -296,12 +331,28 @@ public sealed class AppSettings
 
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 
+    /// <summary>Pengaturan bawaan, dengan bahasa dan daftar buatan pengguna yang tidak bisa dibuat ulang dengan mudah.</summary>
+    public AppSettings Fresh() => new AppSettings
+    {
+        Language = Language, Clock = Clock, Place = Place, WeatherPlace = WeatherPlace, Calendars = Calendars, CustomTimes = CustomTimes, Worship = Worship,
+        ChatProvider = ChatProvider, ChatModels = ChatModels, WallpaperOn = WallpaperOn, WallpaperKind = WallpaperKind, WallpaperImage = WallpaperImage,
+    }.Normalize();
+
     public AppSettings Normalize()
     {
         TopMargin = Math.Clamp(TopMargin, 0, 24);
         ClosedHeight = Math.Clamp(ClosedHeight, 28, 44);
         OpacityPercent = Math.Clamp(OpacityPercent, 40, 100);
-        if (!ScaleChoices.Contains(ScalePercent)) ScalePercent = 100;
+        if (!ScaleChoices.Contains(ScalePercent)) ScalePercent = 0;
+        if (!IsHexColor(SurfaceColor)) SurfaceColor = "#16213A";
+        if (!IsHexColor(SurfaceColor2)) SurfaceColor2 = "#3A1C5C";
+        SurfaceGrain = Math.Clamp(SurfaceGrain, 0, 100);
+        NotchMonitor ??= "";
+        NotchOffset = Math.Clamp(NotchOffset, -4000, 4000);
+        if (!NotchRules.GlanceChoices.Contains(PeekMinutes)) PeekMinutes = 0;
+        if (!NotchRules.GlanceChoices.Contains(GlanceMinutes)) GlanceMinutes = 0;
+        if (HideOnFullscreen is false) Fullscreen = FullscreenMode.Keep;
+        HideOnFullscreen = null;
         if (Fps is int fps && !FpsChoices.Contains(fps)) Fps = null;
         if (!AccentChoices.Contains(Accent)) Accent = AccentChoices[0];
         Shortcuts = [.. (Shortcuts ?? []).Where(x => x is { Name.Length: > 0, Target.Length: > 0 }).Take(24)];

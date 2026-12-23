@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Media;
 using Lekuk.Core;
 
@@ -110,6 +111,17 @@ public static class Make
     }
 
     public static async void LoadIcon(Image image, string path, int size) => image.Source = await IconLoader.GetAsync(path, size) ?? image.Source;
+
+    /// <summary>Jam besar; AM/PM ditulis kecil di belakangnya supaya angkanya tetap menonjol.</summary>
+    public static void SetClock(this TextBlock block, DateTime time)
+    {
+        string clock = L.BigClock(time), half = L.HalfDay(time), all = clock + half;
+        if (block.Tag as string == all) return;
+        block.Tag = all;
+        block.Inlines.Clear();
+        block.Inlines.Add(new Run(clock));
+        if (half.Length > 0) block.Inlines.Add(new Run(" " + half) { FontSize = Math.Max(10, block.FontSize * 0.36) });
+    }
 
     /// <summary>Dipanggil saat pengguna mengubah centang. Pembaca layar mengubahnya tanpa memicu Click, jadi Click saja tidak cukup.</summary>
     public static void WhenToggled(this ToggleButton box, Action<bool> changed)

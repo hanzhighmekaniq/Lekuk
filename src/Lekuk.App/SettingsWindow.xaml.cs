@@ -1,9 +1,13 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Lekuk.App.Pages;
 using Lekuk.App.Ui;
 using Lekuk.Core;
+using Lekuk.Windows;
 
 namespace Lekuk.App;
 
@@ -15,9 +19,26 @@ public partial class SettingsWindow : Window
 
     public static readonly string[] SectionTitles =
     [
-        "Tampilan", "Bilah tertutup", "Halaman", "Beranda", "Interaksi", "Dock", "Bar atas", "Menu Mulai", "Stage Manager", "Widget", "Wallpaper", "Layar siaga", "Pusat Kontrol", "Indikator", "Pintasan", "Tangkapan dan pencarian", "Notifikasi", "Peringatan",
-        "Waktu", "Harian", "Kalender", "Ibadah", "Lokasi dan cuaca", "Rak dan clipboard", "Musik dan lirik", "Alat", "Tanya AI", "AI coding",
+        "Umum",
+        "Tampilan", "Bilah tertutup", "Halaman", "Beranda", "Interaksi",
+        "Dock", "Bar atas", "Menu Mulai", "Stage Manager", "Widget", "Wallpaper", "Layar siaga",
+        "Pusat Kontrol", "Indikator", "Pintasan", "Tangkapan dan pencarian", "Notifikasi", "Peringatan",
+        "Waktu", "Harian", "Kalender", "Ibadah", "Lokasi dan cuaca",
+        "Rak dan clipboard", "Musik dan lirik", "Alat", "Tanya AI", "AI coding", "Tentang",
     ];
+
+    /// <summary>Judul kelompok di daftar kiri dan banyaknya bagian di bawahnya.</summary>
+    private static readonly (string? Title, int Count)[] Groups = [(null, 1), ("Notch", 5), ("Desktop", 7), ("Sistem", 6), ("Sehari-hari", 5), ("Lainnya", 6)];
+
+    /// <param name="Row">Baris yang dituju; null berarti awal bagiannya.</param>
+    private sealed record Target(int Section, string? Row = null);
+
+    private List<Target>? _index;
+    private StackPanel? _into; // panel sementara saat semua bagian dibaca untuk pencarian
+    private int _section;
+    private AppSettings? _undo;
+
+    private StackPanel Rows => _into ?? RowsPanel;
 
     public SettingsWindow(AppServices app)
     {
@@ -28,30 +49,149 @@ public partial class SettingsWindow : Window
 
         Action[] build =
         [
-            BuildLook, BuildBar, BuildPages, BuildHome, BuildInteraction, BuildDock, BuildTopBar, BuildStart, BuildStage, BuildWidgets, BuildWallpaper, BuildStandby, BuildControl, BuildHud, BuildHotkeys, BuildCapture, BuildNotifications, BuildAlerts,
-            BuildTime, BuildDaily, BuildCalendar, BuildWorship, BuildPlace, BuildShelf, BuildMusic, BuildTools, BuildChat, BuildAi,
+            BuildGeneral,
+            BuildLook, BuildBar, BuildPages, BuildHome, BuildInteraction,
+            BuildDock, BuildTopBar, BuildStart, BuildStage, BuildWidgets, BuildWallpaper, BuildStandby,
+            BuildControl, BuildHud, BuildHotkeys, BuildCapture, BuildNotifications, BuildAlerts,
+            BuildTime, BuildDaily, BuildCalendar, BuildWorship, BuildPlace,
+            BuildShelf, BuildMusic, BuildTools, BuildChat, BuildAi, BuildAbout,
         ];
         _sections = [.. SectionTitles.Zip(build)];
-        foreach (var (title, _) in _sections) Sections.Items.Add(T(title));
-        Sections.SelectionChanged += (_, _) => { Build(); Scroll.ScrollToTop(); };
-        Sections.SelectedIndex = 0;
+        Sections.SelectionChanged += (_, _) => { if (Sections.SelectedItem is ListBoxItem { Tag: Target target }) Open(target); };
+        ListSections();
+        Find.TextChanged += (_, _) => Search();
+        Find.PreviewKeyDown += OnFindKey;
+        PreviewKeyDown += (_, e) => { if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control) { Find.Focus(); Find.SelectAll(); e.Handled = true; } };
 
         ShowStatus();
         _settings.Saved += ShowStatus;
+        _settings.Changed += OnChanged;
         _app.Ai.ConnectionChanged += Build;
-        Closed += (_, _) => { _app.Ai.ConnectionChanged -= Build; _settings.Saved -= ShowStatus; _settings.Flush(); };
+        Closed += (_, _) => { _app.Ai.ConnectionChanged -= Build; _settings.Saved -= ShowStatus; _settings.Changed -= OnChanged; _settings.Flush(); };
+        UndoButton.Click += (_, _) =>
+        {
+            if (_undo is { } before) _settings.Replace(before);
+            Build();
+            Say(T("Pengaturan sebelumnya kembali."));
+        };
         ResetButton.Click += (_, _) =>
         {
-            if (MessageBox.Show(this, T("Kembalikan semua pengaturan Lekuk ke bawaan?"), "Lekuk",
-                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            _settings.Reset();
+            var before = _settings.Current.Clone();
+            _settings.Replace(before.Fresh());
             Build();
+            Offer(T("Semua pengaturan kembali ke bawaan. Kalender, lokasi, dan catatan tidak dihapus."), before);
         };
     }
 
-    public void Select(int index) => Sections.SelectedIndex = index;
-    public void Select(string title) => Sections.SelectedIndex = Array.IndexOf(SectionTitles, title);
+    private void ListSections()
+    {
+        Sections.Items.Clear();
+        int next = 0;
+        foreach (var (title, count) in Groups)
+        {
+            if (title is not null) Sections.Items.Add(Caption(T(title)));
+            for (int i = 0; i < count; i++, next++) Sections.Items.Add(new ListBoxItem { Content = T(SectionTitles[next]), Tag = new Target(next) });
+        }
+        Sections.SelectedItem = Sections.Items.OfType<ListBoxItem>().First(i => i.Tag is Target t && t.Section == _section);
+    }
+
+    private static ListBoxItem Caption(string text) => new()
+    {
+        Content = new TextBlock { Text = text, FontSize = 12, Opacity = 0.66, TextWrapping = TextWrapping.Wrap }, IsEnabled = false, Padding = new Thickness(14, 12, 14, 3),
+    };
+
+    private void Search()
+    {
+        FindHint.Visibility = Find.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        string[] words = Find.Text.ToLower(Culture).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) { ListSections(); return; }
+        _index ??= ReadRows();
+        Sections.Items.Clear();
+        foreach (var target in _index.Where(t => words.All($"{t.Row} {T(SectionTitles[t.Section])}".ToLower(Culture).Contains)).OrderBy(t => t.Row is null ? 0 : 1).Take(40))
+        {
+            string section = T(SectionTitles[target.Section]);
+            var text = new StackPanel { Children = { new TextBlock { Text = target.Row ?? section, TextWrapping = TextWrapping.Wrap } } };
+            if (target.Row is not null) text.Children.Add(new TextBlock { Text = section, FontSize = 12, Opacity = 0.66 });
+            var item = new ListBoxItem { Content = text, Tag = target };
+            AutomationProperties.SetName(item, target.Row is null ? section : $"{target.Row}, {section}");
+            Sections.Items.Add(item);
+        }
+        if (Sections.Items.Count == 0) Sections.Items.Add(Caption(T("Tidak ada yang cocok.")));
+    }
+
+    private void OnFindKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && Find.Text.Length > 0) Find.Clear();
+        else if (e.Key is Key.Down or Key.Enter && Sections.Items.OfType<ListBoxItem>().FirstOrDefault(i => i.Tag is Target) is { } first)
+        {
+            first.IsSelected = true;
+            if (e.Key == Key.Down) first.Focus();
+        }
+        else return;
+        e.Handled = true;
+    }
+
+    // Semua bagian dibangun sekali di luar layar supaya labelnya bisa dicari tanpa daftar terpisah yang bisa ketinggalan.
+    private List<Target> ReadRows()
+    {
+        var found = new List<Target>();
+        _into = new StackPanel();
+        try
+        {
+            for (int i = 0; i < _sections.Length; i++)
+            {
+                _into.Children.Clear();
+                _sections[i].Build();
+                found.Add(new(i));
+                string title = T(SectionTitles[i]);
+                found.AddRange(_into.Children.OfType<FrameworkElement>().Select(r => r.Tag as string).Where(t => t is not null && t != title).Distinct().Select(t => new Target(i, t)));
+            }
+        }
+        finally { _into = null; }
+        return found;
+    }
+
+    private void Open(Target target)
+    {
+        _section = target.Section;
+        Build();
+        if (target.Row is null) { Scroll.ScrollToTop(); return; }
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (RowsPanel.Children.OfType<FrameworkElement>().FirstOrDefault(r => r.Tag as string == target.Row) is not { } row) return;
+            Scroll.ScrollToVerticalOffset(Math.Max(0, row.TranslatePoint(default, RowsPanel).Y - 60));
+            if (row is not Panel panel) return;
+            var mark = new SolidColorBrush(Colors.Gray) { Opacity = 0.3 };
+            panel.Background = mark;
+            mark.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(0.3, 0, TimeSpan.FromSeconds(1.6)) { BeginTime = TimeSpan.FromSeconds(0.4) });
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    public void Select(int index)
+    {
+        _section = index;
+        if (Find.Text.Length > 0) Find.Clear(); else ListSections();
+    }
+
+    public void Select(string title) => Select(Math.Max(0, Array.IndexOf(SectionTitles, title)));
     public int SectionCount => _sections.Length;
+
+    /// <summary>Kabar tentang perubahan besar, dengan tombol untuk membatalkannya selama belum ada perubahan lain.</summary>
+    private void Offer(string text, AppSettings before)
+    {
+        _undo = before;
+        UndoButton.Visibility = Visibility.Visible;
+        _saidUntil = DateTime.MaxValue;
+        Status.Text = text;
+    }
+
+    private void OnChanged()
+    {
+        if (_undo is null) return;
+        _undo = null;
+        UndoButton.Visibility = Visibility.Collapsed;
+        _saidUntil = default;
+    }
 
     private DateTime _saidUntil;
 
@@ -73,26 +213,44 @@ public partial class SettingsWindow : Window
     private void Build()
     {
         Rows.Children.Clear();
-        if (Sections.SelectedIndex >= 0) _sections[Sections.SelectedIndex].Build();
+        _sections[_section].Build();
     }
 
     private void BuildLook()
     {
         var s = _settings.Current;
         Header("Tampilan");
-        Choice("Tema", [("Ikuti Windows", NotchTheme.Windows), ("Gelap", NotchTheme.Dark), ("Terang", NotchTheme.Light)],
-            s.Theme, (x, v) => x.Theme = v);
-        Choice("Warna aksen", [("Hijau", "#34C759"), ("Biru", "#0A84FF"), ("Jingga", "#FF9F0A"), ("Merah muda", "#FF6482"), ("Ungu", "#BF5AF2")],
-            s.Accent, (x, v) => x.Accent = v);
+        Choice("Tema", [("Ikuti Windows", NotchTheme.Windows), ("Gelap", NotchTheme.Dark), ("Terang", NotchTheme.Light), ("Warna sendiri", NotchTheme.Custom)], s.Theme, (x, v) => { x.Theme = v; Dispatcher.BeginInvoke(Build); });
+        if (s.Theme == NotchTheme.Custom) ColorRow("Warna latar", s.SurfaceColor, (x, v) => x.SurfaceColor = v);
+        Choice("Isian latar", [("Polos", SurfaceFill.Plain), ("Gradien lembut", SurfaceFill.Soft), ("Gradien penuh", SurfaceFill.Full)], s.SurfaceFill, (x, v) => { x.SurfaceFill = v; Dispatcher.BeginInvoke(Build); });
+        if (s.SurfaceFill == SurfaceFill.Full) ColorRow("Warna kedua", s.SurfaceColor2, (x, v) => x.SurfaceColor2 = v);
+        Range("Butiran", 0, 100, 5, "%", s.SurfaceGrain, (x, v) => x.SurfaceGrain = v);
+        Range("Kepekatan latar", 40, 100, 5, "%", s.OpacityPercent, (x, v) => x.OpacityPercent = v);
+        Choice("Warna aksen", [("Hijau", "#34C759"), ("Biru", "#0A84FF"), ("Jingga", "#FF9F0A"), ("Merah muda", "#FF6482"), ("Ungu", "#BF5AF2")], s.Accent, (x, v) => x.Accent = v);
+
+        Header("Bentuk");
         FrameworkElement? margin = null;
         Choice("Gaya", [("Menempel di tepi", NotchStyle.Attached), ("Melayang", NotchStyle.Floating)],
             s.Style, (x, v) => { x.Style = v; margin!.IsEnabled = v == NotchStyle.Floating; });
         margin = Range("Jarak dari tepi atas", 0, 24, 1, " px", s.TopMargin, (x, v) => x.TopMargin = v);
         margin.IsEnabled = s.Style == NotchStyle.Floating;
         Range("Tinggi saat tertutup", 28, 44, 1, " px", s.ClosedHeight, (x, v) => x.ClosedHeight = v);
-        Range("Kepekatan latar", 40, 100, 5, "%", s.OpacityPercent, (x, v) => x.OpacityPercent = v);
-        Choice("Ukuran", [.. AppSettings.ScaleChoices.Select(v => ($"{v}%", v))], s.ScalePercent, (x, v) => x.ScalePercent = v);
+
+        Header("Letak dan ukuran");
+        var main = DisplayInfo.Primary();
+        List<(string, string)> screens = [("Layar utama", ""), .. DisplayInfo.All().Where(m => m != main).Select((m, i) => (T("Layar {0}, {1} x {2}", i + 2, m.Width, m.Height), m.Device))];
+        if (screens.All(x => x.Item2 != s.NotchMonitor)) screens.Add(("Layar yang sedang dilepas", s.NotchMonitor));
+        Choice("Layar", [.. screens], s.NotchMonitor, (x, v) => x.NotchMonitor = v);
+        Choice("Ukuran", [.. AppSettings.ScaleChoices.Select(v => (v == 0 ? "Otomatis" : $"{v}%", v))], s.ScalePercent, (x, v) => x.ScalePercent = v);
+        Toggle("Kunci posisi", s.NotchLocked, (x, v) => x.NotchLocked = v);
+        Note("Bila kuncinya dilepas, notch bisa digeser ke kiri dan kanan dengan menyeret bagian atasnya.");
+        Range("Geser dari tengah", -800, 800, 10, " px", s.NotchOffset, (x, v) => x.NotchOffset = v, 64);
+        Action("Kembalikan ke tengah layar", "Tengahkan", () => { _settings.Update(x => x.NotchOffset = 0); Build(); });
+
+        Header("Animasi");
         Choice("FPS animasi", [("Otomatis", (int?)null), .. AppSettings.FpsChoices.Select(v => ($"{v}", (int?)v))], s.Fps, (x, v) => x.Fps = v);
+        Note("Otomatis mengikuti kecepatan layar, dan turun ke 60 saat penghemat baterai menyala.");
+        Toggle("Animasi lebih singkat", s.FastAnimation, (x, v) => x.FastAnimation = v);
     }
 
     private void BuildBar()
@@ -107,14 +265,30 @@ public partial class SettingsWindow : Window
         Choice("Kiri", slots, s.LeftSlot, (x, v) => x.LeftSlot = v);
         Choice("Tengah", slots, s.CenterSlot, (x, v) => x.CenterSlot = v);
         Choice("Kanan", slots, s.RightSlot, (x, v) => x.RightSlot = v);
+        var swap = new Button { Content = T("Tukar kiri dan kanan") };
+        swap.Click += (_, _) => { _settings.Update(x => (x.LeftSlot, x.RightSlot) = (x.RightSlot, x.LeftSlot)); Build(); };
+        var plain = new Button { Content = T("Pulihkan"), Margin = new Thickness(8, 0, 0, 0) };
+        plain.Click += (_, _) => { var fresh = new AppSettings(); _settings.Update(x => (x.LeftSlot, x.CenterSlot, x.RightSlot) = (fresh.LeftSlot, fresh.CenterSlot, fresh.RightSlot)); Build(); };
+        var both = new StackPanel { Orientation = Orientation.Horizontal, Children = { swap, plain } };
+        Row("Susunan slot", both, both);
+        AutomationProperties.SetName(plain, T("Pulihkan susunan slot"));
         Choice("Cincin status", [("Tanpa cincin", StatusRing.None), ("Baterai", StatusRing.Battery), ("Target air", StatusRing.Water), ("Tugas selesai", StatusRing.Tasks)], s.Ring, (x, v) => x.Ring = v);
         Toggle("Tampilkan persentase cincin", s.RingPercent, (x, v) => x.RingPercent = v);
+        Toggle("Mata yang berkedip saat bagian tengah kosong", s.IdleEyes, (x, v) => x.IdleEyes = v);
+
         Header("Kegiatan di tengah");
         Note("Kegiatan yang sedang berlangsung menggantikan slot tengah untuk sementara.");
         Toggle("Status AI coding", s.ShowAiInBar, (x, v) => x.ShowAiInBar = v);
         Toggle("Timer yang berjalan", s.ShowTimerInBar, (x, v) => x.ShowTimerInBar = v);
         Toggle("Lagu yang diputar", s.ShowMusicInBar, (x, v) => x.ShowMusicInBar = v);
+
+        Header("Notch minimal");
+        Toggle("Hanya tampilkan jam", s.NotchMinimal, (x, v) => x.NotchMinimal = v);
+        Choice("Perlihatkan isi lengkap sebentar", Every(), s.PeekMinutes, (x, v) => x.PeekMinutes = v);
+        Toggle("Logo kecil di notch minimal dan tipis", s.ThinLogo, (x, v) => x.ThinLogo = v);
     }
+
+    private static (string, int)[] Every() => [.. NotchRules.GlanceChoices.Select(m => (m == 0 ? "Tidak" : T("Tiap {0} menit", m), m))];
 
     private void BuildPages()
     {
@@ -176,7 +350,21 @@ public partial class SettingsWindow : Window
         Header("Interaksi");
         Choice("Buka dengan", [("Arahkan mouse", NotchTrigger.Hover), ("Klik", NotchTrigger.Click)], s.Trigger, (x, v) => x.Trigger = v);
         Toggle("Ingat halaman terakhir", s.RememberLastPage, (x, v) => x.RememberLastPage = v);
-        Toggle("Sembunyikan saat aplikasi layar penuh", s.HideOnFullscreen, (x, v) => x.HideOnFullscreen = v);
+        Choice("Ikon halaman", [("Selalu tampil", false), ("Saat bagian atas ditunjuk", true)], s.NavOnHover, (x, v) => x.NavOnHover = v);
+        Action("Susunan ringkas: notch pendek, animasi singkat, ikon tersembunyi", "Pakai", () =>
+        {
+            var before = _settings.Current.Clone();
+            _settings.Update(x => (x.ClosedHeight, x.ScalePercent, x.FastAnimation, x.NavOnHover, x.HomeWide, x.AlertStyle) = (28, 100, true, true, false, AlertStyle.Line));
+            Build();
+            Offer(T("Susunan {0} dipakai.", T("Ringkas")), before);
+        });
+
+        Header("Layar penuh dan layar terbagi");
+        Choice("Saat aplikasi memakai layar penuh", [("Sembunyikan notch", FullscreenMode.Hide), ("Notch tipis", FullscreenMode.Thin), ("Tetap tampil", FullscreenMode.Keep)], s.Fullscreen, (x, v) => x.Fullscreen = v);
+        Toggle("Berlaku juga untuk video di peramban", s.FullscreenBrowsers, (x, v) => x.FullscreenBrowsers = v);
+        Toggle("Notch tipis saat dua jendela berbagi layar", s.ThinOnSplit, (x, v) => x.ThinOnSplit = v);
+        Choice("Info sekilas di notch tipis", Every(), s.GlanceMinutes, (x, v) => x.GlanceMinutes = v);
+        Note("Notch tipis hanya garis kecil di tepi atas. Arahkan mouse ke sana untuk membukanya seperti biasa.");
     }
 
     private void BuildAlerts()
@@ -251,7 +439,7 @@ public partial class SettingsWindow : Window
 
     private void Header(string text) => Rows.Children.Add(new TextBlock
     {
-        Text = T(text), FontSize = 20, FontWeight = FontWeights.SemiBold,
+        Text = T(text), Tag = T(text), FontSize = 20, FontWeight = FontWeights.SemiBold,
         Margin = new Thickness(0, Rows.Children.Count == 0 ? 2 : 26, 0, 8),
     });
 
@@ -273,9 +461,14 @@ public partial class SettingsWindow : Window
         Row(label, box, box);
     }
 
-    private FrameworkElement Range(string label, int min, int max, int step, string unit, int current, Action<AppSettings, int> set, double valueWidth = 50)
+    private static string Hour(int hour) => L.Clock(DateTime.Today.AddHours(hour));
+
+    private FrameworkElement Range(string label, int min, int max, int step, string unit, int current, Action<AppSettings, int> set, double valueWidth = 50) =>
+        Range(label, min, max, step, v => v + unit, current, set, valueWidth);
+
+    private FrameworkElement Range(string label, int min, int max, int step, Func<int, string> text, int current, Action<AppSettings, int> set, double valueWidth = 64)
     {
-        var value = new TextBlock { Text = current + unit, Width = valueWidth, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var value = new TextBlock { Text = text(current), Width = valueWidth, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         var slider = new Slider
         {
             Minimum = min, Maximum = max, Value = current, Width = 160,
@@ -285,7 +478,7 @@ public partial class SettingsWindow : Window
         slider.ValueChanged += (_, e) =>
         {
             int v = (int)Math.Round(e.NewValue);
-            value.Text = v + unit;
+            value.Text = text(v);
             _settings.Update(s => set(s, v));
         };
         var panel = new StackPanel { Orientation = Orientation.Horizontal };
@@ -329,14 +522,21 @@ public partial class SettingsWindow : Window
         void Hint() => ghost.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private FrameworkElement Row(string label, UIElement editor, DependencyObject named)
+    /// <param name="note">Penjelasan kecil di bawah labelnya.</param>
+    private FrameworkElement Row(string label, UIElement editor, DependencyObject named, string? note = null)
     {
         label = T(label);
-        AutomationProperties.SetName(named, label);
-        var row = new DockPanel { MinHeight = 44 };
+        if (named != Rows) AutomationProperties.SetName(named, label);
+        var row = new DockPanel { MinHeight = 44, Tag = label };
         DockPanel.SetDock(editor, Dock.Right);
         row.Children.Add(editor);
-        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 16, 0) });
+        var name = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 16, 0) };
+        if (note is null) row.Children.Add(name);
+        else row.Children.Add(new StackPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 8),
+            Children = { name, new TextBlock { Text = T(note), FontSize = 12.5, Opacity = 0.72, TextWrapping = TextWrapping.Wrap, MaxWidth = 440, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 16, 0) } },
+        });
         Rows.Children.Add(row);
         return row;
     }

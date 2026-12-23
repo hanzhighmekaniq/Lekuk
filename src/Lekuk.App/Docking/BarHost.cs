@@ -34,7 +34,7 @@ public sealed class BarHost : IDisposable
         var s = _app.Settings.Current;
         if (_on != s.BarOn) { _on = s.BarOn; _dock.Running.Use(_on); }
         Arrange();
-        string look = string.Join('|', s.Theme, s.Accent, s.StartLogo, s.StartImage, string.Join(',', s.BarLeft), string.Join(',', s.BarRight), s.BarHeight, s.BarMaterial, s.BarColor, s.BarOpacity, s.BarHideMaximized, s.BarDate, s.BarSeconds, s.BarBatteryPercent);
+        string look = string.Join('|', s.Theme, s.Accent, s.StartLogo, s.StartImage, string.Join(',', s.BarLeft), string.Join(',', s.BarRight), s.BarHeight, s.BarMaterial, s.BarColor, s.BarOpacity, s.BarHideMaximized, s.BarDate, s.BarSeconds, s.BarBatteryPercent, s.Clock, s.NotchMonitor, s.NotchOffset, s.ScalePercent, s.SurfaceColor);
         if (look == _look) return;
         _look = look;
         Apply();

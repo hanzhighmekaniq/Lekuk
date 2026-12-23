@@ -16,6 +16,11 @@ public static class Program
         return Run();
     }
 
+    /// <summary>Dijalankan Windows saat pengguna masuk, bukan dibuka pengguna.</summary>
+    public const string StartedByWindows = "--mulai";
+    /// <summary>Diikuti nomor proses lama yang ditunggu sampai selesai, dan bagian pengaturan yang dibuka lagi.</summary>
+    public const string Restarted = "--lanjut";
+
     public static string DefaultFolder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lekuk");
 
     /// <summary>Folder data lain berarti instance terpisah, misalnya untuk pengujian.</summary>

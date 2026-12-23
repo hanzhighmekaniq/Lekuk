@@ -34,6 +34,7 @@ public partial class SettingsWindow
         Header("Di desktop sekarang");
         var list = new StackPanel();
         Rows.Children.Add(list);
+        if (_into is not null) return;
         foreach (var kind in Enum.GetValues<WidgetKind>()) gallery.Children.Add(GalleryItem(kind, () => { on.IsChecked = true; ShowPlaced(list); }));
         ShowPlaced(list);
     }

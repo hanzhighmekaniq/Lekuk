@@ -19,7 +19,7 @@ namespace Lekuk.App;
 public partial class NotchWindow : Window
 {
     // Lebar kanvas tetap supaya jendela tidak bergeser saat halaman berganti; hanya tingginya yang mengikuti.
-    private const double CanvasWidth = 820, Bounce = 28;
+    private const double CanvasWidth = 820, Bounce = 28, ThinHeight = 12, HeaderHeight = 50;
     private static readonly TimeSpan PeekTime = TimeSpan.FromSeconds(5);
     private static readonly IEasingFunction Smooth = new CubicEase { EasingMode = EasingMode.EaseOut };
     private static readonly IEasingFunction Springy = new BackEase { Amplitude = 0.28, EasingMode = EasingMode.EaseOut };
@@ -28,7 +28,11 @@ public partial class NotchWindow : Window
     private readonly Stopwatch _time = Stopwatch.StartNew();
     private readonly DispatcherTimer _delay = new(DispatcherPriority.Input);
     private readonly Dictionary<NotchPage, PageView> _views = [];
-    private readonly RectangleGeometry _clip = new();
+    private readonly RectangleGeometry _clip = new(), _closedClip = new();
+    private readonly Glancer _glancer = new();
+    private ClosedLook _look = ClosedLook.Full;
+    private bool _split, _navShown = true, _moved;
+    private (int Cursor, double Offset)? _grab;
     private PageView? _view;
     private NotchPage _page;
     private NotchPage? _guest;
@@ -36,7 +40,7 @@ public partial class NotchWindow : Window
     private MonitorBounds _monitor;
     private int _displayHz;
     private nint _hwnd, _previousWindow;
-    private double _top, _scale = 1, _closedWidth, _canvasHeight;
+    private double _top, _scale = 1, _closedWidth, _closedHeight, _canvasHeight, _offset;
     private bool _typing, _restoreAfterAlert, _showAll, _heldByPage;
     private readonly Queue<Alert> _alerts = new();
     private readonly DispatcherTimer _alertTimer = new();
@@ -44,6 +48,8 @@ public partial class NotchWindow : Window
 
     /// <summary>Digambar di luar layar, untuk pemeriksa tampilan: pengguna tidak terganggu dan layar penuh tidak menyembunyikannya.</summary>
     internal bool IsOffscreen { get; init; }
+    /// <summary>Keadaan layar pengganti, untuk menggambar notch tipis dan minimal.</summary>
+    internal NotchScene? Scene { get; set; }
 
     public NotchController Controller { get; } = new();
     public NotchPage CurrentPage => _page;
@@ -55,10 +61,17 @@ public partial class NotchWindow : Window
         _app = app;
         InitializeComponent();
         OpenContent.Clip = _clip;
+        ClosedPart.Clip = _closedClip;
 
         Root.MouseEnter += (_, _) => { Controller.PointerEntered(_time.Elapsed); ArmDelay(); };
         Root.MouseLeave += (_, _) => { Controller.PointerLeft(_time.Elapsed); ArmDelay(); };
-        Root.MouseLeftButtonUp += (_, _) => { Controller.Clicked(_time.Elapsed); ArmDelay(); UpdatePin(); };
+        Root.MouseLeftButtonUp += (_, _) => { if (EndMove()) return; Controller.Clicked(_time.Elapsed); ArmDelay(); UpdatePin(); };
+        Root.MouseLeftButtonDown += (_, e) => BeginMove(e);
+        Root.MouseMove += (_, e) => ContinueMove(e);
+        Root.LostMouseCapture += (_, _) => EndMove();
+        TopRow.MouseEnter += (_, _) => ShowNav();
+        TopRow.MouseLeave += (_, _) => ShowNav();
+        TopRow.IsKeyboardFocusWithinChanged += (_, _) => ShowNav();
         Root.PreviewMouseLeftButtonDown += (_, e) => { if (FindTextBox(e.OriginalSource) is not null) BeginTyping(); };
         PreviewKeyDown += OnKey;
         Deactivated += (_, _) => EndTyping(false);
@@ -78,7 +91,7 @@ public partial class NotchWindow : Window
         _app.Tick += OnTick;
         _app.Settings.Changed += ApplySettings;
         _app.ThemeChanged += ApplySettings;
-        _app.FullscreenChanged += OnFullscreen;
+        _app.FullscreenChanged += UpdateLook;
         _app.Media.Changed += UpdateIdle;
         _app.Ai.StateChanged += OnAiChanged;
         _app.Timers.Changed += UpdateIdle;
@@ -153,16 +166,19 @@ public partial class NotchWindow : Window
         if (_app.Settings.Current.LastPage != page) _app.Settings.Update(s => s.LastPage = page);
     }
 
-    private void OnDisplayChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(Place);
+    private void OnDisplayChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(ApplySettings); // skala otomatis ikut dihitung ulang
 
     private void ApplySettings()
     {
         var s = _app.Settings.Current;
         bool floating = s.Style == NotchStyle.Floating;
         _top = floating ? s.TopMargin : 0;
-        _scale = s.ScalePercent / 100.0;
-        Shape.Configure(s.ClosedHeight, floating, Theme.Surface);
-        Idle.Height = ClosedHud.Height = s.ClosedHeight;
+        _monitor = _app.NotchMonitor;
+        _scale = NotchRules.Scale(s.ScalePercent, _monitor.Width / DisplayInfo.ScaleOf(_monitor)) / 100.0;
+        _offset = s.NotchOffset;
+        Shape.Configure(floating, Theme.Surface, Theme.Grain);
+        ClosedHud.Height = s.ClosedHeight;
+        TopRow.Cursor = s.NotchLocked ? null : Cursors.SizeWE;
         Shape.Margin = ClosedPart.Margin = OpenContent.Margin = new Thickness(0, _top, 0, 0);
         Root.LayoutTransform = new ScaleTransform(_scale, _scale);
         Root.Width = CanvasWidth;
@@ -183,6 +199,8 @@ public partial class NotchWindow : Window
             Controller.Trigger = s.Trigger;
             UpdatePin();
         }
+        ShowNav();
+        UpdateLook();
         TakeVolumeKeys();
         if (_hwnd != 0) Place();
         else UpdateIdle();
@@ -190,12 +208,18 @@ public partial class NotchWindow : Window
 
     private void Place()
     {
-        _monitor = DisplayInfo.Primary();
+        _monitor = _app.NotchMonitor;
         _displayHz = DisplayInfo.RefreshRate(_monitor.Device);
-        double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        int x = IsOffscreen ? -20000 : _monitor.Left + (int)Math.Round((_monitor.Width - Width * dpi) / 2);
-        OverlayWindow.MoveTopmost(_hwnd, x, _monitor.Top);
+        Locate();
         UpdateIdle();
+    }
+
+    private void Locate()
+    {
+        // Skala layarnya, bukan skala jendela: saat pindah layar, jendelanya baru menyesuaikan sesudah dipindahkan.
+        double dpi = IsOffscreen ? 1 : DisplayInfo.ScaleOf(_monitor), offset = NotchRules.Offset(_offset, _monitor.Width / dpi, _scale);
+        int x = IsOffscreen ? -20000 : _monitor.Left + (int)Math.Round((_monitor.Width - Width * dpi) / 2 + offset * dpi);
+        OverlayWindow.MoveTopmost(_hwnd, x, _monitor.Top);
     }
 
     private void SetCanvas(double height)
@@ -208,18 +232,38 @@ public partial class NotchWindow : Window
 
     private void OnTick()
     {
+        if (_app.Settings.Current.ThinOnSplit && !_app.IsFullscreen && !IsOffscreen)
+        {
+            var area = DisplayInfo.WorkAreas().FirstOrDefault(w => w.Device == _monitor.Device);
+            _split = NotchRules.IsSplit([.. AppWindows.VisibleOn(_monitor.Device, 2).Select(r => (r.Left, r.Top, r.Width, r.Height))], (area.Left, area.Top, area.Width, area.Height));
+        }
+        else _split = false;
+        UpdateLook();
         UpdateIdle();
         if (Controller.IsOpen) _view?.Refresh();
     }
 
     private void UpdateIdle()
     {
-        double width = Idle.Width = Idle.Update(_app);
-        if (_hudShown && ClosedHud.IsVisible) width = _hudWidth;
-        if (_closedWidth == width) return;
-        bool first = _closedWidth == 0;
-        _closedWidth = width;
-        Animate(NotchShape.ClosedWidthProperty, width, first ? 0 : 260);
+        var look = _look == ClosedLook.Hidden ? ClosedLook.Full : _look;
+        double normal = _app.Settings.Current.ClosedHeight, width = Idle.Width = Idle.Update(_app, look, Controller.IsOpen);
+        double height = Idle.Height = look == ClosedLook.Thin && !Idle.IsGreeting ? ThinHeight : normal;
+        if (_hudShown && ClosedHud.Visibility == Visibility.Visible) (width, height) = (_hudWidth, normal);
+        int time = _closedWidth == 0 ? 0 : 260;
+        if (_closedWidth != width) { _closedWidth = width; Animate(NotchShape.ClosedWidthProperty, width, time); }
+        if (_closedHeight != height) { _closedHeight = height; Animate(NotchShape.ClosedHeightProperty, height, time); }
+    }
+
+    /// <summary>Sapaan singkat setelah Lekuk dimulai.</summary>
+    public async void Greet(string text)
+    {
+        await Task.Delay(500);
+        if (!IsVisible || Controller.IsOpen) return;
+        Idle.Greeting = text;
+        UpdateIdle();
+        await Task.Delay(2600);
+        Idle.Greeting = null;
+        UpdateIdle();
     }
 
     private void OnAiChanged(AiSession session)
@@ -230,29 +274,75 @@ public partial class NotchWindow : Window
         UpdateIdle();
     }
 
-    private void OnFullscreen()
+    /// <summary>Menentukan bentuk notch tertutup menurut layar penuh, layar terbagi, dan intipan berkala.</summary>
+    private void UpdateLook()
     {
-        if (IsOffscreen) return;
+        var s = _app.Settings.Current;
+        var scene = Scene ?? (IsOffscreen ? default : new(_app.IsFullscreen, _app.IsFullscreenBrowser, _split, false));
+        bool glancing = _glancer.Update(DateTime.Now, NotchRules.GlanceEvery(s, NotchRules.Look(s, scene)));
+        var look = NotchRules.Look(s, scene with { Glancing = glancing || scene.Glancing });
+        if (look == _look) return;
+        var before = _look;
+        _look = look;
         TakeVolumeKeys();
-        if (_app.IsFullscreen)
+        if (look == ClosedLook.Hidden)
         {
-            if (!_app.Settings.Current.HideOnFullscreen) return;
             Controller.ForceClose();
             UpdatePin();
             Hide();
+            return;
         }
-        else if (!IsVisible)
-        {
-            Show();
-            Place();
-        }
+        if (before == ClosedLook.Hidden) { if (!IsVisible) Show(); Place(); }
+        UpdateIdle();
+        Fade(Idle, 0, _hudShown ? 0 : 1);
+    }
+
+    private void BeginMove(MouseButtonEventArgs e)
+    {
+        if (_app.Settings.Current.NotchLocked || Controller.IsOpen && e.GetPosition(OpenContent).Y > HeaderHeight) return;
+        (_grab, _moved) = ((DisplayInfo.Cursor().X, _offset), false);
+        Root.CaptureMouse();
+    }
+
+    private void ContinueMove(MouseEventArgs e)
+    {
+        if (_grab is not { } from) return;
+        if (e.LeftButton != MouseButtonState.Pressed) { EndMove(); return; }
+        int moved = DisplayInfo.Cursor().X - from.Cursor;
+        if (!_moved && Math.Abs(moved) < 6) return;
+        _moved = true;
+        double dpi = DisplayInfo.ScaleOf(_monitor);
+        _offset = NotchRules.Offset(from.Offset + moved / dpi, _monitor.Width / dpi, _scale);
+        Locate();
+    }
+
+    /// <returns>Notch baru saja digeser, jadi lepasnya tombol mouse bukan klik.</returns>
+    private bool EndMove()
+    {
+        if (_grab is null) return false;
+        bool moved = _moved;
+        (_grab, _moved) = (null, false);
+        Root.ReleaseMouseCapture();
+        if (moved) _app.Settings.Update(s => s.NotchOffset = (int)Math.Round(_offset));
+        return moved;
+    }
+
+    /// <summary>Ikon halaman selalu tampil, atau baru saat bagian atas notch ditunjuk; selain itu hanya judul halamannya.</summary>
+    private void ShowNav()
+    {
+        bool show = !_app.Settings.Current.NavOnHover || TopRow.IsMouseOver || TopRow.IsKeyboardFocusWithin || _showAll;
+        if (show == _navShown) return;
+        _navShown = show;
+        NavRow.IsHitTestVisible = show;
+        Fade(NavRow, null, show ? 1 : 0);
+        Fade(PageTitle, null, show ? 0 : 1);
     }
 
     // Saat notch disembunyikan, tombol volume dikembalikan supaya indikator Windows muncul lagi.
     private void TakeVolumeKeys()
     {
         var s = _app.Settings.Current;
-        _app.System.TakeVolumeKeys(s.HudVolume && s.HudReplaceWindows && !(_app.IsFullscreen && s.HideOnFullscreen));
+        _app.System.TakeVolumeKeys(s.HudVolume && s.HudReplaceWindows && _look != ClosedLook.Hidden);
     }
 
     private void ArmDelay()
@@ -283,6 +373,8 @@ public partial class NotchWindow : Window
         Animate(NotchShape.ProgressProperty, open ? 1 : 0, open ? 420 : 280, open ? Springy : Smooth, done: () =>
         {
             if (open || Controller.IsOpen) return;
+            // Dibuka lewat pintasan di atas aplikasi layar penuh: sembunyi lagi setelah dipakai.
+            if (_look == ClosedLook.Hidden) Hide();
             if (_restoreAfterAlert) ShowNormal();
             if (_alerts.Count > 0) NextAlert();
         });
@@ -292,6 +384,7 @@ public partial class NotchWindow : Window
     {
         double p = Shape.Progress;
         ClosedPart.Opacity = Math.Clamp(1 - p * 4, 0, 1);
+        _closedClip.Rect = new Rect(Math.Max(0, (CanvasWidth - Shape.Current.Width) / 2), 0, Shape.Current.Width, Shape.Current.Height);
         OpenContent.Opacity = Math.Clamp((p - 0.55) / 0.45, 0, 1);
         var size = Shape.Current;
         _clip.Rect = new Rect((OpenContent.Width - size.Width) / 2, 0, size.Width, size.Height);
@@ -316,6 +409,7 @@ public partial class NotchWindow : Window
                 next.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
         }
         _page = id;
+        PageTitle.Text = T(PageCatalog.Get(id).Title);
         foreach (RadioButton tab in Nav.Children) tab.IsChecked = (NotchPage)tab.Tag == id;
         next.SetShown(Controller.IsOpen && _alert is null);
         next.Refresh();
@@ -327,6 +421,7 @@ public partial class NotchWindow : Window
     {
         EndTyping(true);
         _showAll = show;
+        ShowNav();
         AllPages.Show(show);
         PageHost.Show(!show);
         _view?.SetShown(!show && Controller.IsOpen && _alert is null);
@@ -380,7 +475,7 @@ public partial class NotchWindow : Window
         {
             // Tanpa From: arah bisa berbalik di tengah jalan tanpa lompatan.
             To = to,
-            Duration = SystemParameters.ClientAreaAnimation ? TimeSpan.FromMilliseconds(milliseconds) : TimeSpan.Zero,
+            Duration = SystemParameters.ClientAreaAnimation ? TimeSpan.FromMilliseconds(milliseconds * (_app.Settings.Current.FastAnimation ? 0.55 : 1)) : TimeSpan.Zero,
             EasingFunction = easing ?? Smooth,
         };
         Timeline.SetDesiredFrameRate(animation, EffectiveFps);

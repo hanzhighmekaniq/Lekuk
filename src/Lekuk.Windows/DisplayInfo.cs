@@ -12,6 +12,12 @@ public static class DisplayInfo
 {
     public static MonitorBounds Primary() => Read(MonitorFromPoint(default, 1));
 
+    /// <summary>Monitor bernama ini, atau yang utama bila sedang tidak terpasang.</summary>
+    public static MonitorBounds Named(string device) => device.Length > 0 && All().FirstOrDefault(m => m.Device == device) is { Width: > 0 } found ? found : Primary();
+
+    /// <summary>Letak mouse dalam piksel fisik.</summary>
+    public static (int X, int Y) Cursor() => GetCursorPos(out var at) ? (at.X, at.Y) : default;
+
     /// <summary>Monitor tempat mouse berada.</summary>
     public static MonitorBounds AtCursor() => Read(MonitorFromPoint(GetCursorPos(out var at) ? at : default, 2));
 

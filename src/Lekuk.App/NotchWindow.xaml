@@ -13,9 +13,9 @@
     <!-- Root tanpa latar: hanya bentuk notch yang menangkap mouse. -->
     <Grid x:Name="Root" AllowDrop="True" HorizontalAlignment="Left" VerticalAlignment="Top">
         <ui:NotchShape x:Name="Shape" />
-        <Grid x:Name="ClosedPart" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False">
-            <local:IdleBar x:Name="Idle" HorizontalAlignment="Center" />
-            <local:HudView x:Name="ClosedHud" HorizontalAlignment="Center" Visibility="Collapsed" />
+        <Grid x:Name="ClosedPart" VerticalAlignment="Top" IsHitTestVisible="False">
+            <local:IdleBar x:Name="Idle" HorizontalAlignment="Center" VerticalAlignment="Top" />
+            <local:HudView x:Name="ClosedHud" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed" />
         </Grid>
 
         <Grid x:Name="OpenContent" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top">
@@ -24,7 +24,9 @@
                 <RowDefinition Height="50" />
                 <RowDefinition />
             </Grid.RowDefinitions>
-            <Grid Margin="20,10,20,0">
+            <Grid x:Name="TopRow" Background="Transparent">
+            <TextBlock x:Name="PageTitle" Style="{StaticResource Title}" Margin="32,10,0,0" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False" />
+            <Grid x:Name="NavRow" Margin="20,10,20,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />
                     <ColumnDefinition Width="Auto" />
@@ -39,6 +41,7 @@
                     <Button x:Name="SettingsButton" Style="{StaticResource IconButton}" Content="&#xE713;"
                             ToolTip="{ui:T 'Pengaturan Lekuk'}" AutomationProperties.Name="{ui:T 'Pengaturan Lekuk'}" />
                 </StackPanel>
+            </Grid>
             </Grid>
             <Grid x:Name="PageHost" Grid.Row="1" />
             <WrapPanel x:Name="AllPages" Grid.Row="1" Margin="28,8,24,14" Visibility="Collapsed" />

@@ -229,7 +229,7 @@ public sealed class DockWindow : Window
     {
         if (_hwnd == 0 || Fixed is not null) return;
         var s = Settings;
-        bool full = _monitor.Left == 0 && _monitor.Top == 0 ? _app.IsFullscreen : DisplayInfo.IsFullscreenAppActive(_monitor);
+        bool full = _app.IsFullscreenOn(_monitor);
         if (full != _full) { _full = full; if (full) Hide(); else { Show(); Locate(); } }
         bool hide = s.DockHiding switch
         {

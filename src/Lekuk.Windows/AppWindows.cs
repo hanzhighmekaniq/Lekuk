@@ -30,6 +30,18 @@ public sealed class AppWindows
         return found;
     }
 
+    /// <summary>Jendela yang tampak di satu layar, yang terdepan lebih dulu.</summary>
+    public static List<ScreenRect> VisibleOn(string monitor, int most)
+    {
+        var found = new List<ScreenRect>();
+        EnumWindows((hwnd, _) =>
+        {
+            if (IsTaskbarWindow(hwnd) && !IsIconic(hwnd) && MonitorOf(hwnd) == monitor && Bounds(hwnd) is { Width: > 120, Height: > 120 } place) found.Add(place);
+            return found.Count < most;
+        }, 0);
+        return found;
+    }
+
     /// <summary>Aturan yang sama dengan taskbar: tampak, tidak dimiliki jendela lain, dan ada di desktop virtual ini.</summary>
     public static bool IsTaskbarWindow(nint hwnd)
     {

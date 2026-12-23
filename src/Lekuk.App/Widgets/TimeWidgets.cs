@@ -42,7 +42,7 @@ public sealed class OverviewWidget : WidgetView
     {
         var now = DateTime.Now;
         var power = App.Stats.Power;
-        _clock.Text = now.ToString("HH.mm", Culture);
+        _clock.SetClock(now);
         _date.Text = now.ToString(IsSmall ? "ddd, d MMM" : "dddd, d MMMM", Culture);
         _percent.Text = power.Percent is int p ? $"{p}%" : "–";
         _power.Text = power.Percent is null ? T("Tanpa baterai") : IsSmall ? T(power.PluggedIn ? "{0}% mengisi daya" : "Baterai {0}%", power.Percent) : power.PluggedIn ? T("mengisi") : T("baterai");
@@ -70,7 +70,7 @@ public sealed class ClockWidget : WidgetView
     public override void Refresh()
     {
         var now = DateTime.Now;
-        _clock.Text = now.ToString("HH.mm", Culture);
+        _clock.SetClock(now);
         _date.Text = now.ToString("dddd, d MMMM", Culture);
     }
 }
@@ -189,7 +189,7 @@ public sealed class WorldClockWidget : WidgetView
         foreach (var (city, time, note) in _rows)
         {
             var there = TimeZoneInfo.ConvertTime(here, city.Zone());
-            time.Text = there.ToString("HH.mm", Culture);
+            time.SetClock(there.DateTime);
             double hours = (there.Offset - here.Offset).TotalHours;
             string day = (there.Date - here.Date).Days switch { 1 => T("besok"), -1 => T("kemarin"), _ => "" };
             string gap = hours == 0 ? T("sama dengan di sini") : T(hours > 0 ? "+{0} jam" : "{0} jam", Math.Round(hours, 2));

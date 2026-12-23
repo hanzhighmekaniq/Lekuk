@@ -30,6 +30,9 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args is [Program.Restarted, var before, ..] && int.TryParse(before, out int old))
+            try { System.Diagnostics.Process.GetProcessById(old).WaitForExit(15_000); } catch (ArgumentException) { } // sudah selesai
+
         // LEKUK_DATA memindahkan folder data, misalnya untuk pengujian, dan membuat instance terpisah.
         string? custom = Environment.GetEnvironmentVariable("LEKUK_DATA");
         string data = custom is { Length: > 0 } ? custom : AppServices.DefaultFolder;
@@ -39,7 +42,7 @@ public partial class App : Application
         _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, instance + ".Show");
         if (!first)
         {
-            _showSignal.Set();
+            if (e.Args is not [Program.StartedByWindows]) _showSignal.Set();
             Shutdown();
             return;
         }
@@ -52,6 +55,7 @@ public partial class App : Application
         _widgets = new(_services);
         _standby = new(_services) { IsBusy = () => _services.Prompter.IsRunning || Windows.OfType<CaptureOverlay>().Any() };
         _services.ShowStandby = _standby.Show;
+        _services.Restart = Restart;
         _dock = new(_services);
         _bar = new(_services, _dock);
         _start = new(_services, _dock);
@@ -61,12 +65,30 @@ public partial class App : Application
         _tray = new TrayIcon(window, _services, Shutdown);
         _showWait = ThreadPool.RegisterWaitForSingleObject(_showSignal,
             (_, _) => Dispatcher.BeginInvoke(window.Reveal), null, Timeout.Infinite, false);
+
+        var s = _services.Settings.Current;
+        if (e.Args is [Program.Restarted, _, var section]) OpenSettings(section);
+        else if (s.KeepOpen) window.Reveal();
+        else if (s.Greeting) window.Greet(T("Halo"));
+    }
+
+    private void Restart(string? section)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { ArgumentList = { Program.Restarted, Environment.ProcessId.ToString(CultureInfo.InvariantCulture) } };
+        if (section is not null) start.ArgumentList.Add(section);
+        System.Diagnostics.Process.Start(start)?.Dispose();
+        Shutdown();
     }
 
     public static AppServices CreateServices(string folder)
     {
         var services = new AppServices(folder);
-        L.Use(services.Settings.Current.Language, CultureInfo.CurrentUICulture);
+        L.Use(services.Settings.Current.Language, CultureInfo.CurrentUICulture, CultureInfo.CurrentCulture);
+        ApplyClock();
+        services.Settings.Changed += ApplyClock; // bahasa baru berlaku setelah Lekuk dimulai ulang, format jam langsung
+
+        void ApplyClock() => L.UseClock(services.Settings.Current.Clock, CultureInfo.CurrentCulture);
+
         return services;
     }
 

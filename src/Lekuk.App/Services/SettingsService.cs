@@ -11,6 +11,7 @@ public sealed class SettingsService
 
     public SettingsService(string path)
     {
+        IsNew = !System.IO.File.Exists(path);
         _store = new(path);
         Current = _store.Load();
         _save.Tick += async (_, _) => await SaveAsync();
@@ -20,6 +21,8 @@ public sealed class SettingsService
 
     public AppSettings Current { get; private set; }
     public bool SaveFailed { get; private set; }
+    /// <summary>Belum pernah ada pengaturan di komputer ini.</summary>
+    public bool IsNew { get; }
 
     public event Action? Changed;
     public event Action? Saved;
@@ -30,9 +33,10 @@ public sealed class SettingsService
         Commit();
     }
 
-    public void Reset()
+    /// <summary>Mengganti seluruh pengaturan, misalnya saat impor, pemulihan, dan pembatalannya.</summary>
+    public void Replace(AppSettings next)
     {
-        Current = new();
+        Current = next.Clone();
         Commit();
     }
 

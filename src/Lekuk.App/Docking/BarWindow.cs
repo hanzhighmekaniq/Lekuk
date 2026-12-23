@@ -67,8 +67,9 @@ public sealed class BarWindow : Window
         var s = Settings;
         _dpi = Fixed is not null ? VisualTreeHelper.GetDpi(this).DpiScaleX : DisplayInfo.ScaleOf(_monitor);
         (Width, Height) = (Wide, s.BarHeight);
-        double side = _monitor.Left == 0 && _monitor.Top == 0 ? (Wide - NotchSpace) / 2 : Wide / 2;
-        _left.MaxWidth = _right.MaxWidth = Math.Max(120, side - 6);
+        bool shared = _app.NotchMonitor.Device == Device;
+        double side = shared ? (Wide - NotchSpace) / 2 : Wide / 2, shift = shared ? NotchRules.Offset(s.NotchOffset, Wide, NotchRules.Scale(s.ScalePercent, Wide) / 100.0) : 0;
+        (_left.MaxWidth, _right.MaxWidth) = (Math.Max(120, side + shift - 6), Math.Max(120, side - shift - 6));
         _ = DressAsync();
         Locate();
     }
@@ -113,7 +114,7 @@ public sealed class BarWindow : Window
     public void CheckSpace()
     {
         if (_hwnd == 0 || Fixed is not null) return;
-        bool full = _monitor.Left == 0 && _monitor.Top == 0 ? _app.IsFullscreen : DisplayInfo.IsFullscreenAppActive(_monitor);
+        bool full = _app.IsFullscreenOn(_monitor);
         if (full != _full) { _full = full; if (full) Hide(); else { Show(); Locate(); Refresh(); } }
         nint active = _host.Running.Active;
         bool hide = Settings.BarHideMaximized && active != 0 && AppWindows.IsMaximized(active) && _host.Running.Of(active)?.Windows.Any(w => w.Handle == active && w.Monitor == Device) == true

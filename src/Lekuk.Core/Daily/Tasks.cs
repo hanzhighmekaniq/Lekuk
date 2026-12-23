@@ -120,7 +120,8 @@ public static class TaskText
         return first.Date == now.Date ? time : $"{day}, {time}";
     }
 
-    public static string Clock(DateTime time) => time.ToString("HH.mm", Culture);
+    public static string Clock(DateTime time) => L.Clock(time);
+    private static string Typed(DateTime time) => L.TypedClock(TimeOnly.FromDateTime(time));
 
     public static string Day(DateTime date, DateTime now) => (date.Date - now.Date).Days switch
     {
@@ -134,9 +135,10 @@ public static class TaskText
     public static string Editable(TaskItem t)
     {
         if (t.When is not { } first) return t.Title;
-        string text = $"{t.Title} {first.ToString("d MMM yyyy", Culture)}";
+        // Nama bulan hanya dikenali dalam bahasa Indonesia dan Inggris.
+        string text = $"{t.Title} {first.ToString(Current.Code is "id" or "en" ? "d MMM yyyy" : "yyyy-MM-dd", Culture)}";
         if (t.AllDay) return text;
-        if (t.Start is not null && t.Due is { } end) return $"{text} {Clock(first)}-{Clock(end)}";
-        return $"{text} {(t.Start is not null ? T("mulai") + " " : "")}{Clock(first)}";
+        if (t.Start is not null && t.Due is { } end) return $"{text} {Typed(first)}-{Typed(end)}";
+        return $"{text} {(t.Start is not null ? (Current.Code == "id" ? "mulai" : "from") + " " : "")}{Typed(first)}";
     }
 }

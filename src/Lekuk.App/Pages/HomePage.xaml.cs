@@ -28,7 +28,7 @@ public partial class HomePage : PageView
     public override void Refresh()
     {
         var now = DateTime.Now;
-        Clock.Text = now.ToString("HH.mm", Culture);
+        Clock.SetClock(now);
         Date.Text = now.ToString("dddd, d MMMM yyyy", Culture);
     }
 

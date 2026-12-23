@@ -116,6 +116,8 @@ public static class Diagnostics
         await Task.Delay(420);
         Save(window, "hal-99-semua");
         window.SelectPage(NotchPage.Home);
+        if (only.Length == 0 || only.Any(o => "pesan-tutup-tangkap".Contains(o.Split('-')[0])))
+        {
         app.Alerts.Show(new(T("Sesi fokus selesai"), T("Jeda {0} menit.", 5), "\uE916") { Actions = [new(T("Mulai"), () => { }), new(T("Nanti"), () => { })] });
         await Task.Delay(500);
         Save(window, "pesan-kartu");
@@ -145,18 +147,26 @@ public static class Diagnostics
         window.Controller.ForceClose();
         await Task.Delay(600);
         await OverlayAsync(shot);
+        }
 
+        // Bagian yang banyak menunggu dilewati bila gambarnya tidak diminta.
+        if (Wanted("lirik-melayang"))
+        {
         app.Settings.Update(s => s.FloatingLyrics = true);
         var lyrics = new FloatingLyrics(app);
         lyrics.Update();
         await Task.Delay(300);
         Save(lyrics, "lirik-melayang");
         lyrics.Close();
+        app.Settings.Update(s => s.FloatingLyrics = false);
+        }
 
         await Docking.DockSamples.RunAsync(app, Wanted, Save);
         await DeskAsync();
         await WidgetsAsync();
-        var settings = new SettingsWindow(app) { ShowActivated = false };
+        if (Wanted("bentuk")) await LooksAsync();
+        // Di luar layar supaya tidak menutupi pekerjaan pengguna.
+        var settings = new SettingsWindow(app) { ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0 };
         settings.Show();
         for (int i = 0; i < settings.SectionCount; i++)
         {
@@ -166,6 +176,45 @@ public static class Diagnostics
             Save(settings, $"atur-{i:00}");
         }
         settings.Close();
+
+        async Task LooksAsync()
+        {
+            window.Controller.ForceClose();
+            app.Timers.Change((s, _) => s.Pomodoro.Reset(app.Timers.Plan));
+            app.Settings.Update(s => (s.NotchMinimal, s.ThinOnSplit, s.IdleEyes, s.ShowMusicInBar, s.ShowAiInBar, s.PrayerInBar) = (false, true, true, false, false, false));
+            await Look("mata", default);
+            await Look("tipis", new(false, false, true, false));
+            app.Settings.Update(s => s.NotchMinimal = true);
+            await Look("minimal", default);
+            window.Greet(T("Halo"));
+            await Task.Delay(1700);
+            Save(window, "bentuk-halo");
+            await Task.Delay(1800);
+            app.Settings.Update(s => (s.NotchMinimal, s.NavOnHover) = (false, true));
+            window.Reveal();
+            await Task.Delay(700);
+            foreach (var (name, change) in new (string, Action<AppSettings>)[]
+            {
+                ("lembut", s => (s.SurfaceFill, s.SurfaceGrain) = (SurfaceFill.Soft, 40)),
+                ("lembut-terang", s => s.Theme = NotchTheme.Light),
+                ("penuh", s => (s.Theme, s.SurfaceFill, s.SurfaceGrain, s.NavOnHover) = (NotchTheme.Custom, SurfaceFill.Full, 60, false)),
+                ("krem", s => (s.SurfaceFill, s.SurfaceColor, s.SurfaceGrain) = (SurfaceFill.Plain, "#F3E9D8", 0)),
+            })
+            {
+                app.Settings.Update(change);
+                await Page(NotchPage.Tasks, name);
+                await Page(NotchPage.Home, name);
+            }
+            app.Settings.Update(s => (s.Theme, s.SurfaceFill, s.SurfaceGrain, s.IdleEyes, s.ThinOnSplit) = (NotchTheme.Dark, SurfaceFill.Plain, 0, false, false));
+
+            async Task Look(string name, NotchScene scene)
+            {
+                window.Scene = scene;
+                app.Settings.Update(_ => { });
+                await Task.Delay(600);
+                Save(window, $"bentuk-{name}");
+            }
+        }
 
         async Task DeskAsync()
         {

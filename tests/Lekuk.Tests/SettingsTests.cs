@@ -51,7 +51,7 @@ public sealed class SettingsTests : IDisposable
     {
         Write("""{ "ClosedHeight": 999, "OpacityPercent": 0, "ScalePercent": 117, "Fps": 7, "TopMargin": -5, "Accent": "x" }""");
         var s = Store.Load();
-        Assert.Equal((44, 40, 100, 0), (s.ClosedHeight, s.OpacityPercent, s.ScalePercent, s.TopMargin));
+        Assert.Equal((44, 40, 0, 0), (s.ClosedHeight, s.OpacityPercent, s.ScalePercent, s.TopMargin));
         Assert.Null(s.Fps);
         Assert.Equal(AppSettings.AccentChoices[0], s.Accent);
     }

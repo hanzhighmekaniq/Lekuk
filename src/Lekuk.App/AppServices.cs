@@ -97,6 +97,12 @@ public sealed class AppServices : IDisposable
     /// <summary>FPS animasi yang berlaku sekarang.</summary>
     public Func<int> AnimationFps { get; set; } = () => 60;
     public Action ShowStandby { get; set; } = () => { };
+    /// <summary>Pilihan awal langkah demi langkah.</summary>
+    public Action ShowIntro { get; set; } = () => { };
+    /// <summary>Penunjuk singkat di sekitar notch.</summary>
+    public Action ShowTour { get; set; } = () => { };
+    /// <summary>Menutup lalu menjalankan Lekuk lagi; isinya bagian pengaturan yang dibuka sesudahnya.</summary>
+    public Action<string?> Restart { get; set; } = _ => { };
     /// <summary>Membuka atau menutup Menu Mulai milik Lekuk; null berarti di layar tempat mouse berada.</summary>
     public Action<Docking.StartAnchor?> ToggleStart { get; set; } = _ => { };
     public Func<nint> NotchHandle { get; set; } = () => 0;
@@ -112,8 +118,16 @@ public sealed class AppServices : IDisposable
     public event Action? ThemeChanged;
     public event Action? FullscreenChanged;
 
-    /// <summary>Aplikasi lain sedang memakai layar penuh di monitor utama.</summary>
+    /// <summary>Aplikasi lain sedang memakai layar penuh di layar tempat notch berada.</summary>
     public bool IsFullscreen { get; private set; }
+    /// <summary>Aplikasi layar penuh itu peramban, misalnya sedang memutar video.</summary>
+    public bool IsFullscreenBrowser { get; private set; }
+
+    /// <summary>Layar tempat notch berada.</summary>
+    public MonitorBounds NotchMonitor => DisplayInfo.Named(Settings.Current.NotchMonitor);
+
+    public bool IsFullscreenOn(MonitorBounds monitor) => monitor.Device == _notchDevice ? IsFullscreen : DisplayInfo.IsFullscreenAppActive(monitor);
+    private string _notchDevice = "";
 
     public void StartClock()
     {
@@ -139,10 +153,12 @@ public sealed class AppServices : IDisposable
     private void OnTick()
     {
         Stats.Sample();
-        bool fullscreen = DisplayInfo.IsFullscreenAppActive(DisplayInfo.Primary());
-        if (fullscreen != IsFullscreen)
+        var monitor = NotchMonitor;
+        _notchDevice = monitor.Device;
+        bool fullscreen = DisplayInfo.IsFullscreenAppActive(monitor), browser = fullscreen && NotchRules.IsBrowser(AppWindows.IdentityOf(OverlayWindow.Foreground()).Path);
+        if (fullscreen != IsFullscreen || browser != IsFullscreenBrowser)
         {
-            IsFullscreen = fullscreen;
+            (IsFullscreen, IsFullscreenBrowser) = (fullscreen, browser);
             FullscreenChanged?.Invoke();
         }
         Timers.Tick();

@@ -141,7 +141,7 @@ public sealed class StandbyWindow : Window
     {
         var s = _app.Settings.Current;
         var now = DateTime.Now;
-        _clock.Text = now.ToString("HH.mm", Culture);
+        _clock.SetClock(now);
         _date.Text = now.ToString("dddd, d MMMM yyyy", Culture);
 
         var weather = s.StandbyWeather ? _app.Weather.Report : null;

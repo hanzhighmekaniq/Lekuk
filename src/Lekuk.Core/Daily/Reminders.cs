@@ -34,7 +34,7 @@ public sealed class ReminderBook
 
     [JsonIgnore] public bool HasEnabled => Items.Any(x => x.Enabled);
 
-    public static string Interval(Reminder r) => r.At is { } at ? T("Setiap hari {0}", at.ToString("HH.mm", Culture))
+    public static string Interval(Reminder r) => r.At is { } at ? T("Setiap hari {0}", L.Clock(at))
         : r.EveryMinutes % 1440 == 0 ? T("Setiap {0} hari", r.EveryMinutes / 1440)
         : r.EveryMinutes % 60 == 0 ? T("Setiap {0} jam", r.EveryMinutes / 60) : T("Setiap {0} menit", r.EveryMinutes);
 }

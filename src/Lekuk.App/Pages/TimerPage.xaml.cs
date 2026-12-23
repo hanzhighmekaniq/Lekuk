@@ -117,7 +117,7 @@ public partial class TimerPage : PageView
         {
             case TimerKind.Timer:
                 Digits.Text = TimeText.Countdown(state.Timer.Remaining(now));
-                Caption.Text = state.Timer.EndsAt is { } end ? T("Selesai pukul {0}", end.ToLocalTime().ToString("HH.mm", Culture))
+                Caption.Text = state.Timer.EndsAt is { } end ? T("Selesai pukul {0}", L.Clock(end.ToLocalTime().DateTime))
                     : state.Timer.IsActive ? T("Dijeda") : T("Pilih durasi, lalu mulai");
                 break;
             case TimerKind.Pomodoro:
@@ -126,7 +126,7 @@ public partial class TimerPage : PageView
                 Digits.Text = WheelDigits.Text = TimeText.Countdown(left);
                 Ring.Set(p.Clock.IsActive ? left / p.Clock.Length : 1, p.Phase == PomodoroPhase.Focus ? Theme.Accent : Theme.Blue, Theme.Track);
                 Phase.Text = p.Phase switch { PomodoroPhase.Focus => T("Fokus"), PomodoroPhase.ShortBreak => T("Jeda pendek"), _ => T("Jeda panjang") };
-                Caption.Text = p.Clock.EndsAt is { } until ? T("Sampai pukul {0}", until.ToLocalTime().ToString("HH.mm", Culture))
+                Caption.Text = p.Clock.EndsAt is { } until ? T("Sampai pukul {0}", L.Clock(until.ToLocalTime().DateTime))
                     : p.Clock.IsActive ? T("Dijeda") : T("Siap dimulai");
                 break;
             default:

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Lekuk.App.Pages;
 using Lekuk.App.Ui;
 using Lekuk.Core;
@@ -10,7 +11,7 @@ namespace Lekuk.App;
 /// <summary>Isi notch saat tertutup: tiga slot, dengan kegiatan yang sedang berlangsung di tengah.</summary>
 public partial class IdleBar : UserControl
 {
-    private const double MinWidthClosed = 204;
+    private const double MinWidthClosed = 204, ThinWidth = 116;
     private static readonly TimeSpan FinishedVisible = TimeSpan.FromSeconds(10);
 
     private sealed record Activity(string Text, Brush? Dot = null, ImageSource? Picture = null, string? Glyph = null);
@@ -20,17 +21,56 @@ public partial class IdleBar : UserControl
 
     public IdleBar() => InitializeComponent();
 
+    public bool IsGreeting => Hello.Visibility == Visibility.Visible;
+
+    /// <summary>Sapaan yang menggantikan semua isi untuk sesaat; null mengembalikannya.</summary>
+    public string? Greeting
+    {
+        set
+        {
+            Show(Hello, value is not null);
+            Hello.Text = value ?? "";
+            if (value is null || !SystemParameters.ClientAreaAnimation) return;
+            // Terbuka dari kiri, seperti sedang ditulis.
+            Hello.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var clip = new RectangleGeometry(new Rect(0, 0, 0, 60));
+            Hello.Clip = clip;
+            clip.BeginAnimation(RectangleGeometry.RectProperty, new RectAnimation(new Rect(0, 0, Hello.DesiredSize.Width + 4, 60), TimeSpan.FromMilliseconds(900)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } });
+        }
+    }
+
+    /// <param name="open">Notch sedang terbuka, jadi bilah ini tidak terlihat.</param>
     /// <returns>Lebar yang dibutuhkan isinya.</returns>
-    public double Update(AppServices app)
+    public double Update(AppServices app, ClosedLook look = ClosedLook.Full, bool open = false)
     {
         var s = app.Settings.Current;
+        bool full = look == ClosedLook.Full && !IsGreeting;
+        Show(LeftPart, full);
+        Show(RightPart, full);
+        if (IsGreeting || look == ClosedLook.Thin)
+        {
+            Eyes.IsOn = false;
+            foreach (UIElement part in CenterPart.Children) Show(part, part == Logo && s.ThinLogo && !IsGreeting);
+            Logo.Width = 13;
+            Logo.Margin = default;
+            Show(CenterPart, !IsGreeting);
+            _measured = "";
+            return _width = IsGreeting ? Math.Max(MinWidthClosed, Need(Hello) + 60) : ThinWidth;
+        }
         var now = DateTime.Now;
         var power = app.Stats.Power;
-        var activity = FindActivity(app);
+        var activity = full ? FindActivity(app) : null;
         var system = app.Stats.Snapshot with { Tasks = app.Tasks.LeftToday, Water = (int)(app.Water.Progress * 100) };
 
         Left.Text = IdleText.Format(s.LeftSlot, now, system);
-        Center.Text = activity?.Text ?? IdleText.Format(s.CenterSlot, now, system);
+        Center.Text = !full ? L.Clock(now) : activity?.Text ?? IdleText.Format(s.CenterSlot, now, system);
+        Show(Center, Center.Text.Length > 0);
+        Show(Logo, !full && s.ThinLogo);
+        (Logo.Width, Logo.Margin) = (15, new Thickness(0, 0, 8, 0));
+        // Matanya menempati bagian tengah selama tidak ada yang perlu ditampilkan di sana.
+        bool eyes = s.IdleEyes && full && Center.Text.Length == 0;
+        Eyes.IsOn = eyes && !open;
+        Show(Eyes, eyes);
         Right.Text = IdleText.Format(s.RightSlot, now, system);
 
         Show(Dot, activity?.Dot is not null);
@@ -39,7 +79,7 @@ public partial class IdleBar : UserControl
         PictureBrush.ImageSource = activity?.Picture;
         Show(Glyph, activity?.Glyph is not null);
         Glyph.Text = activity?.Glyph ?? "";
-        Show(CenterPart, Center.Text.Length > 0);
+        Show(CenterPart, Center.Text.Length > 0 || eyes);
 
         Show(Bolt, power is { Percent: not null, PluggedIn: true } && s.RightSlot == IdleSlot.Battery);
         double? ring = s.Ring switch
@@ -56,11 +96,12 @@ public partial class IdleBar : UserControl
         RingText.Text = $"{Math.Round((ring ?? 0) * 100)}%";
 
         // Mengukur ulang hanya bila isinya berubah.
-        string signature = $"{Left.Text}|{Center.Text}|{Right.Text}|{activity?.Glyph}|{activity?.Dot is null}|{activity?.Picture is null}|{Ring.Visibility}{(s.RingPercent ? RingText.Text : "")}|{Bolt.Visibility}";
+        string signature = $"{look}|{eyes}|{Logo.Visibility}|{Left.Text}|{Center.Text}|{Right.Text}|{activity?.Glyph}|{activity?.Dot is null}|{activity?.Picture is null}|{Ring.Visibility}{(s.RingPercent ? RingText.Text : "")}|{Bolt.Visibility}";
         if (signature == _measured) return _width;
         _measured = signature;
+        if (!full) return _width = Math.Ceiling(Math.Max(84, Need(CenterPart)));
         double side = Math.Max(Need(LeftPart), Need(RightPart));
-        _width = Math.Ceiling(Math.Max(MinWidthClosed, 2 * side + Need(CenterPart) + (Center.Text.Length > 0 ? 0 : 24)));
+        _width = Math.Ceiling(Math.Max(MinWidthClosed, 2 * side + Need(CenterPart) + (CenterPart.Visibility == Visibility.Visible ? 0 : 24)));
         return _width;
     }
 

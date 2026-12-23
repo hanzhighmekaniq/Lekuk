@@ -260,7 +260,7 @@ public sealed class StatusStrip : StackPanel
         _updates.Add(() =>
         {
             var (now, s) = (DateTime.Now, _app.Settings.Current);
-            string time = now.ToString(s.BarSeconds ? L.Culture.DateTimeFormat.LongTimePattern : L.Culture.DateTimeFormat.ShortTimePattern, L.Culture);
+            string time = L.Clock(now, s.BarSeconds);
             Text(label, s.BarDate ? now.ToString("ddd d MMM", L.Culture) + "  " + time : time);
             string tip = now.ToString("D", L.Culture);
             if (!Equals(button.ToolTip, tip)) button.ToolTip = tip;

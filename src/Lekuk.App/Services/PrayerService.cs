@@ -102,7 +102,7 @@ public sealed class PrayerService
         _pausedMusic = false;
     }
 
-    public static string Clock(DateTimeOffset at) => at.ToString("HH.mm", Culture);
+    public static string Clock(DateTimeOffset at) => L.Clock(at.DateTime);
 
     /// <summary>"1 jam 12 menit", "8 menit".</summary>
     public static string Left(TimeSpan t)

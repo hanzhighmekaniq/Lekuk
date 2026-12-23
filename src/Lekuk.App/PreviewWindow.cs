@@ -8,6 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Lekuk.Core;
 using Lekuk.App.Ui;
 using Lekuk.Core.Desk;
 using Lekuk.Core.Shelf;
@@ -415,7 +416,7 @@ public sealed class PreviewWindow : Window
         Add(await Task.Run(() => ShellIcons.TypeName(path)), true);
         foreach (string note in notes) Add(note);
         if (info.Exists) Add(Previews.Size(info.Length));
-        if (Path.Exists(path)) Add(T("Diubah {0}", System.IO.File.GetLastWriteTime(path).ToString("d MMMM yyyy, HH.mm", Culture)));
+        if (Path.Exists(path) && System.IO.File.GetLastWriteTime(path) is var changed) Add(T("Diubah {0}", $"{changed.ToString("d MMMM yyyy", Culture)}, {L.Clock(changed)}"));
         var root = new DockPanel { Margin = new Thickness(0, 0, 0, 18) };
         root.Children.Add(picture);
         root.Children.Add(text);

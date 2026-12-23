@@ -1,0 +1,149 @@
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Lekuk.App.Ui;
+using Lekuk.Core;
+using Lekuk.Windows;
+using Microsoft.Win32;
+
+namespace Lekuk.App;
+
+public partial class SettingsWindow
+{
+    private static string Profile => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    private void BuildGeneral()
+    {
+        var s = _settings.Current;
+        Header("Umum");
+        // Instance uji memakai folder data lain dan tidak boleh ikut berjalan saat Windows dimulai.
+        var start = new CheckBox { IsChecked = StartsWithWindows, MinWidth = 0, IsEnabled = _app.Folder == AppServices.DefaultFolder };
+        start.WhenToggled(on => { if (!SetStartsWithWindows(on)) { Say(T("Windows menolak perubahan ini.")); Build(); } });
+        Row("Mulai saat masuk Windows", start, start);
+        Toggle("Sapaan saat Lekuk dimulai", s.Greeting, (x, v) => x.Greeting = v);
+        Toggle("Sematkan terbuka saat Lekuk dimulai", s.KeepOpen, (x, v) => x.KeepOpen = v);
+
+        Header("Bahasa dan waktu");
+        Choice("Bahasa", [("Ikuti Windows", AppLanguage.Windows), .. L.All.Select(l => (l.Name, l.Id))], s.Language, (x, v) => { x.Language = v; Dispatcher.BeginInvoke(Build); });
+        if (L.Resolve(s.Language, CultureInfo.CurrentUICulture) != L.Current)
+        {
+            var restart = new Button { Content = T("Mulai ulang Lekuk"), Style = (Style)FindResource("AccentButtonStyle") };
+            restart.Click += (_, _) => { _settings.Flush(); _app.Restart("Umum"); };
+            Row("Bahasa berganti setelah Lekuk dimulai ulang", restart, restart);
+        }
+        Choice("Format jam", [("Ikuti Windows", ClockStyle.Auto), ("24 jam", ClockStyle.Hours24), ("12 jam", ClockStyle.Hours12)], s.Clock, (x, v) => x.Clock = v);
+
+        Header("Susunan siap pakai");
+        Note("Mengubah beberapa pengaturan sekaligus. Data, lokasi, widget, dan aplikasi yang tersemat tidak berubah.");
+        foreach (var preset in SettingsPreset.All) PresetRow(preset);
+
+        Header("Pindahkan tata letak");
+        Action("Simpan tampilan ini ke berkas", "Ekspor", Export);
+        Action("Pakai tampilan dari berkas", "Impor", Import);
+        Note("Berkasnya tidak memuat kalender, lokasi, catatan, kunci API, atau data pribadi lain.");
+
+        Header("Pengenalan");
+        Action("Pilihan awal, langkah demi langkah", "Ulangi", () => _app.ShowIntro());
+        Action("Tur singkat di notch", "Mulai", () => { Close(); _app.ShowTour(); });
+    }
+
+    private static string StartCommand => $"\"{Environment.ProcessPath}\" {Program.StartedByWindows}";
+    public static bool StartsWithWindows => Startup.IsOn("Lekuk", Environment.ProcessPath!);
+    public static bool SetStartsWithWindows(bool on) => Startup.Set("Lekuk", StartCommand, on);
+
+    private void PresetRow(SettingsPreset preset)
+    {
+        var use = new Button { Content = T("Pakai") };
+        use.Click += (_, _) =>
+        {
+            var before = _settings.Current.Clone();
+            _settings.Update(preset.Apply);
+            Build();
+            Offer(T("Susunan {0} dipakai.", T(preset.Name)), before);
+        };
+        Row(preset.Name, use, use, preset.Note);
+        AutomationProperties.SetName(use, T("Pakai susunan {0}", T(preset.Name)));
+    }
+
+    private void Export()
+    {
+        var dialog = new SaveFileDialog { Title = T("Simpan tata letak"), FileName = T("Tata letak Lekuk") + ".json", Filter = "JSON|*.json" };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            File.WriteAllText(dialog.FileName, LayoutFile.Write(_settings.Current, Profile));
+            Say(T("Tata letak disimpan."));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Say(T("Berkasnya tidak bisa ditulis. Pilih folder lain.")); }
+    }
+
+    private void Import()
+    {
+        var dialog = new OpenFileDialog { Title = T("Pilih berkas tata letak"), Filter = "JSON|*.json" };
+        if (dialog.ShowDialog(this) != true) return;
+        AppSettings? next = null;
+        try { if (new FileInfo(dialog.FileName).Length < 4_000_000) next = LayoutFile.Read(File.ReadAllText(dialog.FileName), _settings.Current, Profile, Path.Exists); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        if (next is null) { Say(T("Ini bukan berkas tata letak Lekuk. Tidak ada yang diubah.")); return; }
+        var before = _settings.Current.Clone();
+        _settings.Replace(next);
+        Build();
+        Offer(T("Tata letak dipakai. Aplikasi yang tidak ada di komputer ini dilewati."), before);
+    }
+
+    private void BuildAbout()
+    {
+        Header("Tentang");
+        Row(T("Lekuk {0}", typeof(SettingsWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]), new TextBlock(), Rows);
+        Action("Pengaturan, tugas, dan catatan tersimpan di folder ini", "Buka folder", () => Shell.Open(_app.Folder));
+        string licenses = Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt");
+        if (File.Exists(licenses)) Action("Lisensi komponen yang dipakai", "Buka", () => Shell.Open(licenses));
+
+        Header("Yang dikirim ke internet");
+        Note("Lekuk tidak punya server sendiri dan tidak mengumpulkan data pemakaian. Sambungan hanya terjadi untuk fitur berikut.");
+        foreach (var (name, note) in new[]
+        {
+            ("Cuaca", "Koordinat kota yang Anda pilih dikirim ke Open-Meteo, paling sering tiap 30 menit."),
+            ("Lirik", "Judul, artis, album, dan durasi lagu dikirim ke lrclib.net. Bisa dimatikan di Musik dan lirik."),
+            ("Kalender", "Alamat langganan yang Anda tambahkan dibaca tiap 30 menit."),
+            ("Tanya AI", "Pertanyaan dikirim ke penyedia yang Anda pilih, dengan kunci Anda sendiri."),
+        }) Row(name, new TextBlock(), Rows, note);
+    }
+
+    private static readonly (string Name, string Color)[] SurfaceColors =
+    [
+        ("Biru malam", "#16213A"), ("Arang", "#1E1F24"), ("Hutan", "#12291F"), ("Anggur", "#3A1626"), ("Kopi", "#2B1D14"), ("Ungu tua", "#2A1C4A"), ("Krem", "#F3E9D8"), ("Kabut", "#DDE3EA"),
+    ];
+
+    /// <summary>Pilihan warna siap pakai, dengan kolom untuk warna lain.</summary>
+    private void ColorRow(string label, string current, Action<AppSettings, string> set)
+    {
+        var swatches = new WrapPanel { Width = 356 };
+        foreach (var (name, color) in SurfaceColors)
+        {
+            var chip = new RadioButton { GroupName = label, IsChecked = string.Equals(color, current, StringComparison.OrdinalIgnoreCase), Style = null, Margin = new Thickness(0, 0, 2, 0), ToolTip = T(name), Cursor = Cursors.Hand, Template = SwatchTemplate([color, color]) };
+            AutomationProperties.SetName(chip, T(name));
+            chip.Checked += (_, _) => { _settings.Update(x => set(x, color)); Build(); };
+            swatches.Children.Add(chip);
+        }
+        var box = new TextBox { Text = current, Width = 96, MaxLength = 7, ToolTip = T("Kode warna, misalnya #16213A"), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        AutomationProperties.SetName(box, T("Kode warna"));
+        box.LostKeyboardFocus += (_, _) => Commit();
+        box.KeyDown += (_, e) => { if (e.Key == Key.Enter) Commit(); };
+        var all = new StackPanel { Children = { swatches, box } };
+        Row(label, all, all).Margin = new Thickness(0, 6, 0, 6);
+
+        void Commit()
+        {
+            string text = box.Text.Trim() is { Length: 6 } bare ? "#" + bare : box.Text.Trim();
+            if (!AppSettings.IsHexColor(text)) { box.Text = current; return; }
+            if (string.Equals(text, current, StringComparison.OrdinalIgnoreCase)) return;
+            _settings.Update(x => set(x, text.ToUpperInvariant()));
+            Dispatcher.BeginInvoke(Build);
+        }
+    }
+}

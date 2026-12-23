@@ -14,7 +14,7 @@ public partial class PrayerPage : PageView
     {
         InitializeComponent();
         Change.Click += (_, _) => PickPlace();
-        Choose.Click += (_, _) => { if (App.Settings.Current.Worship == WorshipMode.Custom) App.OpenSettings(); else PickPlace(); };
+        Choose.Click += (_, _) => { if (App.Settings.Current.Worship == WorshipMode.Custom) App.OpenSettings("Ibadah"); else PickPlace(); };
         App.Prayer.Changed += () => { _built = ""; RequestResize(); if (IsShown) Refresh(); };
     }
 

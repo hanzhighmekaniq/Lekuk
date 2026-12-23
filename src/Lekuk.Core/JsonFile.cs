@@ -3,21 +3,25 @@ using System.Text.Json.Serialization;
 
 namespace Lekuk.Core;
 
-/// <summary>Berkas JSON kecil. Isi yang rusak disisihkan sebagai .rusak dan diganti bawaan.</summary>
-public sealed class JsonFile<T>(string path) where T : class, new()
+public static class JsonText
 {
-    private static readonly JsonSerializerOptions Options = new()
+    /// <summary>Bentuk yang dipakai semua berkas Lekuk: rapi, dan pilihan ditulis dengan namanya.</summary>
+    public static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
     };
+}
 
+/// <summary>Berkas JSON kecil. Isi yang rusak disisihkan sebagai .rusak dan diganti bawaan.</summary>
+public sealed class JsonFile<T>(string path) where T : class, new()
+{
     public T Load()
     {
         try
         {
             return File.Exists(path)
-                ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options) ?? throw new JsonException("Isi kosong.")
+                ? JsonSerializer.Deserialize<T>(File.ReadAllText(path), JsonText.Options) ?? throw new JsonException("Isi kosong.")
                 : new();
         }
         catch (JsonException)
@@ -36,7 +40,7 @@ public sealed class JsonFile<T>(string path) where T : class, new()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             string temp = path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(value, Options));
+            File.WriteAllText(temp, JsonSerializer.Serialize(value, JsonText.Options));
             File.Move(temp, path, true);
             return true;
         }

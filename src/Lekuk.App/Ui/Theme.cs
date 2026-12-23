@@ -16,11 +16,16 @@ public static class Theme
     public static Brush Accent { get; private set; } = Brushes.White;
     public static Brush Track { get; private set; } = Brushes.Gray;
     public static Brush Surface { get; private set; } = Brushes.Black;
+    /// <summary>Butiran halus di atas latar notch; null bila dimatikan.</summary>
+    public static Brush? Grain { get; private set; }
 
     public static void Apply(AppSettings s)
     {
-        IsLight = s.Theme == NotchTheme.Light || (s.Theme == NotchTheme.Windows && WindowsTheme.AppsUseLight());
-        Fill(Application.Current.Resources, s, IsLight);
+        bool light = s.Theme == NotchTheme.Light || (s.Theme == NotchTheme.Windows && WindowsTheme.AppsUseLight());
+        var tone = SurfaceTone.From(s, light);
+        IsLight = tone.IsLight;
+        Fill(Application.Current.Resources, s, tone);
+        Grain = MakeGrain(s.SurfaceGrain);
     }
 
     public static bool IsLightFor(PartTheme theme) => theme switch { PartTheme.Dark => false, PartTheme.Light => true, _ => IsLight };
@@ -28,7 +33,7 @@ public static class Theme
     /// <summary>Tema tersendiri untuk satu jendela, misalnya Dock gelap saat notch terang.</summary>
     public static void Fill(ResourceDictionary r, AppSettings s, PartTheme theme)
     {
-        if (theme != PartTheme.Same) { Fill(r, s, IsLightFor(theme)); return; }
+        if (theme != PartTheme.Same) { Fill(r, s, SurfaceTone.From(new() { Accent = s.Accent }, IsLightFor(theme))); return; }
         foreach (string key in Keys) r.Remove(key);
     }
 
@@ -40,43 +45,55 @@ public static class Theme
 
     private static readonly string[] Keys = ["Fg", "FgDim", "FgFaint", "Hover", "Soft", "Faint", "Clear", "Track", "Accent", "AccentText", "OnAccent", "Surface", "Panel"];
 
-    private static void Fill(ResourceDictionary r, AppSettings s, bool light)
+    private static void Fill(ResourceDictionary r, AppSettings s, SurfaceTone tone)
     {
+        bool light = tone.IsLight;
         byte alpha = (byte)Math.Round(255 * s.OpacityPercent / 100.0);
         var accent = Frozen((Color)ColorConverter.ConvertFromString(s.Accent));
         var track = light ? Alpha(0x22, 0x00) : Alpha(0x2C, 0xFF);
-        var surface = Frozen(light ? Color.FromArgb(alpha, 0xF7, 0xF7, 0xF9) : Color.FromArgb(alpha, 0x08, 0x08, 0x0A));
+        Brush surface = tone.Top == tone.Bottom ? Frozen(ToColor(tone.Top, alpha)) : new LinearGradientBrush(ToColor(tone.Top, alpha), ToColor(tone.Bottom, alpha), new Point(0.35, 0), new Point(0.65, 1));
+        if (surface.CanFreeze) surface.Freeze();
         if (ReferenceEquals(r, Application.Current.Resources)) (Accent, Track, Surface) = (accent, track, surface);
 
-        r["Fg"] = light ? Solid(0x1C, 0x1C, 0x1E) : Solid(0xF5, 0xF5, 0xF7);
-        r["FgDim"] = light ? Solid(0x5C, 0x5C, 0x63) : Solid(0xB4, 0xB4, 0xBC);
-        r["FgFaint"] = light ? Solid(0x6E, 0x6E, 0x76) : Solid(0x8E, 0x8E, 0x96);
+        r["Fg"] = Frozen(ToColor(tone.Text));
+        r["FgDim"] = Frozen(ToColor(tone.TextDim));
+        r["FgFaint"] = Frozen(ToColor(tone.TextFaint));
         r["Hover"] = light ? Alpha(0x12, 0x00) : Alpha(0x1C, 0xFF);
         r["Soft"] = light ? Alpha(0x12, 0x00) : Alpha(0x1E, 0xFF);
         r["Faint"] = light ? Alpha(0x08, 0x00) : Alpha(0x0C, 0xFF);
         r["Clear"] = Brushes.Transparent;
         r["Track"] = track;
         r["Accent"] = accent;
-        r["AccentText"] = Frozen(Readable((Color)ColorConverter.ConvertFromString(s.Accent), light));
+        r["AccentText"] = Frozen(ToColor(tone.AccentText));
         // Semua pilihan aksen cukup terang, jadi teks gelap paling terbaca di atasnya.
         r["OnAccent"] = Solid(0x0B, 0x0B, 0x0D);
         r["Surface"] = surface;
-        r["Panel"] = light ? Solid(0xF7, 0xF7, 0xF9) : Solid(0x1A, 0x1A, 0x1D);
+        r["Panel"] = Frozen(ToColor(tone.Panel));
     }
 
-    /// <summary>Warna aksen untuk teks: di tema terang digelapkan sampai kontrasnya minimal 4,5 : 1.</summary>
-    private static Color Readable(Color color, bool light)
-    {
-        if (!light) return color;
-        for (double k = 1; k > 0.2; k -= 0.04)
-        {
-            var dark = Color.FromRgb((byte)(color.R * k), (byte)(color.G * k), (byte)(color.B * k));
-            if (1.0 / (Luminance(dark) + 0.05) >= 4.8) return dark; // putih kebiruan panel sedikit lebih gelap dari putih
-        }
-        return color;
+    private static Color ToColor(Rgb c, byte alpha = 255) => Color.FromArgb(alpha, c.R, c.G, c.B);
 
-        static double Luminance(Color c) => 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
-        static double Linear(byte v) => v / 255.0 is var x && x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
+    private static ImageBrush? _grain;
+    private static int _grainOf = -1;
+
+    private static Brush? MakeGrain(int percent)
+    {
+        if (percent == 0) return null;
+        if (_grain is not null && _grainOf == percent) return _grain;
+        const int size = 160;
+        var (pixels, random) = (new byte[size * size * 4], new Random(11));
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            // Bintik terang dan gelap sama banyak, jadi warna latarnya tidak bergeser.
+            byte alpha = (byte)(random.NextDouble() * random.NextDouble() * 1.3 * percent), shade = random.Next(2) == 0 ? alpha : (byte)0;
+            (pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]) = (shade, shade, shade, alpha);
+        }
+        var image = System.Windows.Media.Imaging.BitmapSource.Create(size, size, 96, 96, PixelFormats.Pbgra32, null, pixels, size * 4);
+        image.Freeze();
+        var brush = new ImageBrush(image) { TileMode = TileMode.Tile, ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, size * 0.8, size * 0.8), Stretch = Stretch.Fill };
+        brush.Freeze();
+        (_grain, _grainOf) = (brush, percent);
+        return brush;
     }
 
     private static Brush Alpha(byte alpha, byte gray) => Frozen(Color.FromArgb(alpha, gray, gray, gray));
