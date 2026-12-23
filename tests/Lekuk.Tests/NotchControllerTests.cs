@@ -103,4 +103,17 @@ public class NotchControllerTests
         c.Tick(Ms(20000));
         Assert.True(c.IsOpen);
     }
+
+    [Fact]
+    public void Held_notch_waits_until_released()
+    {
+        var c = OpenedByHover();
+        c.SetHeld(true, Ms(150));
+        c.PointerLeft(Ms(200));
+        c.Tick(Ms(9000));
+        Assert.True(c.IsOpen);
+        c.SetHeld(false, Ms(9000));
+        c.Tick(Ms(9280));
+        Assert.False(c.IsOpen);
+    }
 }

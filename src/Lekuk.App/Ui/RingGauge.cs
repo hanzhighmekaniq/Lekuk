@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace Lekuk.App;
+namespace Lekuk.App.Ui;
 
 /// <summary>Cincin kecil berisi nilai 0 sampai 1.</summary>
 public sealed class RingGauge : FrameworkElement

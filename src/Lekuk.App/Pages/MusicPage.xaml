@@ -1,0 +1,86 @@
+<local:PageView x:Class="Lekuk.App.Pages.MusicPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Lekuk.App.Ui"
+                xmlns:local="clr-namespace:Lekuk.App.Pages">
+    <Grid Margin="26,2,24,14">
+        <Grid x:Name="Player">
+            <Grid.RowDefinitions>
+                <RowDefinition />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+
+            <Grid Width="136" Height="136" VerticalAlignment="Center">
+                <Border x:Name="CoverBox" CornerRadius="14" Background="{DynamicResource Soft}">
+                    <Grid>
+                        <TextBlock Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="40" Foreground="{DynamicResource FgFaint}" />
+                        <Border CornerRadius="14"><Border.Background><ImageBrush x:Name="Cover" Stretch="UniformToFill" /></Border.Background></Border>
+                    </Grid>
+                </Border>
+                <ui:CassetteView x:Name="Cassette" Width="136" Height="88" Visibility="Collapsed" />
+            </Grid>
+
+            <Grid Grid.Column="1" Margin="22,0,0,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock x:Name="Track" Style="{StaticResource Title}" />
+                        <TextBlock x:Name="Artist" Style="{StaticResource Dim}" Margin="0,1,0,0" />
+                    </StackPanel>
+                    <TextBlock x:Name="Source" Grid.Column="1" Style="{StaticResource Dim}" FontSize="12" Foreground="{DynamicResource FgFaint}" Margin="12,4,0,0" />
+                </Grid>
+
+                <StackPanel Grid.Row="1" VerticalAlignment="Center" Margin="0,4,0,4">
+                    <TextBlock x:Name="LineNow" Style="{StaticResource Strong}" TextWrapping="Wrap" MaxHeight="42" />
+                    <TextBlock x:Name="LineNext" Style="{StaticResource Dim}" Margin="0,3,0,0" />
+                    <Button x:Name="Retry" Style="{StaticResource SoftButton}" Content="{ui:T 'Coba lagi'}" Padding="10,4" Margin="0,6,0,0" HorizontalAlignment="Left" />
+                </StackPanel>
+
+                <Grid Grid.Row="2">
+                    <StackPanel Orientation="Horizontal" Margin="-8,0,0,0">
+                        <Button x:Name="Previous" Style="{StaticResource IconButton}" Content="&#xE892;" ToolTip="{ui:T 'Lagu sebelumnya'}" AutomationProperties.Name="{ui:T 'Lagu sebelumnya'}" />
+                        <Button x:Name="Play" Style="{StaticResource IconButton}" FontSize="19" Width="40" Height="34" />
+                        <Button x:Name="Next" Style="{StaticResource IconButton}" Content="&#xE893;" ToolTip="{ui:T 'Lagu berikutnya'}" AutomationProperties.Name="{ui:T 'Lagu berikutnya'}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <StackPanel x:Name="OffsetPanel" Orientation="Horizontal">
+                            <Button x:Name="Earlier" Style="{StaticResource IconButton}" Content="&#xE738;" FontSize="11" Width="26" ToolTip="{ui:T 'Lirik lebih cepat'}" AutomationProperties.Name="{ui:T 'Lirik lebih cepat'}" />
+                            <TextBlock x:Name="Offset" Style="{StaticResource Dim}" FontSize="12" MinWidth="54" TextAlignment="Center" VerticalAlignment="Center" />
+                            <Button x:Name="Later" Style="{StaticResource IconButton}" Content="&#xE710;" FontSize="11" Width="26" ToolTip="{ui:T 'Lirik lebih lambat'}" AutomationProperties.Name="{ui:T 'Lirik lebih lambat'}" />
+                        </StackPanel>
+                        <ToggleButton x:Name="Floating" Style="{StaticResource IconButton}" Content="&#xE90A;" ToolTip="{ui:T 'Lirik melayang'}" AutomationProperties.Name="{ui:T 'Lirik melayang'}" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+
+            <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="44" />
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="44" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="Elapsed" Style="{StaticResource Dim}" FontSize="12" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                <Slider x:Name="Seek" Grid.Column="1" AutomationProperties.Name="{ui:T 'Posisi lagu'}" />
+                <TextBlock x:Name="Total" Grid.Column="2" Style="{StaticResource Dim}" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+            </Grid>
+        </Grid>
+
+        <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Text="{ui:T 'Belum ada musik yang diputar'}" Style="{StaticResource Title}" HorizontalAlignment="Center" />
+            <TextBlock Text="{ui:T 'Putar lagu di Spotify, browser, atau pemutar lain. Kontrolnya muncul di sini.'}" Style="{StaticResource Dim}" Margin="0,4,0,0" />
+            <Button x:Name="OpenPlayer" Style="{StaticResource PrimaryButton}" Margin="0,12,0,0" HorizontalAlignment="Center" Content="{ui:T 'Buka pemutar web'}" />
+        </StackPanel>
+    </Grid>
+</local:PageView>

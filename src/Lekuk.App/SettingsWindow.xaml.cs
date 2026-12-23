@@ -1,50 +1,62 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using Lekuk.App.Pages;
 using Lekuk.Core;
 
 namespace Lekuk.App;
 
 public partial class SettingsWindow : Window
 {
-    private static readonly (string, IdleSlot)[] Slots =
-    [
-        ("Kosong", IdleSlot.Empty), ("Jam", IdleSlot.Clock), ("Tanggal", IdleSlot.Date),
-        ("Baterai", IdleSlot.Battery), ("CPU", IdleSlot.Cpu), ("RAM", IdleSlot.Ram),
-    ];
-
+    private readonly AppServices _app;
     private readonly SettingsService _settings;
-    private readonly AiMonitor _ai;
+    private readonly (string Title, Action Build)[] _sections;
 
-    public SettingsWindow(SettingsService settings, AiMonitor ai)
+    public SettingsWindow(AppServices app)
     {
-        _ai = ai;
-        _settings = settings;
+        _app = app;
+        _settings = app.Settings;
         ThemeMode = ThemeMode.System;
         InitializeComponent();
-        Build();
+
+        _sections =
+        [
+            ("Tampilan", BuildLook), ("Bilah tertutup", BuildBar), ("Halaman", BuildPages), ("Interaksi", BuildInteraction),
+            ("Musik dan lirik", BuildMusic), ("AI coding", BuildAi),
+        ];
+        foreach (var (title, _) in _sections) Sections.Items.Add(T(title));
+        Sections.SelectionChanged += (_, _) => { Build(); Scroll.ScrollToTop(); };
+        Sections.SelectedIndex = 0;
+
         ShowStatus();
         _settings.Saved += ShowStatus;
-        _ai.ConnectionChanged += Build;
-        Closed += (_, _) => { _ai.ConnectionChanged -= Build; _settings.Saved -= ShowStatus; _settings.Flush(); };
+        _app.Ai.ConnectionChanged += Build;
+        Closed += (_, _) => { _app.Ai.ConnectionChanged -= Build; _settings.Saved -= ShowStatus; _settings.Flush(); };
         ResetButton.Click += (_, _) =>
         {
-            if (MessageBox.Show(this, "Kembalikan semua pengaturan Lekuk ke bawaan?", "Lekuk",
+            if (MessageBox.Show(this, T("Kembalikan semua pengaturan Lekuk ke bawaan?"), "Lekuk",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             _settings.Reset();
             Build();
         };
     }
 
+    public void Select(int index) => Sections.SelectedIndex = index;
+    public int SectionCount => _sections.Length;
+
     private void ShowStatus() => Status.Text = _settings.SaveFailed
-        ? "Pengaturan berlaku, tetapi gagal disimpan. Periksa ruang disk atau izin folder."
-        : "Perubahan langsung berlaku dan tersimpan otomatis.";
+        ? T("Pengaturan berlaku, tetapi gagal disimpan. Periksa ruang disk atau izin folder.")
+        : T("Perubahan langsung berlaku dan tersimpan otomatis.");
 
     private void Build()
     {
-        var s = _settings.Current;
         Rows.Children.Clear();
+        if (Sections.SelectedIndex >= 0) _sections[Sections.SelectedIndex].Build();
+    }
 
+    private void BuildLook()
+    {
+        var s = _settings.Current;
         Header("Tampilan");
         Choice("Tema", [("Ikuti Windows", NotchTheme.Windows), ("Gelap", NotchTheme.Dark), ("Terang", NotchTheme.Light)],
             s.Theme, (x, v) => x.Theme = v);
@@ -58,47 +70,118 @@ public partial class SettingsWindow : Window
         Range("Tinggi saat tertutup", 28, 44, 1, " px", s.ClosedHeight, (x, v) => x.ClosedHeight = v);
         Range("Kepekatan latar", 40, 100, 5, "%", s.OpacityPercent, (x, v) => x.OpacityPercent = v);
         Choice("Ukuran", [.. AppSettings.ScaleChoices.Select(v => ($"{v}%", v))], s.ScalePercent, (x, v) => x.ScalePercent = v);
+        Choice("FPS animasi", [("Otomatis", (int?)null), .. AppSettings.FpsChoices.Select(v => ($"{v}", (int?)v))], s.Fps, (x, v) => x.Fps = v);
+    }
 
-        Header("Bilah saat tertutup");
-        Choice("Kiri", Slots, s.LeftSlot, (x, v) => x.LeftSlot = v);
-        Choice("Tengah", Slots, s.CenterSlot, (x, v) => x.CenterSlot = v);
-        Choice("Kanan", Slots, s.RightSlot, (x, v) => x.RightSlot = v);
-        Choice("Cincin status", [("Tanpa cincin", StatusRing.None), ("Baterai", StatusRing.Battery)],
-            s.Ring, (x, v) => x.Ring = v);
+    private void BuildBar()
+    {
+        var s = _settings.Current;
+        (string, IdleSlot)[] slots =
+        [
+            ("Kosong", IdleSlot.Empty), ("Jam", IdleSlot.Clock), ("Tanggal", IdleSlot.Date),
+            ("Baterai", IdleSlot.Battery), ("CPU", IdleSlot.Cpu), ("RAM", IdleSlot.Ram),
+        ];
+        Header("Bilah tertutup");
+        Choice("Kiri", slots, s.LeftSlot, (x, v) => x.LeftSlot = v);
+        Choice("Tengah", slots, s.CenterSlot, (x, v) => x.CenterSlot = v);
+        Choice("Kanan", slots, s.RightSlot, (x, v) => x.RightSlot = v);
+        Choice("Cincin status", [("Tanpa cincin", StatusRing.None), ("Baterai", StatusRing.Battery)], s.Ring, (x, v) => x.Ring = v);
+        Header("Kegiatan di tengah");
+        Note("Kegiatan yang sedang berlangsung menggantikan slot tengah untuk sementara.");
+        Toggle("Status AI coding", s.ShowAiInBar, (x, v) => x.ShowAiInBar = v);
+        Toggle("Lagu yang diputar", s.ShowMusicInBar, (x, v) => x.ShowMusicInBar = v);
+    }
 
+    private void BuildPages()
+    {
+        Header("Halaman");
+        Note("Halaman teratas menjadi halaman pertama saat notch dibuka.");
+        var shown = _settings.Current.Pages;
+        foreach (var id in shown.Concat(Enum.GetValues<NotchPage>().Except(shown)))
+        {
+            int index = Array.IndexOf(shown, id);
+            var panel = new StackPanel { Orientation = Orientation.Horizontal };
+            panel.Children.Add(Move("\uE70E", "Naikkan", index > 0, () => Swap(index, index - 1)));
+            panel.Children.Add(Move("\uE70D", "Turunkan", index >= 0 && index < shown.Length - 1, () => Swap(index, index + 1)));
+            var box = new CheckBox { IsChecked = index >= 0, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0), IsEnabled = index < 0 || shown.Length > 1 };
+            box.Click += (_, _) => Change(index >= 0 ? [.. shown.Where(p => p != id)] : [.. shown, id]);
+            panel.Children.Add(box);
+            Row(PageCatalog.Get(id).Title, panel, box);
+        }
+
+        void Swap(int a, int b)
+        {
+            var next = shown.ToArray();
+            (next[a], next[b]) = (next[b], next[a]);
+            Change(next);
+        }
+        void Change(NotchPage[] pages) { _settings.Update(s => s.Pages = pages); Build(); }
+        static Button Move(string icon, string name, bool enabled, Action click)
+        {
+            var button = new Button { Content = new TextBlock { Text = icon, FontFamily = (System.Windows.Media.FontFamily)Application.Current.Resources["Icons"], FontSize = 12 }, IsEnabled = enabled, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(4, 0, 0, 0), ToolTip = T(name) };
+            AutomationProperties.SetName(button, T(name));
+            button.Click += (_, _) => click();
+            return button;
+        }
+    }
+
+    private void BuildInteraction()
+    {
+        var s = _settings.Current;
         Header("Interaksi");
-        Choice("Buka dengan", [("Arahkan mouse", NotchTrigger.Hover), ("Klik", NotchTrigger.Click)],
-            s.Trigger, (x, v) => x.Trigger = v);
+        Choice("Buka dengan", [("Arahkan mouse", NotchTrigger.Hover), ("Klik", NotchTrigger.Click)], s.Trigger, (x, v) => x.Trigger = v);
         Toggle("Ingat halaman terakhir", s.RememberLastPage, (x, v) => x.RememberLastPage = v);
         Toggle("Sembunyikan saat aplikasi layar penuh", s.HideOnFullscreen, (x, v) => x.HideOnFullscreen = v);
-        Choice("FPS animasi", [("Otomatis", (int?)null), .. AppSettings.FpsChoices.Select(v => ($"{v}", (int?)v))],
-            s.Fps, (x, v) => x.Fps = v);
+    }
 
+    private void BuildMusic()
+    {
+        var s = _settings.Current;
+        Header("Musik dan lirik");
+        Choice("Gaya halaman musik", [("Sampul lagu", MusicStyle.Cover), ("Kaset retro", MusicStyle.Cassette)], s.MusicStyle, (x, v) => x.MusicStyle = v);
+        Entry("Alamat pemutar web", "https://", s.MusicWebUrl, (x, v) => x.MusicWebUrl = v, v => v.Length == 0 || AppSettings.IsWebUrl(v));
+        Note("Misalnya alamat Navidrome, Jellyfin, atau YouTube Music. Muncul sebagai tombol saat tidak ada lagu.");
+        Header("Lirik");
+        Toggle("Cari lirik di internet", s.LyricsOnline, (x, v) => x.LyricsOnline = v);
+        Note("Judul, artis, album, dan durasi lagu dikirim ke lrclib.net, hanya untuk yang tampak seperti lagu. Lirik yang ditemukan disimpan di komputer ini.");
+        Range("Koreksi waktu lirik", -5000, 5000, 100, " ms", s.LyricsOffsetMs, (x, v) => x.LyricsOffsetMs = v, 74);
+        Toggle("Tampilkan lirik melayang", s.FloatingLyrics, (x, v) => x.FloatingLyrics = v);
+        Toggle("Kunci lirik melayang (klik tembus)", s.FloatingLyricsLocked, (x, v) => x.FloatingLyricsLocked = v);
+    }
+
+    private void BuildAi()
+    {
+        var s = _settings.Current;
         Header("AI coding");
-        var connect = new Button { Content = _ai.Connection == AiConnection.NotConnected ? "Hubungkan" : "Lepas" };
-        connect.Click += (_, _) => AiConnectDialog.Toggle(_ai, this);
-        Row("Claude Code: " + _ai.Connection switch
+        var connect = new Button { Content = _app.Ai.Connection == AiConnection.NotConnected ? T("Hubungkan") : T("Lepas") };
+        connect.Click += (_, _) => AiConnectDialog.Toggle(_app.Ai, this);
+        Row(_app.Ai.Connection switch
         {
-            AiConnection.NotConnected => "belum terhubung",
-            AiConnection.PortBusy => $"port {ClaudeHooks.Port} dipakai aplikasi lain",
-            _ => "terhubung",
+            AiConnection.NotConnected => T("Claude Code: belum terhubung"),
+            AiConnection.PortBusy => T("Claude Code: port {0} dipakai aplikasi lain", ClaudeHooks.Port),
+            _ => T("Claude Code: terhubung"),
         }, connect, connect);
-        Toggle("Tampilkan status di bilah tertutup", s.ShowAiInBar, (x, v) => x.ShowAiInBar = v);
         Toggle("Buka sebentar saat butuh izin atau jawaban", s.PeekWhenAttention, (x, v) => x.PeekWhenAttention = v);
         Toggle("Buka sebentar saat selesai atau gagal", s.PeekWhenDone, (x, v) => x.PeekWhenDone = v);
     }
 
     private void Header(string text) => Rows.Children.Add(new TextBlock
     {
-        Text = text, FontSize = 20, FontWeight = FontWeights.SemiBold,
-        Margin = new Thickness(0, Rows.Children.Count == 0 ? 4 : 26, 0, 8),
+        Text = T(text), FontSize = 20, FontWeight = FontWeights.SemiBold,
+        Margin = new Thickness(0, Rows.Children.Count == 0 ? 2 : 26, 0, 8),
     });
 
-    private void Choice<T>(string label, (string Text, T Value)[] options, T current, Action<AppSettings, T> set)
+    private void Note(string text) => Rows.Children.Add(new TextBlock
+    {
+        Text = T(text), FontSize = 12.5, Opacity = 0.72, TextWrapping = TextWrapping.Wrap, MaxWidth = 520,
+        HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, -2, 0, 8),
+    });
+
+    private void Choice<TValue>(string label, (string Text, TValue Value)[] options, TValue current, Action<AppSettings, TValue> set)
     {
         var box = new ComboBox { Width = 210 };
-        foreach (var option in options) box.Items.Add(option.Text);
-        box.SelectedIndex = Array.FindIndex(options, o => EqualityComparer<T>.Default.Equals(o.Value, current));
+        foreach (var option in options) box.Items.Add(T(option.Text));
+        box.SelectedIndex = Array.FindIndex(options, o => EqualityComparer<TValue>.Default.Equals(o.Value, current));
         box.SelectionChanged += (_, _) =>
         {
             if (box.SelectedIndex >= 0) _settings.Update(s => set(s, options[box.SelectedIndex].Value));
@@ -106,9 +189,9 @@ public partial class SettingsWindow : Window
         Row(label, box, box);
     }
 
-    private FrameworkElement Range(string label, int min, int max, int step, string unit, int current, Action<AppSettings, int> set)
+    private FrameworkElement Range(string label, int min, int max, int step, string unit, int current, Action<AppSettings, int> set, double valueWidth = 50)
     {
-        var value = new TextBlock { Text = current + unit, Width = 50, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var value = new TextBlock { Text = current + unit, Width = valueWidth, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         var slider = new Slider
         {
             Minimum = min, Maximum = max, Value = current, Width = 160,
@@ -134,13 +217,27 @@ public partial class SettingsWindow : Window
         Row(label, box, box);
     }
 
+    // Disimpan saat selesai mengetik; isi yang tidak sah dikembalikan ke nilai sebelumnya.
+    private void Entry(string label, string hint, string current, Action<AppSettings, string> set, Func<string, bool> valid)
+    {
+        var box = new TextBox { Text = current, Width = 260, ToolTip = hint };
+        box.LostKeyboardFocus += (_, _) =>
+        {
+            string text = box.Text.Trim();
+            if (valid(text)) { current = text; _settings.Update(s => set(s, text)); }
+            else box.Text = current;
+        };
+        Row(label, box, box);
+    }
+
     private FrameworkElement Row(string label, UIElement editor, DependencyObject named)
     {
+        label = T(label);
         AutomationProperties.SetName(named, label);
         var row = new DockPanel { MinHeight = 44 };
         DockPanel.SetDock(editor, Dock.Right);
         row.Children.Add(editor);
-        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
+        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 16, 0) });
         Rows.Children.Add(row);
         return row;
     }

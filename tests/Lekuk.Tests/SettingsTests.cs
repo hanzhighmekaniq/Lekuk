@@ -57,6 +57,18 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void New_pages_are_added_but_hidden_ones_stay_hidden()
+    {
+        Write("""{ "Pages": ["System", "Home", "System"], "KnownPages": ["Home", "Ai", "System"], "LastPage": "Ai", "MusicWebUrl": "javascript:1" }""");
+        var s = Store.Load();
+        Assert.Equal([NotchPage.System, NotchPage.Home], s.Pages.Take(2));
+        Assert.Contains(NotchPage.Music, s.Pages);
+        Assert.DoesNotContain(NotchPage.Ai, s.Pages);
+        Assert.Equal(NotchPage.System, s.LastPage);
+        Assert.Equal("", s.MusicWebUrl);
+    }
+
+    [Fact]
     public void Failed_save_reports_false()
     {
         Directory.CreateDirectory(FilePath); // nama file sudah dipakai folder

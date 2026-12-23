@@ -1,49 +1,39 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace Lekuk.App;
+namespace Lekuk.App.Ui;
 
-/// <summary>Bentuk notch. Satu nilai Progress (0 tertutup, 1 terbuka) menggerakkan semuanya.</summary>
+/// <summary>Bentuk notch. Progress (0 tertutup, 1 terbuka) menggerakkan bentuk di antara dua ukuran.</summary>
 public sealed class NotchShape : FrameworkElement
 {
-    public static readonly Size OpenSize = new(540, 208);
-
-    public static readonly DependencyProperty ProgressProperty = DependencyProperty.Register(
-        nameof(Progress), typeof(double), typeof(NotchShape),
-        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender,
-            (d, _) => ((NotchShape)d).ProgressChanged?.Invoke()));
-
-    public static readonly DependencyProperty ClosedWidthProperty = DependencyProperty.Register(
-        nameof(ClosedWidth), typeof(double), typeof(NotchShape),
-        new FrameworkPropertyMetadata(204.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty ProgressProperty = Animated(nameof(Progress), 0);
+    public static readonly DependencyProperty ClosedWidthProperty = Animated(nameof(ClosedWidth), 204);
+    public static readonly DependencyProperty OpenWidthProperty = Animated(nameof(OpenWidth), 560);
+    public static readonly DependencyProperty OpenHeightProperty = Animated(nameof(OpenHeight), 208);
 
     private double _closedHeight = 34;
     private bool _floating;
     private Brush _fill = Brushes.Black;
 
-    public double Progress
-    {
-        get => (double)GetValue(ProgressProperty);
-        set => SetValue(ProgressProperty, value);
-    }
+    public double Progress { get => (double)GetValue(ProgressProperty); set => SetValue(ProgressProperty, value); }
+    public double ClosedWidth { get => (double)GetValue(ClosedWidthProperty); set => SetValue(ClosedWidthProperty, value); }
+    public double OpenWidth { get => (double)GetValue(OpenWidthProperty); set => SetValue(OpenWidthProperty, value); }
+    public double OpenHeight { get => (double)GetValue(OpenHeightProperty); set => SetValue(OpenHeightProperty, value); }
 
-    public double ClosedWidth
-    {
-        get => (double)GetValue(ClosedWidthProperty);
-        set => SetValue(ClosedWidthProperty, value);
-    }
+    public Size Current => new(Math.Max(0, Lerp(ClosedWidth, OpenWidth)), Math.Max(0, Lerp(_closedHeight, OpenHeight)));
 
-    public event Action? ProgressChanged;
+    public event Action? GeometryChanged;
 
     public void Configure(double closedHeight, bool floating, Brush fill)
     {
         (_closedHeight, _floating, _fill) = (closedHeight, floating, fill);
         InvalidateVisual();
+        GeometryChanged?.Invoke();
     }
 
     protected override void OnRender(DrawingContext dc)
     {
-        double w = Lerp(ClosedWidth, OpenSize.Width), h = Lerp(_closedHeight, OpenSize.Height);
+        var (w, h) = (Current.Width, Current.Height);
         double left = (ActualWidth - w) / 2;
         if (_floating)
         {
@@ -59,7 +49,7 @@ public sealed class NotchShape : FrameworkElement
     // Tepi atas menempel ke layar lewat lengkung cekung, sudut bawah membulat.
     private Geometry AttachedOutline(double left, double w, double h)
     {
-        double shoulder = Lerp(7, 14), r = Lerp(13, 28), right = left + w;
+        double shoulder = Math.Min(Lerp(7, 14), h / 2), r = Math.Min(Lerp(13, 28), h / 2), right = left + w;
         var g = new StreamGeometry();
         using (var c = g.Open())
         {
@@ -77,4 +67,9 @@ public sealed class NotchShape : FrameworkElement
     }
 
     private double Lerp(double a, double b) => a + (b - a) * Progress;
+
+    private static DependencyProperty Animated(string name, double initial) => DependencyProperty.Register(
+        name, typeof(double), typeof(NotchShape),
+        new FrameworkPropertyMetadata(initial, FrameworkPropertyMetadataOptions.AffectsRender,
+            (d, _) => ((NotchShape)d).GeometryChanged?.Invoke()));
 }

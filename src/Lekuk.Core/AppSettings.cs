@@ -4,14 +4,20 @@ public enum NotchTheme { Windows, Dark, Light }
 public enum NotchStyle { Attached, Floating }
 public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram }
 public enum StatusRing { None, Battery }
-public enum NotchPage { Home, Ai, System }
+public enum NotchPage { Home, Music, Ai, System }
+public enum MusicStyle { Cover, Cassette }
 
-/// <summary>Semua pengaturan pengguna. <see cref="Normalize"/> menjaga nilainya tetap wajar.</summary>
+/// <summary>
+/// Semua pengaturan pengguna. <see cref="Normalize"/> menjaga nilainya tetap wajar.
+/// Array selalu diganti utuh, tidak diubah di tempat, supaya <see cref="Clone"/> aman dibaca thread lain.
+/// </summary>
 public sealed class AppSettings
 {
     public static readonly int[] ScaleChoices = [100, 115, 130, 150];
     public static readonly int[] FpsChoices = [30, 60, 120, 144];
     public static readonly string[] AccentChoices = ["#34C759", "#0A84FF", "#FF9F0A", "#FF6482", "#BF5AF2"];
+
+    public AppLanguage Language { get; set; } = AppLanguage.Indonesian;
 
     public NotchTheme Theme { get; set; } = NotchTheme.Dark;
     public string Accent { get; set; } = AccentChoices[0];
@@ -30,9 +36,25 @@ public sealed class AppSettings
     public bool RememberLastPage { get; set; }
     public NotchPage LastPage { get; set; } = NotchPage.Home;
     public bool HideOnFullscreen { get; set; } = true;
+
+    /// <summary>Halaman yang tampil, sesuai urutan.</summary>
+    public NotchPage[] Pages { get; set; } = Enum.GetValues<NotchPage>();
+    /// <summary>Halaman yang sudah pernah dikenal file ini; halaman baru dari pembaruan ditambahkan otomatis.</summary>
+    public NotchPage[] KnownPages { get; set; } = Enum.GetValues<NotchPage>();
+
     public bool ShowAiInBar { get; set; } = true;
     public bool PeekWhenAttention { get; set; } = true;
     public bool PeekWhenDone { get; set; } = true;
+
+    public bool ShowMusicInBar { get; set; } = true;
+    public MusicStyle MusicStyle { get; set; } = MusicStyle.Cover;
+    public bool LyricsOnline { get; set; } = true;
+    public int LyricsOffsetMs { get; set; }
+    public bool FloatingLyrics { get; set; }
+    public bool FloatingLyricsLocked { get; set; }
+    public double? FloatingLyricsX { get; set; }
+    public double? FloatingLyricsY { get; set; }
+    public string MusicWebUrl { get; set; } = "";
 
     /// <summary>Null berarti otomatis mengikuti monitor.</summary>
     public int? Fps { get; set; }
@@ -47,6 +69,17 @@ public sealed class AppSettings
         if (!ScaleChoices.Contains(ScalePercent)) ScalePercent = 100;
         if (Fps is int fps && !FpsChoices.Contains(fps)) Fps = null;
         if (!AccentChoices.Contains(Accent)) Accent = AccentChoices[0];
+        LyricsOffsetMs = Math.Clamp(LyricsOffsetMs, -5000, 5000);
+        MusicWebUrl = IsWebUrl(MusicWebUrl) ? MusicWebUrl.Trim() : "";
+
+        var all = Enum.GetValues<NotchPage>();
+        Pages = [.. (Pages ?? []).Concat(all.Except(KnownPages ?? [])).Distinct()];
+        if (Pages.Length == 0) Pages = [NotchPage.Home];
+        KnownPages = all;
+        if (!Pages.Contains(LastPage)) LastPage = Pages[0];
         return this;
     }
+
+    public static bool IsWebUrl(string? text) =>
+        Uri.TryCreate(text?.Trim(), UriKind.Absolute, out var uri) && (uri.Scheme is "http" or "https");
 }

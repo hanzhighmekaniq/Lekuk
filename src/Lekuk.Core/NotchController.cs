@@ -15,6 +15,8 @@ public sealed class NotchController
     public NotchTrigger Trigger { get; set; } = NotchTrigger.Hover;
     public bool IsOpen { get; private set; }
     public bool IsPinned { get; private set; }
+    /// <summary>Selama benar, misalnya saat mengetik, notch tidak menutup sendiri.</summary>
+    public bool IsHeld { get; private set; }
 
     /// <summary>Waktu saat <see cref="Tick"/> perlu dipanggil, atau null bila tidak ada yang ditunggu.</summary>
     public TimeSpan? Due => _due;
@@ -33,7 +35,7 @@ public sealed class NotchController
     {
         _pointerInside = false;
         _due = null;
-        if (IsOpen && !IsPinned)
+        if (IsOpen && !IsPinned && !IsHeld)
             Schedule(false, now + CloseDelay);
     }
 
@@ -43,6 +45,8 @@ public sealed class NotchController
         _due = null;
         if (Trigger == NotchTrigger.Click)
         {
+            if (IsHeld) return;
+            IsPinned = false;
             SetOpen(!IsOpen);
             return;
         }
@@ -58,6 +62,14 @@ public sealed class NotchController
         SetOpen(IsPinned || _pointerInside);
     }
 
+    public void SetHeld(bool held, TimeSpan now)
+    {
+        if (IsHeld == held) return;
+        IsHeld = held;
+        _due = null;
+        if (!held && IsOpen && !IsPinned && !_pointerInside) Schedule(false, now + CloseDelay);
+    }
+
     /// <summary>Membuka sebentar tanpa diminta; mouse yang masuk membuatnya tetap terbuka.</summary>
     public void Peek(TimeSpan now, TimeSpan duration)
     {
@@ -69,7 +81,7 @@ public sealed class NotchController
     public void ForceClose()
     {
         _due = null;
-        IsPinned = false;
+        IsPinned = IsHeld = false;
         SetOpen(false);
     }
 

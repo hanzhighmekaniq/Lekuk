@@ -4,83 +4,29 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Lekuk.App.Ui;
 using Lekuk.Core;
+using Lekuk.Core.Media;
 
 namespace Lekuk.App;
 
-/// <summary>Pengukuran nyata animasi notch; dijalankan dengan --measure atau --snapshot.</summary>
+/// <summary>Pengukuran nyata dan gambar tampilan dengan data contoh.</summary>
 public static class Diagnostics
 {
-    public static async Task RunAsync(NotchWindow window, SettingsService settings, AiMonitor ai, string folder, string mode)
+    public static async Task RunAsync(string folder, string mode)
     {
         int exitCode = 0;
         try
         {
             Directory.CreateDirectory(folder);
+            var app = App.CreateServices(folder);
+            app.Settings.Update(s => s.LyricsOnline = false); // data contoh tidak boleh memicu jaringan
+            var window = new NotchWindow(app);
+            window.Show();
+            app.StartClock();
             await Task.Delay(1200);
-            if (mode == "--snapshot")
-            {
-                SavePng(window, Path.Combine(folder, "tertutup.png"));
-                window.Reveal();
-                await Task.Delay(700);
-                SavePng(window, Path.Combine(folder, "beranda.png"));
-                window.SelectPage(NotchPage.System);
-                await Task.Delay(1300);
-                SavePng(window, Path.Combine(folder, "sistem.png"));
-                window.SelectPage(NotchPage.Ai);
-                await Task.Delay(300);
-                SavePng(window, Path.Combine(folder, "ai-kosong.png"));
-                void Send(string id, string name, string? tool = null, string? task = null) =>
-                    ai.Apply(new(name, id) { Project = id, Tool = tool, TaskId = task });
-                Send("Situs Contoh", "UserPromptSubmit");
-                Send("Situs Contoh", "Stop");
-                Send("API Contoh", "UserPromptSubmit");
-                foreach (string t in new[] { "1", "2", "3", "4", "5", "6", "7" }) Send("API Contoh", "TaskCreated", task: t);
-                foreach (string t in new[] { "1", "2", "3" }) Send("API Contoh", "TaskCompleted", task: t);
-                Send("API Contoh", "PreToolUse", "Edit");
-                Send("Toko Contoh", "PermissionRequest", "Bash");
-                await Task.Delay(400);
-                SavePng(window, Path.Combine(folder, "ai.png"));
-                window.Controller.ForceClose();
-                await Task.Delay(700);
-                SavePng(window, Path.Combine(folder, "ai-tertutup.png"));
-                var panel = new SettingsWindow(settings, ai) { ShowActivated = false };
-                panel.Show();
-                await Task.Delay(600);
-                SavePng(panel, Path.Combine(folder, "pengaturan.png"));
-                panel.Close();
-                Application.Current.Shutdown();
-                return;
-            }
-
-            var results = new List<object>();
-            foreach (int? fps in mode == "--fps" ? new int?[] { null } : [null, 60, 30])
-            {
-                settings.Update(s => s.Fps = fps);
-                results.Add(await MeasureAsync(window, fps));
-            }
-            if (mode == "--fps")
-            {
-                File.WriteAllText(Path.Combine(folder, "hasil.json"), JsonSerializer.Serialize(results));
-                Application.Current.Shutdown();
-                return;
-            }
-            settings.Update(s => s.Fps = null);
-            await Task.Delay(1000);
-
-            var process = Process.GetCurrentProcess();
-            var cpu = process.TotalProcessorTime;
-            var clock = Stopwatch.StartNew();
-            await Task.Delay(10_000);
-            process.Refresh();
-            double idle = (process.TotalProcessorTime - cpu) / clock.Elapsed * 100;
-
-            File.WriteAllText(Path.Combine(folder, "hasil.json"), JsonSerializer.Serialize(new
-            {
-                animasi = results,
-                cpuDiamPersenSatuCore = Math.Round(idle, 2),
-                memoriMB = process.WorkingSet64 / 1048576,
-            }, new JsonSerializerOptions { WriteIndented = true }));
+            if (mode == "--snapshot") await SnapshotAsync(app, window, folder);
+            else await PerformanceAsync(app, window, folder, mode == "--measure");
         }
         catch (Exception ex)
         {
@@ -89,6 +35,93 @@ public static class Diagnostics
             File.WriteAllText(Path.Combine(folder, "galat.txt"), ex.ToString());
         }
         Application.Current.Shutdown(exitCode);
+    }
+
+    private static async Task SnapshotAsync(AppServices app, NotchWindow window, string folder)
+    {
+        Save(window, "tutup-biasa");
+        window.Reveal();
+        await Task.Delay(700);
+        foreach (var page in app.Settings.Current.Pages) await Page(page, "kosong");
+
+        SampleData.Fill(app);
+        await Task.Delay(300);
+        foreach (var page in app.Settings.Current.Pages) await Page(page, "isi");
+        app.Settings.Update(s => s.MusicStyle = MusicStyle.Cassette);
+        await Page(NotchPage.Music, "kaset");
+
+        window.Controller.ForceClose();
+        await Task.Delay(700);
+        Save(window, "tutup-kegiatan");
+
+        app.Settings.Update(s => s.FloatingLyrics = true);
+        var lyrics = new FloatingLyrics(app);
+        lyrics.Update();
+        await Task.Delay(300);
+        Save(lyrics, "lirik-melayang");
+        lyrics.Close();
+
+        var settings = new SettingsWindow(app) { ShowActivated = false };
+        settings.Show();
+        for (int i = 0; i < settings.SectionCount; i++)
+        {
+            settings.Select(i);
+            await Task.Delay(250);
+            Save(settings, $"atur-{i:00}");
+        }
+        settings.Close();
+
+        async Task Page(NotchPage page, string kind)
+        {
+            window.SelectPage(page);
+            await Task.Delay(420);
+            Save(window, $"hal-{(int)page:00}-{page}-{kind}");
+        }
+
+        void Save(Window target, string name)
+        {
+            var dpi = VisualTreeHelper.GetDpi(target);
+            int width = (int)(target.ActualWidth * dpi.DpiScaleX), height = (int)(target.ActualHeight * dpi.DpiScaleY);
+            // Latar pengganti: tampilan aslinya tembus pandang.
+            var back = new DrawingVisual();
+            using (var dc = back.RenderOpen())
+            {
+                var color = target is SettingsWindow ? (Theme.IsLight ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x20, 0x20, 0x20)) : Color.FromRgb(0x5A, 0x82, 0xAA);
+                dc.DrawRectangle(new SolidColorBrush(color), null, new Rect(0, 0, target.ActualWidth, target.ActualHeight));
+            }
+            var image = new RenderTargetBitmap(width, height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
+            image.Render(back);
+            image.Render(target);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(image));
+            using var stream = File.Create(Path.Combine(folder, name + ".png"));
+            encoder.Save(stream);
+        }
+    }
+
+    private static async Task PerformanceAsync(AppServices app, NotchWindow window, string folder, bool full)
+    {
+        var results = new List<object>();
+        foreach (int? fps in full ? [null, 60, 30] : new int?[] { null })
+        {
+            app.Settings.Update(s => s.Fps = fps);
+            results.Add(await MeasureAsync(window, fps));
+        }
+        double? idle = null;
+        var process = Process.GetCurrentProcess();
+        if (full)
+        {
+            app.Settings.Update(s => s.Fps = null);
+            await Task.Delay(1000);
+            var cpu = process.TotalProcessorTime;
+            var clock = Stopwatch.StartNew();
+            await Task.Delay(10_000);
+            process.Refresh();
+            idle = Math.Round((process.TotalProcessorTime - cpu) / clock.Elapsed * 100, 2);
+        }
+        File.WriteAllText(Path.Combine(folder, "hasil.json"), JsonSerializer.Serialize(
+            new { animasi = results, cpuDiamPersenSatuCore = idle, memoriMB = process.WorkingSet64 / 1048576 },
+            new JsonSerializerOptions { WriteIndented = true }));
     }
 
     // Menghitung perubahan nilai animasi, bukan sekadar panggilan render.
@@ -110,10 +143,10 @@ public static class Diagnostics
                 if (lastTime is TimeSpan t) gaps.Add((clock.Elapsed - t).TotalMilliseconds);
                 lastTime = clock.Elapsed;
             }
-            window.Shape.ProgressChanged += OnFrame;
+            window.Shape.GeometryChanged += OnFrame;
             window.TogglePin();
             await Task.Delay(550);
-            window.Shape.ProgressChanged -= OnFrame;
+            window.Shape.GeometryChanged -= OnFrame;
             worstPerCycle.Add(Math.Round(gaps.Skip(start).DefaultIfEmpty().Max()));
         }
         gaps.Sort();
@@ -128,17 +161,48 @@ public static class Diagnostics
             terburukTiapGerakanMs = worstPerCycle,
         };
     }
+}
 
-    private static void SavePng(Window window, string path)
+/// <summary>Isi contoh untuk memeriksa tampilan; tidak pernah dipakai saat aplikasi berjalan biasa.</summary>
+internal static class SampleData
+{
+    public static void Fill(AppServices app)
     {
-        var dpi = VisualTreeHelper.GetDpi(window);
-        var target = new RenderTargetBitmap(
-            (int)(window.ActualWidth * dpi.DpiScaleX), (int)(window.ActualHeight * dpi.DpiScaleY),
-            dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
-        target.Render(window);
+        Ai(app.Ai);
+        app.Media.Set(new MediaInfo("Spotify.exe", "Lagu Contoh yang Judulnya Cukup Panjang", "Penyanyi Contoh", "Album Contoh")
+        {
+            IsPlaying = true, CanSeek = true, CanNext = true, CanPrevious = true,
+            Duration = TimeSpan.FromSeconds(245), Position = TimeSpan.FromSeconds(83), PositionAt = DateTimeOffset.Now,
+        }, Cover());
+        app.Media.ShowLyrics(Lyrics.FromLrc("[01:10.00]Baris lirik sebelumnya\n[01:20.00]Ini baris yang sedang dinyanyikan\n[02:50.00]Lalu ini baris berikutnya"), LyricsState.Found);
+    }
+
+    private static void Ai(AiMonitor ai)
+    {
+        Send("Situs Contoh", "UserPromptSubmit");
+        Send("Situs Contoh", "Stop");
+        Send("API Contoh", "UserPromptSubmit");
+        for (int i = 1; i <= 7; i++) Send("API Contoh", "TaskCreated", task: $"{i}");
+        for (int i = 1; i <= 3; i++) Send("API Contoh", "TaskCompleted", task: $"{i}");
+        Send("API Contoh", "PreToolUse", "Edit");
+        void Send(string id, string name, string? tool = null, string? task = null) =>
+            ai.Apply(new(name, id) { Project = id, Tool = tool, TaskId = task });
+    }
+
+    private static byte[] Cover()
+    {
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(new LinearGradientBrush(Color.FromRgb(0xE8, 0x6A, 0x4A), Color.FromRgb(0x2D, 0x3A, 0x8C), 60), null, new Rect(0, 0, 300, 300));
+            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(0xF7, 0xD9, 0x8B)), null, new Point(190, 120), 62, 62);
+        }
+        var image = new RenderTargetBitmap(300, 300, 96, 96, PixelFormats.Pbgra32);
+        image.Render(visual);
         var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(target));
-        using var stream = File.Create(path);
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        using var stream = new MemoryStream();
         encoder.Save(stream);
+        return stream.ToArray();
     }
 }

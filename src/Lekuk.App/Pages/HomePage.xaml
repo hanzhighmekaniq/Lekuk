@@ -1,0 +1,41 @@
+<local:PageView x:Class="Lekuk.App.Pages.HomePage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Lekuk.App.Ui"
+                xmlns:local="clr-namespace:Lekuk.App.Pages">
+    <Grid Margin="34,0,24,12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="Clock" Style="{StaticResource Digits}" />
+            <TextBlock x:Name="Date" Style="{StaticResource Dim}" FontSize="15" Margin="3,4,0,0" />
+        </StackPanel>
+
+        <Grid x:Name="Music" Grid.Column="1" Margin="28,0,8,0" VerticalAlignment="Center" MaxWidth="260" HorizontalAlignment="Right">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="72" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <Border Width="72" Height="72" CornerRadius="12" Background="{DynamicResource Soft}">
+                <Grid>
+                    <TextBlock Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="24" Foreground="{DynamicResource FgFaint}" />
+                    <Border CornerRadius="12"><Border.Background><ImageBrush x:Name="Cover" Stretch="UniformToFill" /></Border.Background></Border>
+                </Grid>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="Track" Style="{StaticResource Strong}" />
+                <TextBlock x:Name="Artist" Style="{StaticResource Dim}" />
+                <StackPanel Orientation="Horizontal" Margin="-9,3,0,0">
+                    <Button x:Name="Previous" Style="{StaticResource IconButton}" Content="&#xE892;" ToolTip="{ui:T 'Lagu sebelumnya'}" AutomationProperties.Name="{ui:T 'Lagu sebelumnya'}" />
+                    <Button x:Name="Play" Style="{StaticResource IconButton}" />
+                    <Button x:Name="Next" Style="{StaticResource IconButton}" Content="&#xE893;" ToolTip="{ui:T 'Lagu berikutnya'}" AutomationProperties.Name="{ui:T 'Lagu berikutnya'}" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <StackPanel x:Name="Shortcuts" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" />
+    </Grid>
+</local:PageView>

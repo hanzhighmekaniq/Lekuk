@@ -1,0 +1,127 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
+using Lekuk.Core;
+using Lekuk.Core.Media;
+
+namespace Lekuk.App.Pages;
+
+public partial class MusicPage : PageView
+{
+    // Cukup halus untuk bilah posisi dan pergantian lirik, dan hanya berjalan saat halaman terlihat.
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    private bool _dragging, _updating;
+
+    public MusicPage(AppServices app) : base(app)
+    {
+        InitializeComponent();
+        Previous.Click += (_, _) => _ = App.Media.Previous();
+        Play.Click += (_, _) => _ = App.Media.PlayPause();
+        Next.Click += (_, _) => _ = App.Media.Next();
+        Retry.Click += (_, _) => App.Media.Retry();
+        Earlier.Click += (_, _) => App.Settings.Update(s => s.LyricsOffsetMs -= 100);
+        Later.Click += (_, _) => App.Settings.Update(s => s.LyricsOffsetMs += 100);
+        Floating.Click += (_, _) => App.Settings.Update(s => s.FloatingLyrics = Floating.IsChecked == true);
+        OpenPlayer.Click += (_, _) => Shell.Open(App.Settings.Current.MusicWebUrl);
+
+        Seek.AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler((_, _) => _dragging = true));
+        Seek.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler((_, _) => { _dragging = false; Jump(); }));
+        Seek.ValueChanged += (_, _) => { if (!_updating && !_dragging) Jump(); };
+
+        _clock.Tick += (_, _) => ShowPosition();
+        App.Media.Changed += Refresh;
+        App.Settings.Changed += Refresh;
+    }
+
+    public override Size PageSize => App.Media.Current is null ? new(560, 208) : new(560, 270);
+
+    protected override void OnShown() => UpdateClock();
+    protected override void OnHidden() { _clock.Stop(); Cassette.Spin(false); }
+
+    public override void Refresh()
+    {
+        var media = App.Media.Current;
+        var settings = App.Settings.Current;
+        bool changed = (media is null) != (Empty.Visibility == Visibility.Visible);
+        Player.Visibility = media is null ? Visibility.Collapsed : Visibility.Visible;
+        Empty.Visibility = media is null ? Visibility.Visible : Visibility.Collapsed;
+        OpenPlayer.Visibility = settings.MusicWebUrl.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (changed) RequestResize();
+        UpdateClock();
+        if (media is null) return;
+
+        bool cassette = settings.MusicStyle == MusicStyle.Cassette;
+        CoverBox.Visibility = cassette ? Visibility.Collapsed : Visibility.Visible;
+        Cassette.Visibility = cassette ? Visibility.Visible : Visibility.Collapsed;
+        Cassette.Label = media.Title;
+        Cover.ImageSource = App.Media.Cover;
+        Track.Text = media.Title;
+        Artist.Text = media.Artist;
+        Source.Text = MediaInfo.AppName(media.AppId);
+        ShowPlayState(Play, media.IsPlaying);
+        Previous.IsEnabled = media.CanPrevious;
+        Next.IsEnabled = media.CanNext;
+        Seek.IsEnabled = media.CanSeek;
+        Seek.Maximum = Math.Max(1, media.Duration.TotalSeconds);
+        Total.Text = media.Duration > TimeSpan.Zero ? Format(media.Duration) : "";
+        Floating.IsChecked = settings.FloatingLyrics;
+        Floating.SetResourceReference(ForegroundProperty, settings.FloatingLyrics ? "Accent" : "Fg");
+        Offset.Text = settings.LyricsOffsetMs == 0 ? T("Lirik pas") : string.Create(Culture, $"{settings.LyricsOffsetMs / 1000.0:+0.0;-0.0} {T("dtk")}");
+        OffsetPanel.Visibility = App.Media.Lyrics is { IsSynced: true } ? Visibility.Visible : Visibility.Collapsed;
+        ShowPosition();
+    }
+
+    public static void ShowPlayState(Button button, bool playing)
+    {
+        button.Content = playing ? "\uE769" : "\uE768";
+        button.ToolTip = playing ? T("Jeda") : T("Putar");
+        AutomationProperties.SetName(button, playing ? T("Jeda") : T("Putar"));
+    }
+
+    private void UpdateClock()
+    {
+        bool run = IsShown && App.Media.Current is { IsPlaying: true };
+        if (run != _clock.IsEnabled) { if (run) _clock.Start(); else _clock.Stop(); }
+        Cassette.Spin(run && App.Settings.Current.MusicStyle == MusicStyle.Cassette);
+    }
+
+    private void ShowPosition()
+    {
+        if (App.Media.Current is not { } media) return;
+        var position = _dragging ? TimeSpan.FromSeconds(Seek.Value) : media.PositionNow(DateTimeOffset.Now);
+        Elapsed.Text = Format(position);
+        if (!_dragging)
+        {
+            _updating = true;
+            Seek.Value = position.TotalSeconds;
+            _updating = false;
+        }
+
+        Retry.Visibility = App.Media.LyricsState == LyricsState.Offline ? Visibility.Visible : Visibility.Collapsed;
+        var lyrics = App.Media.Lyrics;
+        if (lyrics is { IsSynced: true })
+        {
+            int index = lyrics.IndexAt(App.Media.LyricPosition);
+            LineNow.Text = index >= 0 && lyrics.Lines[index].Text.Length > 0 ? lyrics.Lines[index].Text : "♪";
+            LineNext.Text = index + 1 < lyrics.Lines.Count ? lyrics.Lines[index + 1].Text : "";
+            return;
+        }
+        LineNow.Text = "";
+        LineNext.Text = App.Media.LyricsState switch
+        {
+            LyricsState.Found => T("Lirik ada, tetapi tanpa penanda waktu."),
+            LyricsState.Loading => T("Mencari lirik…"),
+            LyricsState.NotFound => T("Lirik belum ditemukan untuk lagu ini."),
+            LyricsState.Instrumental => T("Lagu instrumental."),
+            LyricsState.Offline => T("Lirik tidak bisa diambil. Periksa koneksi internet."),
+            LyricsState.Disabled or LyricsState.NotSong => media.Album,
+            _ => "",
+        };
+    }
+
+    private void Jump() => _ = App.Media.Seek(TimeSpan.FromSeconds(Seek.Value));
+
+    private static string Format(TimeSpan t) => t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}";
+}

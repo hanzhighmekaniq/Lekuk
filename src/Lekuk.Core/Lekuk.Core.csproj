@@ -2,4 +2,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Bahasa\*.json" LogicalName="Lekuk.Core.Bahasa.%(Filename)%(Extension)" />
+    <Using Static="true" Include="Lekuk.Core.L" />
+  </ItemGroup>
 </Project>

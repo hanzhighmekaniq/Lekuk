@@ -1,0 +1,15 @@
+<Window x:Class="Lekuk.App.FloatingLyrics"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Lekuk.App.Ui"
+        Title="Lirik Lekuk" Width="820" Height="120" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        FontFamily="{StaticResource TextFont}" Foreground="{DynamicResource Fg}">
+    <Border x:Name="Box" Background="{DynamicResource Surface}" CornerRadius="20" Padding="26,13" Cursor="SizeAll"
+            HorizontalAlignment="Center" VerticalAlignment="Bottom">
+        <StackPanel>
+            <TextBlock x:Name="Now" FontSize="22" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" MaxHeight="60" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="Next" Style="{StaticResource Dim}" FontSize="14" TextAlignment="Center" Margin="0,3,0,0" />
+        </StackPanel>
+    </Border>
+</Window>

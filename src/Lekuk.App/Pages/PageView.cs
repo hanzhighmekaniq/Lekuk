@@ -1,0 +1,33 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace Lekuk.App.Pages;
+
+/// <summary>Dasar setiap halaman notch.</summary>
+public abstract class PageView(AppServices app) : UserControl
+{
+    protected AppServices App { get; } = app;
+
+    /// <summary>Benar selama halaman ini terlihat di notch yang terbuka.</summary>
+    public bool IsShown { get; private set; }
+
+    /// <summary>Ukuran notch saat halaman ini terbuka, termasuk baris navigasi.</summary>
+    public virtual Size PageSize => new(560, 208);
+
+    /// <summary>Halaman minta ukurannya dibaca ulang.</summary>
+    public event Action? ResizeRequested;
+
+    public void SetShown(bool shown)
+    {
+        if (IsShown == shown) return;
+        IsShown = shown;
+        if (shown) OnShown(); else OnHidden();
+    }
+
+    /// <summary>Dipanggil saat tampil dan setiap detik selama tampil.</summary>
+    public virtual void Refresh() { }
+    protected virtual void OnShown() { }
+    protected virtual void OnHidden() { }
+
+    protected void RequestResize() => ResizeRequested?.Invoke();
+}

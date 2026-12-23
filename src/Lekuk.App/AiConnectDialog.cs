@@ -10,22 +10,22 @@ public static class AiConnectDialog
     {
         bool connect = ai.Connection == AiConnection.NotConnected;
         string question = connect
-            ? $"Lekuk akan menambahkan {ClaudeHooks.Events.Length} hook ke:\n{AiMonitor.SettingsFile}\n\n" +
-              "Pengaturan lain tidak diubah dan cadangannya dibuat dulu. Lekuk hanya menampilkan status; " +
-              "isi prompt dan kode tidak disimpan.\n\nHubungkan sekarang?"
-            : $"Lepas hook Lekuk dari:\n{AiMonitor.SettingsFile}\n\nPengaturan lain tidak diubah.";
+            ? T("Lekuk akan menambahkan {0} hook ke:", ClaudeHooks.Events.Length) + $"\n{AiMonitor.SettingsFile}\n\n" +
+              T("Pengaturan lain tidak diubah dan cadangannya dibuat dulu. Lekuk hanya menampilkan status; isi prompt dan kode tidak disimpan.") +
+              "\n\n" + T("Hubungkan sekarang?")
+            : T("Lepas hook Lekuk dari:") + $"\n{AiMonitor.SettingsFile}\n\n" + T("Pengaturan lain tidak diubah.");
         if (Show(question, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
         try
         {
             string? backup = connect ? ai.Connect() : ai.Disconnect();
-            Show((connect ? "Claude Code terhubung. Bila sesi yang sudah terbuka belum muncul, mulai ulang sesi itu."
-                    : "Hook Lekuk sudah dilepas.")
-                + (backup is null ? "" : $"\n\nCadangan:\n{backup}"), MessageBoxButton.OK, MessageBoxImage.Information);
+            Show((connect ? T("Claude Code terhubung. Bila sesi yang sudah terbuka belum muncul, mulai ulang sesi itu.")
+                    : T("Hook Lekuk sudah dilepas."))
+                + (backup is null ? "" : "\n\n" + T("Cadangan:") + "\n" + backup), MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex) when (ex is FormatException or IOException or UnauthorizedAccessException)
         {
-            Show($"Tidak ada yang diubah.\n{ex.Message}", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Show(T("Tidak ada yang diubah.") + "\n" + ex.Message, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         MessageBoxResult Show(string text, MessageBoxButton buttons, MessageBoxImage image) => owner is null
