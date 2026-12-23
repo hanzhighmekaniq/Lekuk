@@ -50,7 +50,7 @@ public sealed class WallpaperService
     public Task<BitmapSource?> PreviewAsync(int width, int height)
     {
         var s = _settings.Current.Clone();
-        return Task.Run(() => Paint(s, width, height, height / 1200.0, DateTime.Now) is { } pixels ? Images.FromPixels(pixels, width, height) : null);
+        return Painter.Run(() => Paint(s, width, height, height / 1200.0, DateTime.Now) is { } pixels ? Images.FromPixels(pixels, width, height) : null);
     }
 
     /// <returns>Null bila berhasil, atau penjelasan masalahnya.</returns>
@@ -61,7 +61,7 @@ public sealed class WallpaperService
         Changed?.Invoke();
         var s = _settings.Current.Clone();
         string? problem;
-        try { problem = await Task.Run(() => Apply(s, DateTime.Now)); }
+        try { problem = await Painter.Run(() => Apply(s, DateTime.Now)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { problem = T("Wallpaper tidak bisa dipasang: {0}", ex.Message); }
         IsBusy = false;
         if (problem is null && !_settings.Current.WallpaperOn) _settings.Update(x => x.WallpaperOn = true);

@@ -22,15 +22,15 @@ public static class DockIcons
         string? file = custom.Length > 0 && File.Exists(custom) ? custom : packFolder.Length > 0 ? await Task.Run(() => InPack(packFolder, name, target)) : null;
         if (file is not null && await ReadAsync(file, pixels) is { } chosen) return chosen;
         if (fresh) IconLoader.Forget(target);
-        return await IconLoader.GetAsync(target, pixels, true) is BitmapSource image ? await Task.Run(() => Fit(image)) : null;
+        return await IconLoader.GetAsync(target, pixels, true) is BitmapSource image ? await Painter.Run(() => Fit(image)) : null;
     }
 
     public static async Task<ImageSource?> ReadAsync(string file, int pixels)
     {
         try
         {
-            if (Path.GetExtension(file).Equals(".svg", StringComparison.OrdinalIgnoreCase)) return Svg(await File.ReadAllTextAsync(file), pixels);
-            return await Task.Run(() => Images.Decode(File.ReadAllBytes(file), pixels));
+            bool vector = Path.GetExtension(file).Equals(".svg", StringComparison.OrdinalIgnoreCase);
+            return await Painter.Run(() => vector ? Svg(File.ReadAllText(file), pixels) : Images.Decode(File.ReadAllBytes(file), pixels));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Xml.XmlException or InvalidOperationException or ArgumentException or NotSupportedException or FormatException) { return null; }
     }

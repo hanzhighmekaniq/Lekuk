@@ -191,12 +191,23 @@ public sealed class AppWindows
 /// <summary>Pemberitahuan jendela dibuat, ditutup, diaktifkan, atau meminta perhatian; jalur yang sama dengan yang dipakai taskbar.</summary>
 public static class ShellEvents
 {
-    public const int Created = 1, Destroyed = 2, Activated = 4, Redraw = 6, Replaced = 13, MonitorChanged = 16, FullscreenActivated = 0x8004, Flash = 0x8006;
+    public const int Created = 1, Destroyed = 2, Activated = 4, MinimizeTarget = 5, Redraw = 6, Replaced = 13, MonitorChanged = 16, FullscreenActivated = 0x8004, Flash = 0x8006;
 
     public static readonly int Message = RegisterWindowMessage("SHELLHOOK");
 
     public static bool Start(nint hwnd) => RegisterShellHookWindow(hwnd);
     public static void Stop(nint hwnd) => DeregisterShellHookWindow(hwnd);
+
+    /// <summary>Jendela yang sedang diperkecil, dari pesan <see cref="MinimizeTarget"/>.</summary>
+    public static nint Minimizing(nint info) => Marshal.ReadIntPtr(info);
+
+    /// <summary>Memberi tahu Windows ke mana animasi mengecilnya terbang.</summary>
+    /// <remarks>Dokumentasinya menulis RECT, tetapi yang dikirim Windows adalah empat angka 16-bit.</remarks>
+    public static void Aim(nint info, ScreenRect place)
+    {
+        int[] edges = [place.Left, place.Top, place.Left + place.Width, place.Top + place.Height];
+        for (int i = 0; i < edges.Length; i++) Marshal.WriteInt16(info, nint.Size + i * 2, (short)edges[i]);
+    }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int RegisterWindowMessage(string name);
     [DllImport("user32.dll")] private static extern bool RegisterShellHookWindow(nint hwnd);

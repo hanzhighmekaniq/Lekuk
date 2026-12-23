@@ -126,7 +126,7 @@ public sealed class GalleryWidget : WidgetView
         var (width, height) = WidgetGrid.Size(Widget.Size);
         // Foto tegak yang memenuhi kotak lebar perlu lebih banyak piksel.
         int pixels = (int)(Math.Max(width, height) * scale * 1.35);
-        var picture = await Task.Run(() =>
+        var picture = await Painter.Run(() =>
         {
             _files ??= Find(folder);
             for (int tries = 0; tries < Math.Min(8, _files.Length); tries++) // berkas rusak dilewati

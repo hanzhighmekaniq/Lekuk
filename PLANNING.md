@@ -260,6 +260,29 @@ Yang perlu diketahui:
 
 Belum diuji: kamera sungguhan; suara Bahasa Indonesia (belum terpasang di komputer ini); widget di monitor kedua.
 
+- [x] Tahap 11: Dock, bar atas, Menu Mulai, Stage Manager, dan taskbar yang bisa disembunyikan (385 tes lulus)
+
+Dock: aplikasi tersemat dan grup, magnifikasi, tiga susunan siap pakai, bentuk melayang atau selebar layar, paket ikon SVG/PNG, profil peramban,
+tumpukan Unduhan, Tempat Sampah, dan pemutar musik. Isi awalnya diambil dari taskbar. Bar atas memuat nama dan menu aplikasi klasik.
+Menu Mulai punya gaya klasik dan laci; sematan awalnya diambil dari Menu Mulai Windows. Stage Manager memakai gambar jendela yang hanya ada di memori.
+
+Diuji di aplikasi asli:
+- Taskbar pulih setelah Lekuk ditutup lewat pesan akhir sesi Windows (1,6 detik), dihentikan paksa (0,8 detik), penjaganya dihentikan, dan keduanya
+  dihentikan bersamaan. Pada keadaan terakhir, perintah pemulihan yang dijalankan Windows saat masuk lagi butuh sekitar 20 detik.
+- Tempat yang dipesan Dock dan bar atas kembali 0,3 detik setelah Lekuk dihentikan paksa, dan letak ikon desktop tidak berubah.
+- Klik ikon, tanda aplikasi berjalan, grup, Menu Mulai dan pencariannya, pengaturan, dan susunan diuji di desktop Windows terpisah yang tidak terlihat.
+  Geseran ikon diuji langsung pada penangannya, tanpa mouse.
+- CPU diam 0,83% satu inti dengan Dock, bar atas, dan Stage Manager menyala.
+
+Yang perlu diketahui:
+- Animasi jendela yang mengecil ke ikon Dock memakai animasi asli Windows. Lekuk hanya menjawab pertanyaan Windows tentang letak ikonnya.
+- Menggambar dengan WPF di thread latar membuat jendela tersembunyi yang tidak menjawab Windows, sehingga menutup Lekuk sempat tertahan 5 detik.
+  Semua gambar latar kini lewat `Painter`, yang selalu menjawab.
+- Ikon tersembunyi (tray) masih uji coba, karena memakai panel milik Windows.
+- Bar atas hanya bisa menampilkan menu aplikasi yang memakai menu klasik Windows.
+
+Belum diuji: memulai ulang Explorer sungguhan; monitor kedua; tombol Windows dan animasi mengecil di layar asli.
+
 ## Sumber
 
 - Claude Code hooks: https://code.claude.com/docs/en/hooks
@@ -282,3 +305,8 @@ Belum diuji: kamera sungguhan; suara Bahasa Indonesia (belum terpasang di komput
 - Raw input: https://learn.microsoft.com/windows/win32/inputdev/about-raw-input
 - Pembaca PDF Windows: https://learn.microsoft.com/uwp/api/windows.data.pdf
 - Ruang warna OKLab: https://bottosson.github.io/posts/oklab/
+- Tempat di tepi layar (appbar): https://learn.microsoft.com/windows/win32/shell/application-desktop-toolbars
+- Kabar jendela dari shell: https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-registershellhookwindow
+- Identitas aplikasi pada jendela: https://learn.microsoft.com/windows/win32/api/shellapi/nf-shellapi-shgetpropertystoreforwindow
+- Isi Menu Mulai: https://learn.microsoft.com/powershell/module/startlayout/export-startlayout
+- Gambar SVG (SharpVectors, BSD-3-Clause): https://github.com/ElinamLLC/SharpVectors

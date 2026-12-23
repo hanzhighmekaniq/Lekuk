@@ -211,7 +211,7 @@ public sealed class PreviewWindow : Window
     private async Task<(FrameworkElement, double, double, string)?> ImageAsync(string path, FileInfo info)
     {
         double scale = _area.Scale, maxW = MaxW, maxH = MaxH;
-        var found = await Task.Run(() =>
+        var found = await Painter.Run(() =>
         {
             var bytes = System.IO.File.ReadAllBytes(path);
             if (Images.Measure(bytes) is not { } size) return default;

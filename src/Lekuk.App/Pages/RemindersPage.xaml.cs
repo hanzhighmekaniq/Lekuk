@@ -49,7 +49,7 @@ public partial class RemindersPage : PageView
         var toggle = new CheckBox { IsChecked = item.Enabled, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
         toggle.SetResourceReference(StyleProperty, "Switch");
         AutomationProperties.SetName(toggle, item.Text);
-        toggle.Click += (_, _) => App.Reminders.Change((b, now) => b.Change(item.Id, r => r with { Enabled = !item.Enabled, Last = now }));
+        toggle.WhenToggled(on => App.Reminders.Change((b, now) => b.Change(item.Id, r => r with { Enabled = on, Last = now })));
         var next = item.Next();
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 6) };
         text.Children.Add(new TextBlock { Text = item.Text, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });

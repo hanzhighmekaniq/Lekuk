@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Lekuk.App.Ui;
 using Lekuk.Core;
 using Lekuk.Windows;
 
@@ -82,14 +83,14 @@ public sealed class CaptureService(SettingsService settings, AlertService alerts
     private async Task FinishAsync(ScreenImage image, ScreenRect area)
     {
         if (area.Width < 1 || area.Height < 1) return;
-        var picture = await Task.Run(() => Crop(image, area));
+        var picture = await Painter.Run(() => Crop(image, area));
         var s = settings.Current;
         bool copied = s.CaptureCopy && await CopyAsync(picture);
         string? file = null, error = null;
         if (s.CaptureSave || !copied)
         {
             string path = Path.Combine(Folder, T("Tangkapan") + $" {DateTime.Now:yyyy-MM-dd HHmmss}.png");
-            try { await Task.Run(() => Save(picture, path)); file = path; }
+            try { file = await Painter.Run(() => Save(picture, path)); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { error = ex.Message; }
         }
         string size = $"{area.Width} × {area.Height}";
@@ -115,12 +116,13 @@ public sealed class CaptureService(SettingsService settings, AlertService alerts
         return false;
     }
 
-    private static void Save(BitmapSource picture, string path)
+    private static string Save(BitmapSource picture, string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(picture));
         using var stream = File.Create(path);
         encoder.Save(stream);
+        return path;
     }
 }

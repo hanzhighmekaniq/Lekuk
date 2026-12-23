@@ -110,7 +110,7 @@ public sealed class StageHost : IDisposable
     private async void Take(nint window)
     {
         if (!_taking.Add(window)) return;
-        var picture = await Task.Run(() => IconLoader.ToImage(WindowPicture.Read(window, PictureWidth)));
+        var picture = IconLoader.ToImage(await Task.Run(() => WindowPicture.Read(window, PictureWidth)));
         _taking.Remove(window);
         if (picture is null || !_on || _dock.Running.Of(window) is null) return;
         _pictures[window] = picture;

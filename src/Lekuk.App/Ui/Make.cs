@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Lekuk.Core;
 
@@ -109,6 +110,14 @@ public static class Make
     }
 
     public static async void LoadIcon(Image image, string path, int size) => image.Source = await IconLoader.GetAsync(path, size) ?? image.Source;
+
+    /// <summary>Dipanggil saat pengguna mengubah centang. Pembaca layar mengubahnya tanpa memicu Click, jadi Click saja tidak cukup.</summary>
+    public static void WhenToggled(this ToggleButton box, Action<bool> changed)
+    {
+        box.Checked += (_, _) => changed(true);
+        box.Unchecked += (_, _) => changed(false);
+        box.Click += (_, e) => e.Handled = true; // barisnya juga tombol dan tidak boleh ikut terklik
+    }
 
     public static void Show(this UIElement element, bool visible) => element.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
 

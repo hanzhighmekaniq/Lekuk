@@ -21,7 +21,7 @@ public sealed class DockHost : IDisposable
     {
         _app = app;
         _taskbar = new(app.Folder);
-        Running = new(app);
+        Running = new(app) { IconOf = IconOf };
         Actions = new(app, this);
         Menus = new(app, this);
         Running.Changed += OnRunning;
@@ -114,6 +114,13 @@ public sealed class DockHost : IDisposable
             _windows[monitor.Device] = window = new DockWindow(_app, this, monitor);
             window.Open();
         }
+    }
+
+    private ScreenRect? IconOf(nint window)
+    {
+        var app = Running.Of(window)?.Windows.First(w => w.Handle == window);
+        var dock = _windows.GetValueOrDefault(app?.Monitor ?? "") ?? _windows.Values.FirstOrDefault();
+        return dock?.Tiles.FirstOrDefault(t => t.Running?.Windows.Any(w => w.Handle == window) == true) is { } tile ? dock.PlaceOf(tile) : null;
     }
 
     private void Refresh() { foreach (var w in _windows.Values) w.Apply(); }

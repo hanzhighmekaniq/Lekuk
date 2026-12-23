@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using Lekuk.App.Pages;
+using Lekuk.App.Ui;
 using Lekuk.Core;
 
 namespace Lekuk.App;
@@ -303,9 +304,7 @@ public partial class SettingsWindow : Window
     private void Toggle(string label, bool current, Action<AppSettings, bool> set)
     {
         var box = new CheckBox { IsChecked = current, MinWidth = 0 };
-        // Bukan Click: pembaca layar mengubah centang tanpa mengeklik.
-        box.Checked += (_, _) => _settings.Update(s => set(s, true));
-        box.Unchecked += (_, _) => _settings.Update(s => set(s, false));
+        box.WhenToggled(on => _settings.Update(s => set(s, on)));
         Row(label, box, box);
     }
 

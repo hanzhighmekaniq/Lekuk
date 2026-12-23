@@ -194,7 +194,7 @@ public partial class CalendarPage : PageView
         var check = new CheckBox { IsChecked = done, Margin = new Thickness(-6, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
         check.SetResourceReference(StyleProperty, "RoundCheck");
         AutomationProperties.SetName(check, done ? T("Belum selesai: {0}", task.Title) : T("Selesaikan: {0}", task.Title));
-        check.Click += (_, _) => App.Tasks.Change((b, now) => b.SetDone(task.Id, !done, now));
+        check.WhenToggled(_ => App.Tasks.Change((b, now) => b.SetDone(task.Id, !done, now)));
         var title = new TextBlock { Text = task.Title, FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         if (done) { title.TextDecorations = TextDecorations.Strikethrough; title.Tint("FgFaint"); }
         var main = new DockPanel();

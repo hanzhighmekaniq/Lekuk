@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
+using Lekuk.App.Ui;
 using Lekuk.Core;
 using Lekuk.Core.Media;
 
@@ -23,8 +24,7 @@ public partial class MusicPage : PageView
         Retry.Click += (_, _) => App.Media.Retry();
         Earlier.Click += (_, _) => App.Settings.Update(s => s.LyricsOffsetMs -= 100);
         Later.Click += (_, _) => App.Settings.Update(s => s.LyricsOffsetMs += 100);
-        Floating.Checked += (_, _) => App.Settings.Update(s => s.FloatingLyrics = true);
-        Floating.Unchecked += (_, _) => App.Settings.Update(s => s.FloatingLyrics = false);
+        Floating.WhenToggled(on => App.Settings.Update(s => s.FloatingLyrics = on));
         OpenPlayer.Click += (_, _) => Shell.Open(App.Settings.Current.MusicWebUrl);
 
         Seek.AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler((_, _) => _dragging = true));

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Lekuk.App.Ui;
 using Lekuk.Core;
 using Lekuk.Core.Control;
 using Microsoft.Win32;
@@ -62,7 +63,7 @@ public partial class SettingsWindow
             panel.Children.Add(Move("\uE70E", "Naikkan", index > 0, () => Swap(index, index - 1)));
             panel.Children.Add(Move("\uE70D", "Turunkan", index >= 0 && index < shown.Length - 1, () => Swap(index, index + 1)));
             var box = new CheckBox { IsChecked = index >= 0, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0), IsEnabled = index < 0 || shown.Length > least };
-            box.Click += (_, _) => Change(index >= 0 ? [.. shown.Where((_, i) => i != index)] : [.. shown, id]);
+            box.WhenToggled(_ => Change(index >= 0 ? [.. shown.Where((_, i) => i != index)] : [.. shown, id]));
             panel.Children.Add(box);
             Row(name(id), panel, box);
         }
@@ -85,8 +86,7 @@ public partial class SettingsWindow
         {
             var field = new Button { Content = Display(key), MinWidth = 170 };
             var on = new CheckBox { IsChecked = key.Enabled, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0), IsEnabled = key.Keys.Length > 0 };
-            on.Checked += (_, _) => Save(key with { Enabled = true });
-            on.Unchecked += (_, _) => Save(key with { Enabled = false });
+            on.WhenToggled(v => Save(key with { Enabled = v }));
             field.Click += (_, _) => Record(field, key);
             var panel = new StackPanel { Orientation = Orientation.Horizontal };
             panel.Children.Add(field);
@@ -169,16 +169,15 @@ public partial class SettingsWindow
         var s = _settings.Current;
         Header("Notifikasi Windows");
         var on = new CheckBox { IsChecked = s.WindowsNotifications, MinWidth = 0 };
-        on.Click += async (_, _) =>
+        on.WhenToggled(async wanted =>
         {
-            if (on.IsChecked != true) _settings.Update(x => x.WindowsNotifications = false);
+            if (!wanted) _settings.Update(x => x.WindowsNotifications = false);
             else if (!await _app.Notices.EnableAsync())
             {
-                on.IsChecked = false;
                 MessageBox.Show(this, T("Windows belum memberi izin. Aktifkan akses notifikasi untuk aplikasi desktop di Pengaturan Windows."), "Lekuk", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             Build();
-        };
+        });
         Row("Teruskan ke notch", on, on);
         Note("Dibaca hanya di komputer ini dan tidak disimpan. Supaya pesan bawaan Windows tidak muncul dobel, nyalakan \"Jangan ganggu\" di Windows; notifikasinya tetap masuk ke notch.");
         if (!s.WindowsNotifications) return;

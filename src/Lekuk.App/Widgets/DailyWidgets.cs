@@ -258,7 +258,7 @@ public sealed class TasksWidget : WidgetView
             var check = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-5, 0, 5, 0) };
             check.SetResourceReference(StyleProperty, "RoundCheck");
             AutomationProperties.SetName(check, T("Selesaikan: {0}", task.Title));
-            check.Click += (_, e) => { e.Handled = true; App.Tasks.Change((b, t) => b.SetDone(task.Id, true, t)); };
+            check.WhenToggled(_ => App.Tasks.Change((b, t) => b.SetDone(task.Id, true, t)));
             var schedule = Dim(TaskText.Schedule(task, now), 12);
             (schedule.MaxWidth, schedule.Margin) = (130, new Thickness(10, 0, 4, 0));
             var row = new DockPanel { Height = 32 };

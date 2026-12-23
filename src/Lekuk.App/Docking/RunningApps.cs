@@ -32,6 +32,9 @@ public sealed class RunningApps : IDisposable
     /// <summary>Jendela aplikasi yang sedang dipakai; 0 saat desktop yang aktif. Panel milik Lekuk sendiri tidak dihitung.</summary>
     public nint Active { get; private set; }
 
+    /// <summary>Letak ikon sebuah jendela di layar, tujuan animasi saat jendelanya diperkecil.</summary>
+    public Func<nint, ScreenRect?>? IconOf { get; set; }
+
     public event Action? Changed;
 
     public bool IsFlashing(RunningApp app) => app.Windows.Any(w => _flashing.Contains(w.Handle));
@@ -105,6 +108,13 @@ public sealed class RunningApps : IDisposable
     {
         if (message != ShellEvents.Message) return 0;
         int what = (int)w;
+        if (what == ShellEvents.MinimizeTarget)
+        {
+            if (IconOf?.Invoke(ShellEvents.Minimizing(l)) is not { } place) return 0;
+            ShellEvents.Aim(l, place);
+            handled = true;
+            return 1;
+        }
         if (what == ShellEvents.Flash && l != Active) { _flashing.Add(l); Changed?.Invoke(); }
         else if (what is ShellEvents.Created or ShellEvents.Destroyed or ShellEvents.Activated or ShellEvents.FullscreenActivated or ShellEvents.Redraw or ShellEvents.Replaced or ShellEvents.MonitorChanged) Soon();
         return 0;

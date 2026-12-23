@@ -78,7 +78,7 @@ public sealed class BarWindow : Window
         var s = Settings;
         var color = (Color)ColorConverter.ConvertFromString(s.BarColor switch { "" => Theme.IsLight ? "#FAFAFC" : "#121215", "aksen" => s.Accent, _ => s.BarColor });
         var glass = await _host.Glass.GetAsync(_monitor, s.BarMaterial == DockMaterial.Glass ? 70 : 0);
-        var behind = glass is BitmapSource image ? await Task.Run(() => TopColor(image)) : ((byte)0, (byte)0, (byte)0);
+        var behind = glass is BitmapSource image ? await Painter.Run(() => TopColor(image)) : ((byte)0, (byte)0, (byte)0);
         bool dark = BarRules.NeedsDarkText((color.R, color.G, color.B), s.BarOpacity, behind);
         Theme.Fill(Resources, s, dark ? PartTheme.Light : PartTheme.Dark);
         _plate.Dress(s.BarMaterial == DockMaterial.Glass ? glass : null, color, dark, s.BarOpacity, 0, false);
@@ -130,7 +130,7 @@ public sealed class BarWindow : Window
         if (Fixed is { } at) { OverlayWindow.Move(_hwnd, at.X, at.Y); return; }
         int top = _monitor.Top;
         // Bila boleh menghilang, jendela maksimal harus bisa memakai tempatnya.
-        if (Settings.BarHideMaximized || _full) _bar!.Release();
+        if (Settings.BarHideMaximized) _bar!.Release();
         else top = _bar!.Reserve(true, _monitor, (int)Math.Round(Settings.BarHeight * _dpi), again).Top;
         OverlayWindow.Move(_hwnd, _monitor.Left, top);
         // Notch harus tetap di depan bar.

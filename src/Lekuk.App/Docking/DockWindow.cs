@@ -262,7 +262,8 @@ public sealed class DockWindow : Window
         if (_hwnd == 0) return;
         if (Fixed is { } at) { OverlayWindow.Move(_hwnd, at.X, at.Y); return; }
         var s = Settings;
-        bool reserve = s.DockSpace == DockSpace.Reserve && s.DockHiding == DockHiding.Never && !_full;
+        // Tetap dipesan saat ada aplikasi layar penuh, supaya jendela lain tidak berubah ukuran bolak-balik.
+        bool reserve = s.DockSpace == DockSpace.Reserve && s.DockHiding == DockHiding.Never;
         int bottom;
         if (reserve) { var place = _bar!.Reserve(false, _monitor, (int)Math.Ceiling((_plateHeight + _bottom + (_bottom > 0 ? Math.Min(6, _bottom) : 0)) * _dpi), again); bottom = place.Top + place.Height; }
         else

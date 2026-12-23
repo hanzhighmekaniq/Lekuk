@@ -96,7 +96,7 @@ public partial class TasksPage : PageView
         var check = new CheckBox { IsChecked = done, Margin = new Thickness(-4, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
         check.SetResourceReference(StyleProperty, "RoundCheck");
         AutomationProperties.SetName(check, done ? T("Belum selesai: {0}", task.Title) : T("Selesaikan: {0}", task.Title));
-        check.Click += (_, e) => { e.Handled = true; App.Tasks.Change((b, t) => b.SetDone(task.Id, !done, t)); };
+        check.WhenToggled(_ => App.Tasks.Change((b, t) => b.SetDone(task.Id, !done, t)));
         var title = new TextBlock { Text = task.Title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         if (done) { title.TextDecorations = TextDecorations.Strikethrough; title.Tint("FgFaint"); }
         else if (_editing?.Id == task.Id) title.FontWeight = FontWeights.SemiBold;

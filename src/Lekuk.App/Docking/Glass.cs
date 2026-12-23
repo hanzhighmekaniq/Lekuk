@@ -37,7 +37,7 @@ public sealed class Glass : IDisposable
         string key = $"{monitor.Device}|{monitor.Width}x{monitor.Height}|{blur}";
         if (_made.TryGetValue(key, out var made)) return made;
         if (_made.Count > 12) _made.Clear();
-        return _made[key] = Task.Run(() => Create(monitor, blur));
+        return _made[key] = Painter.Run(() => Create(monitor, blur));
     }
 
     private static ImageSource? Create(MonitorBounds monitor, int blur)
