@@ -1,0 +1,87 @@
+namespace Lekuk.Core;
+
+public enum NotchTrigger { Hover, Click }
+
+/// <summary>Menentukan kapan notch terbuka. Waktu diberikan dari luar agar mudah diuji.</summary>
+public sealed class NotchController
+{
+    public static readonly TimeSpan OpenDelay = TimeSpan.FromMilliseconds(90);
+    public static readonly TimeSpan CloseDelay = TimeSpan.FromMilliseconds(280);
+
+    private TimeSpan? _due;
+    private bool _target;
+    private bool _pointerInside;
+
+    public NotchTrigger Trigger { get; set; } = NotchTrigger.Hover;
+    public bool IsOpen { get; private set; }
+    public bool IsPinned { get; private set; }
+
+    /// <summary>Waktu saat <see cref="Tick"/> perlu dipanggil, atau null bila tidak ada yang ditunggu.</summary>
+    public TimeSpan? Due => _due;
+
+    public event Action<bool>? OpenChanged;
+
+    public void PointerEntered(TimeSpan now)
+    {
+        _pointerInside = true;
+        _due = null;
+        if (!IsOpen && Trigger == NotchTrigger.Hover)
+            Schedule(true, now + OpenDelay);
+    }
+
+    public void PointerLeft(TimeSpan now)
+    {
+        _pointerInside = false;
+        _due = null;
+        if (IsOpen && !IsPinned)
+            Schedule(false, now + CloseDelay);
+    }
+
+    /// <summary>Klik membuka notch; pada mode hover klik juga menyematkan atau melepasnya.</summary>
+    public void Clicked(TimeSpan now)
+    {
+        _due = null;
+        if (Trigger == NotchTrigger.Click)
+        {
+            SetOpen(!IsOpen);
+            return;
+        }
+        IsPinned = !IsPinned;
+        if (IsPinned) SetOpen(true);
+        else if (!_pointerInside) Schedule(false, now + CloseDelay);
+    }
+
+    public void TogglePin()
+    {
+        _due = null;
+        IsPinned = !IsPinned;
+        SetOpen(IsPinned || _pointerInside);
+    }
+
+    public void ForceClose()
+    {
+        _due = null;
+        IsPinned = false;
+        SetOpen(false);
+    }
+
+    public void Tick(TimeSpan now)
+    {
+        if (_due is not TimeSpan due || now < due) return;
+        _due = null;
+        SetOpen(_target);
+    }
+
+    private void Schedule(bool open, TimeSpan due)
+    {
+        _target = open;
+        _due = due;
+    }
+
+    private void SetOpen(bool open)
+    {
+        if (IsOpen == open) return;
+        IsOpen = open;
+        OpenChanged?.Invoke(open);
+    }
+}

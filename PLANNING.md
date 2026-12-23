@@ -1,0 +1,165 @@
+# Lekuk: planning
+
+Notch interaktif untuk Windows. "Lekuk" adalah nama kerja dan bisa diganti.
+Acuan fitur: `../Catatan fitur Aya Notch.txt` (tinjauan antarmuka Aya Notch v1.3.5, belum semua fungsinya diuji).
+
+Disusun 23 Desember 2026.
+
+## 1. Keputusan
+
+Pemilik proyek menyerahkan pilihan ini kepada Claude. Semuanya masih bisa diubah.
+
+| Hal | Pilihan | Alasan |
+| --- | --- | --- |
+| Stack | C# + WPF | Banyak fitur butuh akses langsung ke API Windows, tanpa jembatan ke bahasa lain |
+| Runtime | .NET 10 LTS | Didukung sampai 14 November 2028 |
+| Target | `net10.0-windows10.0.22621.0`, minimum 19041 | Membuka API WinRT dari WPF. Windows 11 diutamakan |
+| Data | JSON untuk pengaturan, SQLite untuk data harian | Lokal, tanpa server |
+| Identitas | Nama, logo, dan aset sendiri | Aman bila nanti dirilis. Aset Aya tidak disalin |
+| AI coding | Claude Code lebih dulu | Punya hooks resmi yang terdokumentasi |
+| Keuangan | Pencatatan lokal | Layanan Ayasa terikat akun mereka |
+| Fitur Pro | Tidak ada pengunci | Semua fitur terbuka |
+
+Alternatif yang tidak dipilih: **Tauri** (UI bebas, tetapi integrasi Windows harus lewat Rust), **Electron** (lebih berat untuk aplikasi yang selalu aktif), dan **WinUI 3** (jendela transparan berbentuk bebas lebih merepotkan).
+
+## 2. Arsitektur
+
+```
+Lekuk.App      WPF: jendela notch, halaman, pengaturan, widget
+Lekuk.Core     logika murni tanpa UI: timer, tugas, status AI, model pengaturan
+Lekuk.Windows  integrasi OS: media, clipboard, baterai, layar, hotkey
+Lekuk.Tests    pengujian Core
+```
+
+- `App` memakai `Core` dan `Windows`. `Core` tidak bergantung pada keduanya supaya mudah diuji.
+- Setiap halaman notch adalah modul yang bisa dimatikan dan diurutkan. Modul nonaktif tidak menjalankan timer atau polling.
+- Data disimpan di `%LOCALAPPDATA%\Lekuk`. API key disimpan terenkripsi, tidak di file pengaturan biasa.
+
+### Animasi dan FPS
+
+- Mode: Otomatis, 30, 60, 120, 144.
+- Otomatis membaca refresh rate monitor tempat notch berada, dan turun saat hemat baterai.
+- Diterapkan lewat `Timeline.DesiredFrameRate`. Microsoft menyebut nilai ini panduan, **bukan jaminan**, jadi hasilnya harus diukur.
+- Laptop pengembangan: panel 144 Hz, Ryzen 7 8845HS, RTX 4050.
+- Saat diam tidak ada animasi berjalan.
+
+## 3. Status AI coding
+
+### Cara kerja
+
+Claude Code mengirim event lewat HTTP hook ke Lekuk di `127.0.0.1` dengan token acak. Lekuk hanya mengamati: selalu membalas 2xx kosong, tidak pernah menyetujui atau menolak izin.
+
+| Event | Status di notch |
+| --- | --- |
+| `UserPromptSubmit` | Bekerja |
+| `PreToolUse` / `PostToolUse` | Bekerja, dengan nama alat |
+| `PermissionRequest` | Menunggu izin |
+| `Notification` (`idle_prompt`) | Menunggu balasan |
+| `Stop` | Selesai menjawab |
+| `StopFailure` | Gagal (galat API) |
+| `Interrupt` | Dihentikan |
+| `TaskCreated` / `TaskCompleted` | Progres tugas, misalnya 3/7 |
+| `SessionEnd` | Sesi ditutup |
+
+### Batasannya
+
+- **Tidak ada persentase progres resmi.** Angka 3/7 hanya muncul bila Claude membuat daftar tugas, dan jumlahnya bisa bertambah di tengah jalan. Selain itu yang tampil adalah status dan lama berjalan.
+- `SessionStart` tidak mendukung HTTP hook. Sesi baru dikenali dari event pertama berikutnya.
+- `Interrupt` butuh Claude Code 2.1.335 ke atas (terpasang: 2.1.357).
+- Bila Lekuk tidak berjalan, koneksi gagal dianggap galat yang tidak memblokir, jadi Claude Code tetap bekerja.
+- Hook ditambahkan ke pengaturan Claude Code hanya setelah pengguna setuju, dengan cadangan dan tombol lepas.
+- Isi prompt dan kode tidak disimpan. Hanya nama proyek, nama alat, judul tugas, dan waktu.
+
+Alat lain (Codex, Cursor, Gemini CLI, dan sebagainya) **belum diperiksa**. Tidak akan ditulis "didukung" sebelum integrasinya terbukti.
+
+## 4. Tahapan
+
+Tahap berikutnya dimulai setelah tahap sebelumnya lulus uji. Tahap 0 sampai 5 membentuk versi pertama.
+
+### Tahap 0: setup awal
+Solusi, empat proyek, Git, dan aplikasi kosong yang bisa dijalankan.
+**Uji:** build tanpa galat, tes lulus, aplikasi terbuka dan tertutup bersih.
+
+### Tahap 1: kerangka notch
+Jendela transparan di tengah atas, buka/tutup lewat hover atau klik, animasi, FPS adaptif, ikon tray, satu instance.
+**Uji:** ukur FPS pada 60 dan 144 Hz; coba skala 100/125/150%, dua monitor, dan aplikasi layar penuh; area di luar notch tetap bisa diklik; CPU saat diam mendekati nol.
+
+### Tahap 2: pengaturan dan beranda
+Penyimpanan pengaturan, tema, menempel/melayang, ukuran, opasitas, tiga slot idle, cincin status, navigasi, beranda.
+**Uji:** pengaturan bertahan setelah restart; file rusak kembali ke bawaan tanpa crash.
+
+### Tahap 3: status AI coding
+Penerima hook, status per sesi, beberapa sesi bersamaan, pemasang dan pelepas hook.
+**Uji:** putar ulang contoh event di tes; sesi Claude Code nyata untuk bekerja, izin, selesai, dan interupsi; matikan Lekuk dan pastikan Claude Code tetap normal.
+
+### Tahap 4: musik dan lirik
+Kontrol media Windows, sampul, seek, lirik sinkron LRCLIB, koreksi milidetik, lirik melayang.
+**Uji:** Spotify dan pemutar di browser; lagu tanpa lirik; offline; pemutar tanpa dukungan seek.
+
+### Tahap 5: timer dan clipboard
+Timer, Pomodoro, stopwatch, rak file, riwayat teks di memori dengan batas item.
+**Uji:** timer tetap tepat setelah laptop sleep; mengosongkan rak tidak menghapus file asli; isi yang ditandai rahasia oleh password manager tidak dicatat.
+
+### Tahap 6: harian
+Tugas, air minum, pengingat berulang, mode tenang, cuaca, ibadah, keuangan lokal.
+**Uji:** pengingat, tunda, dan pergantian hari; jadwal salat dibandingkan dengan sumber resmi untuk beberapa kota.
+
+### Tahap 7: kalender
+Tampilan bulan/pekan, impor `.ics`, langganan iCalendar, lalu Google dan Outlook.
+**Uji:** acara berulang, zona waktu, acara seharian, token kedaluwarsa.
+
+### Tahap 8: sistem
+HUD baterai/volume/kecerahan/jaringan/Caps Lock, Pusat Kontrol, pintasan global, notifikasi Windows, tangkapan layar.
+**Uji:** pintasan bentrok memberi pesan jelas; izin ditolak tidak membuat crash.
+
+### Tahap 9: Tanya Aya versi sendiri
+Obrolan lewat API key: Claude, OpenAI, Gemini, OpenRouter.
+**Uji:** key salah, kuota habis, jaringan putus; key tidak muncul di log.
+
+### Tahap 10: widget, prompter, standby, wallpaper
+Galeri widget, prompter TXT/DOCX, standby layar penuh, wallpaper berotasi, pratinjau Spasi, Kamera Warna.
+**Uji:** posisi widget bertahan saat monitor dilepas; wallpaper asli bisa dipulihkan.
+
+### Tahap 11: dock dan bar atas
+Launcher, grup, magnifikasi, bar atas, Menu Mulai, Stage Manager, opsi sembunyikan taskbar. Diletakkan belakangan karena paling berisiko.
+**Uji:** taskbar **selalu** pulih setelah keluar, crash, atau proses dihentikan paksa.
+
+### Tahap 12: rilis
+Installer, startup Windows, bahasa, preset, impor/ekspor tata letak, pengenalan awal.
+**Uji:** pasang, perbarui, dan hapus di Windows bersih.
+
+## 5. Keterbatasan dan hal yang belum jelas
+
+- Catatan acuan berasal dari melihat antarmuka. Perilaku detail Aya (kurva animasi, jeda hover) belum diketahui, jadi "semirip mungkin" akan disetel dari tangkapan layar atau rekaman bila tersedia.
+- Perlu dibuktikan lewat prototipe sebelum dijanjikan: menyembunyikan indikator volume bawaan, hotspot, mode pesawat, cast, dan membaca notifikasi Windows tanpa paket MSIX.
+- Google Calendar dan Outlook butuh pendaftaran aplikasi OAuth. Rilis publik mungkin perlu verifikasi dari penyedia.
+- Berkas azan, font, dan ikon harus berlisensi jelas.
+- Sumber cuaca dan jadwal salat dipilih pada Tahap 6.
+- Installer tanpa sertifikat penandatanganan bisa memicu peringatan SmartScreen.
+
+## 6. Status
+
+- [x] Planning
+- [x] Tahap 0: setup awal (build tanpa peringatan, 15 tes lulus)
+- [ ] Tahap 1: kode selesai, uji manual belum lengkap
+
+Hasil ukur Tahap 1 (23 Desember 2026, panel 144 Hz, skala 125%, tersambung listrik):
+
+| Mode | Target | Rata-rata | Jeda P95 | Jeda terburuk |
+| --- | --- | --- | --- | --- |
+| Otomatis | 144 | 141,1 FPS | 8,1 ms | 32 ms |
+| 60 | 60 | 58,9 FPS | 37,7 ms | 45,6 ms |
+| 30 | 30 | 31,1 FPS | 52,9 ms | 57,3 ms |
+
+CPU saat diam 0,31% dari satu core, memori 114 MB. Ukur ulang: `Lekuk.exe --measure <folder>`.
+Mode 60 dan 30 rata-ratanya tepat, tetapi jarak antarframe belum merata.
+
+Belum diuji: hover dan klik dengan mouse asli, menu tray, skala 100/150%, dua monitor, monitor 60 Hz,
+aplikasi layar penuh. Saat diuji, Aya Notch sedang berjalan dan menutupi posisi yang sama.
+
+## Sumber
+
+- Claude Code hooks: https://code.claude.com/docs/en/hooks
+- Dukungan .NET: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core
+- WinRT di aplikasi desktop: https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/winrt-apis-desktop-apps
+- FPS animasi WPF: https://learn.microsoft.com/en-us/dotnet/api/system.windows.media.animation.timeline.desiredframerate

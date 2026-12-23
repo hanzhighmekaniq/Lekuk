@@ -1,0 +1,90 @@
+using Lekuk.Core;
+
+namespace Lekuk.Tests;
+
+public class NotchControllerTests
+{
+    private static TimeSpan Ms(double ms) => TimeSpan.FromMilliseconds(ms);
+
+    private static NotchController OpenedByHover()
+    {
+        var c = new NotchController();
+        c.PointerEntered(Ms(0));
+        c.Tick(Ms(100));
+        Assert.True(c.IsOpen);
+        return c;
+    }
+
+    [Fact]
+    public void Hover_opens_only_after_delay()
+    {
+        var c = new NotchController();
+        c.PointerEntered(Ms(0));
+        c.Tick(Ms(50));
+        Assert.False(c.IsOpen);
+        c.Tick(Ms(90));
+        Assert.True(c.IsOpen);
+    }
+
+    [Fact]
+    public void Passing_pointer_does_not_open()
+    {
+        var c = new NotchController();
+        c.PointerEntered(Ms(0));
+        c.PointerLeft(Ms(40));
+        c.Tick(Ms(1000));
+        Assert.False(c.IsOpen);
+        Assert.Null(c.Due);
+    }
+
+    [Fact]
+    public void Leaving_closes_after_delay_but_returning_cancels()
+    {
+        var c = OpenedByHover();
+        c.PointerLeft(Ms(200));
+        c.PointerEntered(Ms(300));
+        c.Tick(Ms(1000));
+        Assert.True(c.IsOpen);
+        c.PointerLeft(Ms(1000));
+        c.Tick(Ms(1280));
+        Assert.False(c.IsOpen);
+    }
+
+    [Fact]
+    public void Pinned_notch_stays_open_until_unpinned()
+    {
+        var c = OpenedByHover();
+        c.Clicked(Ms(150));
+        c.PointerLeft(Ms(200));
+        c.Tick(Ms(5000));
+        Assert.True(c.IsOpen);
+        c.TogglePin();
+        Assert.False(c.IsOpen);
+    }
+
+    [Fact]
+    public void Click_mode_ignores_hover_and_toggles_on_click()
+    {
+        var c = new NotchController { Trigger = NotchTrigger.Click };
+        c.PointerEntered(Ms(0));
+        c.Tick(Ms(1000));
+        Assert.False(c.IsOpen);
+        c.Clicked(Ms(1000));
+        Assert.True(c.IsOpen);
+        c.Clicked(Ms(1100));
+        Assert.False(c.IsOpen);
+    }
+
+    [Fact]
+    public void ForceClose_unpins_and_raises_event_once()
+    {
+        var c = OpenedByHover();
+        c.Clicked(Ms(150));
+        int events = 0;
+        c.OpenChanged += _ => events++;
+        c.ForceClose();
+        c.ForceClose();
+        Assert.False(c.IsPinned);
+        Assert.Equal(1, events);
+    }
+}

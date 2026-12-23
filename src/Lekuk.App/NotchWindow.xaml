@@ -1,0 +1,38 @@
+<Window x:Class="Lekuk.App.NotchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Lekuk.App"
+        Title="Lekuk" Width="600" Height="210"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        FontFamily="Segoe UI Variable Display, Segoe UI" Foreground="#F5F5F7"
+        UseLayoutRounding="True">
+    <!-- Root tanpa latar: hanya bentuk notch yang menangkap mouse. -->
+    <Grid x:Name="Root">
+        <local:NotchShape x:Name="Shape" />
+
+        <Grid x:Name="IdleContent" Width="196" Height="34" IsHitTestVisible="False"
+              HorizontalAlignment="Center" VerticalAlignment="Top">
+            <TextBlock x:Name="IdleClock" Margin="16,0" VerticalAlignment="Center"
+                       FontSize="13" FontWeight="SemiBold" />
+            <TextBlock x:Name="IdleBattery" Margin="16,0" HorizontalAlignment="Right"
+                       VerticalAlignment="Center" FontSize="12" Foreground="#B4B4BC" />
+        </Grid>
+
+        <Grid x:Name="OpenContent" Width="520" Height="176" Opacity="0" IsHitTestVisible="False"
+              HorizontalAlignment="Center" VerticalAlignment="Top">
+            <StackPanel Margin="32,0" VerticalAlignment="Center">
+                <TextBlock x:Name="OpenClock" FontSize="60" FontWeight="SemiBold" LineHeight="64"
+                           LineStackingStrategy="BlockLineHeight" />
+                <TextBlock x:Name="OpenDate" FontSize="16" Foreground="#B4B4BC" Margin="3,4,0,0" />
+            </StackPanel>
+            <StackPanel Margin="32,0" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock x:Name="OpenBattery" FontSize="28" FontWeight="SemiBold" TextAlignment="Right" />
+                <TextBlock x:Name="OpenPower" FontSize="14" Foreground="#B4B4BC" TextAlignment="Right" />
+            </StackPanel>
+            <TextBlock x:Name="PinLabel" Text="Disematkan" Visibility="Collapsed" Margin="0,0,0,12"
+                       FontSize="12" Foreground="#B4B4BC"
+                       HorizontalAlignment="Center" VerticalAlignment="Bottom" />
+        </Grid>
+    </Grid>
+</Window>

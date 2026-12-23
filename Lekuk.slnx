@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Lekuk.App/Lekuk.App.csproj" />
+    <Project Path="src/Lekuk.Core/Lekuk.Core.csproj" />
+    <Project Path="src/Lekuk.Windows/Lekuk.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Lekuk.Tests/Lekuk.Tests.csproj" />
+  </Folder>
+</Solution>

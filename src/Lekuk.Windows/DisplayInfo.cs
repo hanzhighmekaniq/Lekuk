@@ -1,0 +1,95 @@
+using System.Runtime.InteropServices;
+
+namespace Lekuk.Windows;
+
+/// <summary>Batas monitor dalam piksel fisik.</summary>
+public readonly record struct MonitorBounds(int Left, int Top, int Width, int Height, string Device);
+
+public static class DisplayInfo
+{
+    public static MonitorBounds Primary() => Read(MonitorFromPoint(default, 1));
+
+    public static int RefreshRate(string device)
+    {
+        var mode = new DEVMODE { dmSize = (ushort)Marshal.SizeOf<DEVMODE>() };
+        return EnumDisplaySettings(device, -1, ref mode) ? (int)mode.dmDisplayFrequency : 0;
+    }
+
+    /// <summary>Benar bila jendela aktif aplikasi lain menutupi seluruh monitor.</summary>
+    public static bool IsFullscreenAppActive(MonitorBounds monitor)
+    {
+        nint hwnd = GetForegroundWindow();
+        if (hwnd == 0 || hwnd == GetShellWindow()) return false;
+
+        GetWindowThreadProcessId(hwnd, out uint pid);
+        if (pid == Environment.ProcessId) return false;
+
+        var name = new char[64];
+        int length = GetClassName(hwnd, name, name.Length);
+        if (new string(name, 0, length) is "WorkerW" or "Progman") return false;
+
+        if (!GetWindowRect(hwnd, out RECT r)) return false;
+        return r.Left <= monitor.Left && r.Top <= monitor.Top
+            && r.Right >= monitor.Left + monitor.Width
+            && r.Bottom >= monitor.Top + monitor.Height
+            && !IsMaximizedWithCaption(hwnd);
+    }
+
+    // Jendela maksimal biasa bisa menutupi monitor saat taskbar auto-hide.
+    private static bool IsMaximizedWithCaption(nint hwnd)
+    {
+        const long WS_CAPTION = 0x00C00000, WS_MAXIMIZE = 0x01000000;
+        long style = GetWindowLongPtr(hwnd, -16);
+        return (style & WS_MAXIMIZE) != 0 && (style & WS_CAPTION) == WS_CAPTION;
+    }
+
+    private static MonitorBounds Read(nint monitor)
+    {
+        var info = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>(), szDevice = "" };
+        if (!GetMonitorInfo(monitor, ref info))
+            throw new InvalidOperationException("Informasi monitor tidak dapat dibaca.");
+        RECT r = info.rcMonitor;
+        return new(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, info.szDevice);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct MONITORINFOEX
+    {
+        public int cbSize;
+        public RECT rcMonitor, rcWork;
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szDevice;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct DEVMODE
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+        public ushort dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+        public uint dmFields;
+        public int dmPositionX, dmPositionY;
+        public uint dmDisplayOrientation, dmDisplayFixedOutput;
+        public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+        public ushort dmLogPixels;
+        public uint dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+        public uint dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2;
+        public uint dmPanningWidth, dmPanningHeight;
+    }
+
+    [DllImport("user32.dll")] private static extern nint MonitorFromPoint(POINT pt, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool GetMonitorInfo(nint monitor, ref MONITORINFOEX info);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool EnumDisplaySettings(string device, int mode, ref DEVMODE data);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern nint GetShellWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint hwnd, [Out] char[] name, int max);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out RECT rect);
+    [DllImport("user32.dll")] private static extern nint GetWindowLongPtr(nint hwnd, int index);
+}
