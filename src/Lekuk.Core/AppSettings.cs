@@ -6,7 +6,7 @@ public enum NotchTheme { Windows, Dark, Light }
 public enum NotchStyle { Attached, Floating }
 public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram, Tasks, Water }
 public enum StatusRing { None, Battery, Water, Tasks }
-public enum NotchPage { Home, Music, Timer, Tasks, Water, Shelf, Prayer, Weather, Reminders, Money, Ai, System }
+public enum NotchPage { Home, Music, Timer, Tasks, Calendar, Water, Shelf, Prayer, Weather, Reminders, Money, Ai, System }
 public enum MusicStyle { Cover, Cassette }
 public enum PomodoroStyle { Blocks, Wheel }
 public enum ShelfStyle { Bento, Classic }
@@ -94,6 +94,12 @@ public sealed class AppSettings
     /// <summary>Jam pengingat untuk tugas seharian.</summary>
     public int TaskMorningHour { get; set; } = 8;
 
+    public CalendarSource[] Calendars { get; set; } = [];
+    public DayOfWeek WeekStart { get; set; } = DayOfWeek.Monday;
+    public bool CalendarWeekView { get; set; }
+    /// <summary>0 berarti tanpa pengingat acara.</summary>
+    public int EventAlertMinutes { get; set; } = 10;
+
     public int WaterGoal { get; set; } = 2000;
     public int WaterGlass { get; set; } = 250;
     public bool WaterRemind { get; set; }
@@ -153,6 +159,9 @@ public sealed class AppSettings
         ClipboardLimit = Math.Clamp(ClipboardLimit, 5, 200);
         AlertVolume = Math.Clamp(AlertVolume, 0, 100);
         TaskMorningHour = Math.Clamp(TaskMorningHour, 4, 20);
+        if (Calendars is null || Calendars.Length > 8 || Calendars.Any(c => c is not { Id.Length: > 0, Name.Length: > 0 }))
+            Calendars = [.. (Calendars ?? []).Where(c => c is { Id.Length: > 0, Name.Length: > 0 }).Take(8)];
+        EventAlertMinutes = Math.Clamp(EventAlertMinutes, 0, 60);
         WaterGoal = Math.Clamp(WaterGoal, 500, 6000);
         WaterGlass = Math.Clamp(WaterGlass, 50, 1000);
         WaterInterval = Math.Clamp(WaterInterval, 15, 240);

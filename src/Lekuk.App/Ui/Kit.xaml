@@ -57,6 +57,17 @@
             <Trigger Property="IsEnabled" Value="False"><Setter TargetName="All" Property="Opacity" Value="0.35" /></Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
+    <!-- Seperti ButtonShape, tetapi isinya mulai dari atas. -->
+    <ControlTemplate x:Key="TopButton" TargetType="ButtonBase">
+        <Grid>
+            <Border Background="{TemplateBinding Background}" CornerRadius="10" />
+            <Border x:Name="Over" Background="{DynamicResource Hover}" CornerRadius="10" Opacity="0" />
+            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Top" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Over" Property="Opacity" Value="1" /></Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
     <Style x:Key="NotchButton" TargetType="ButtonBase">
         <Setter Property="Foreground" Value="{DynamicResource Fg}" />
         <Setter Property="Background" Value="Transparent" />

@@ -1,0 +1,44 @@
+<local:PageView x:Class="Lekuk.App.Pages.CalendarPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Lekuk.App.Ui"
+                xmlns:local="clr-namespace:Lekuk.App.Pages">
+    <Grid Margin="24,4,24,14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,8">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="Today" Content="{ui:T 'Hari ini'}" Padding="10,5" />
+                <RadioButton x:Name="MonthTab" Style="{StaticResource Chip}" Content="{ui:T 'Bulan'}" Padding="10,5" />
+                <RadioButton x:Name="WeekTab" Style="{StaticResource Chip}" Content="{ui:T 'Pekan'}" Padding="10,5" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="Before" Style="{StaticResource IconButton}" Content="&#xE76B;" ToolTip="{ui:T 'Sebelumnya'}" AutomationProperties.Name="{ui:T 'Sebelumnya'}" />
+                <TextBlock x:Name="Heading" Style="{StaticResource Strong}" MinWidth="150" TextAlignment="Center" VerticalAlignment="Center" />
+                <Button x:Name="After" Style="{StaticResource IconButton}" Content="&#xE76C;" ToolTip="{ui:T 'Berikutnya'}" AutomationProperties.Name="{ui:T 'Berikutnya'}" />
+            </StackPanel>
+        </DockPanel>
+        <Grid x:Name="MonthPart" Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="336" />
+                <ColumnDefinition Width="22" />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <UniformGrid x:Name="Weekdays" DockPanel.Dock="Top" Columns="7" Margin="0,0,0,2" />
+                <UniformGrid x:Name="Days" Columns="7" Rows="6" />
+            </DockPanel>
+            <DockPanel Grid.Column="2">
+                <TextBlock x:Name="DayName" DockPanel.Dock="Top" Style="{StaticResource Strong}" Margin="8,0,0,6" />
+                <ui:EntryBox x:Name="Entry" DockPanel.Dock="Bottom" Margin="0,8,0,0" Hint="{ui:T 'Tambah tugas di hari ini'}" Label="{ui:T 'Tambah tugas di hari ini'}" />
+                <Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="Agenda" /></ScrollViewer>
+                    <TextBlock x:Name="Empty" Style="{StaticResource Dim}" Text="{ui:T 'Tidak ada agenda.'}" Margin="8,2,0,0" VerticalAlignment="Top" />
+                </Grid>
+            </DockPanel>
+        </Grid>
+        <UniformGrid x:Name="WeekPart" Grid.Row="1" Rows="1" />
+    </Grid>
+</local:PageView>

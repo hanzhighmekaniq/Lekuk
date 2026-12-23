@@ -1,5 +1,7 @@
 using System.IO;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using System.Windows.Threading;
 using Lekuk.App.Ui;
 using Lekuk.Core.Daily;
@@ -16,6 +18,8 @@ public sealed class AppServices : IDisposable
     public AppServices(string folder)
     {
         Folder = folder;
+        // Data uji di folder lain tidak boleh menyentuh rahasia milik pengguna.
+        Secrets = new(folder == DefaultFolder ? "Lekuk" : "Lekuk-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder)))[..12]);
         Settings = new(Path.Combine(folder, "pengaturan.json"));
         Theme.Apply(Settings.Current);
         Settings.Changed += () => Theme.Apply(Settings.Current); // harus pelanggan pertama
@@ -32,10 +36,13 @@ public sealed class AppServices : IDisposable
         Weather = new(Settings, Http, folder);
         Prayer = new(Settings, Alerts, Media);
         Money = new(Data);
+        Calendar = new(Settings, Alerts, Http, Secrets, folder);
         _timer.Tick += (_, _) => { Schedule(); OnTick(); };
     }
 
+    public static string DefaultFolder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lekuk");
     public string Folder { get; }
+    public Secrets Secrets { get; }
     public HttpClient Http { get; } = CreateHttp();
     public SettingsService Settings { get; }
     public AiMonitor Ai { get; }
@@ -51,6 +58,7 @@ public sealed class AppServices : IDisposable
     public WeatherService Weather { get; }
     public PrayerService Prayer { get; }
     public MoneyService Money { get; }
+    public CalendarService Calendar { get; }
     public SystemStats Stats { get; } = new();
 
     /// <summary>Menempel clipboard ke aplikasi yang dipakai pengguna sebelum menyentuh notch.</summary>
@@ -101,6 +109,7 @@ public sealed class AppServices : IDisposable
         Tasks.Tick(now);
         Water.Tick(now);
         Reminders.Tick(now);
+        Calendar.Tick(now);
         Prayer.Tick(DateTimeOffset.Now);
         Tick?.Invoke();
     }

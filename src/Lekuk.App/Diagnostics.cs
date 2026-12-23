@@ -52,6 +52,8 @@ public static class Diagnostics
         await Page(NotchPage.Music, "kaset");
         app.Settings.Update(s => (s.PrayerStyle, s.WaterStyle) = (PrayerStyle.Ring, WaterStyle.Classic));
         await Page(NotchPage.Prayer, "cincin");
+        app.Settings.Update(s => s.CalendarWeekView = true);
+        await Page(NotchPage.Calendar, "pekan");
         await Page(NotchPage.Water, "klasik");
         app.Settings.Update(s => (s.HomeWide, s.Shortcuts) = (true, [.. s.Shortcuts, new("Notepad", Path.Combine(Environment.SystemDirectory, "notepad.exe"))]));
         await Page(NotchPage.Home, "lebar");
@@ -231,6 +233,18 @@ internal static class SampleData
             b.Add(new("Cari ide kado"), now);
             b.SetDone(b.Add(new("Balas email Rani"), now), true, now);
         });
+        string file = Path.Combine(app.Folder, "contoh.ics");
+        string Event(string title, DateTime start, double hours, string extra = "") =>
+            $"BEGIN:VEVENT\r\nUID:{title}\r\nDTSTART:{start:yyyyMMddTHHmmss}\r\nDTEND:{start.AddHours(hours):yyyyMMddTHHmmss}\r\nSUMMARY:{title}\r\n{extra}END:VEVENT\r\n";
+        var day = now.Date;
+        File.WriteAllText(file, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//contoh//ID\r\nX-WR-CALNAME:Kerja\r\n"
+            + Event("Rapat mingguan", day.AddDays(-14).AddHours(9), 1, "LOCATION:Ruang Melati\r\nRRULE:FREQ=WEEKLY\r\n")
+            + Event("Tinjauan desain", day.AddHours(13.5), 1.5) + Event("Makan siang klien", day.AddDays(2).AddHours(12), 1) + "END:VCALENDAR\r\n");
+        app.Calendar.Import(file);
+        File.WriteAllText(file, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//contoh//ID\r\nX-WR-CALNAME:Keluarga\r\n"
+            + Event("Futsal", day.AddDays(-3).AddHours(19), 2, "RRULE:FREQ=WEEKLY\r\n") + Event("Ulang tahun Ibu", day.AddDays(1).AddHours(18), 3)
+            + $"BEGIN:VEVENT\r\nUID:libur\r\nDTSTART;VALUE=DATE:{day.AddDays(1):yyyyMMdd}\r\nDTEND;VALUE=DATE:{day.AddDays(3):yyyyMMdd}\r\nSUMMARY:Libur bersama\r\nEND:VEVENT\r\n" + "END:VCALENDAR\r\n");
+        app.Calendar.Import(file);
         app.Data.Run("DELETE FROM water");
         int[] past = [1500, 2250, 1250, 2000, 750, 1750];
         for (int i = 0; i < past.Length; i++) app.Data.Insert("INSERT INTO water(at, ml) VALUES($at, $ml)", ("$at", now.AddDays(i - past.Length)), ("$ml", past[i]));

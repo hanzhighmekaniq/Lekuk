@@ -12,6 +12,7 @@ public static class PageCatalog
         new(NotchPage.Music, "Musik", "\uE8D6", a => new MusicPage(a)),
         new(NotchPage.Timer, "Waktu", "\uE916", a => new TimerPage(a)),
         new(NotchPage.Tasks, "Tugas", "\uE9D5", a => new TasksPage(a)),
+        new(NotchPage.Calendar, "Kalender", "\uE787", a => new CalendarPage(a)),
         new(NotchPage.Water, "Air minum", "\uEB42", a => new WaterPage(a)),
         new(NotchPage.Shelf, "Rak", "\uE8C8", a => new ShelfPage(a)),
         new(NotchPage.Prayer, "Ibadah", "\uE823", a => new PrayerPage(a)),

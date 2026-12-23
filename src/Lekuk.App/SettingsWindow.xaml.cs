@@ -22,7 +22,7 @@ public partial class SettingsWindow : Window
         _sections =
         [
             ("Tampilan", BuildLook), ("Bilah tertutup", BuildBar), ("Halaman", BuildPages), ("Beranda", BuildHome), ("Interaksi", BuildInteraction),
-            ("Peringatan", BuildAlerts), ("Waktu", BuildTime), ("Harian", BuildDaily), ("Ibadah", BuildWorship), ("Lokasi dan cuaca", BuildPlace), ("Rak dan clipboard", BuildShelf), ("Musik dan lirik", BuildMusic), ("AI coding", BuildAi),
+            ("Peringatan", BuildAlerts), ("Waktu", BuildTime), ("Harian", BuildDaily), ("Kalender", BuildCalendar), ("Ibadah", BuildWorship), ("Lokasi dan cuaca", BuildPlace), ("Rak dan clipboard", BuildShelf), ("Musik dan lirik", BuildMusic), ("AI coding", BuildAi),
         ];
         foreach (var (title, _) in _sections) Sections.Items.Add(T(title));
         Sections.SelectionChanged += (_, _) => { Build(); Scroll.ScrollToTop(); };

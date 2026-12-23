@@ -34,6 +34,14 @@ public static partial class QuickText
     [GeneratedRegex(@"^(?:pada|di|on|at|,|-|:)\s+|\s+(?:pada|di|on|at|,|-|:)$|\s{2,}", RegexOptions.IgnoreCase)]
     private static partial Regex Leftover();
 
+    /// <summary>Tugas yang ditulis di halaman kalender; tanpa tanggal berarti tanggal yang sedang dipilih.</summary>
+    public static QuickTask TaskOn(string text, DateTime day, DateTime now)
+    {
+        if (day.Date == now.Date || Relative().IsMatch(text) || NearDay().IsMatch(text) || CalendarDate().IsMatch(text) || Weekday().IsMatch(text)) return Task(text, now) is { Start: null, Due: null } plain ? plain with { Due = day.Date, AllDay = true } : Task(text, now);
+        var task = Task(text, day.Date.AddSeconds(-1));
+        return task is { Start: null, Due: null } ? task with { Due = day.Date, AllDay = true } : task;
+    }
+
     public static QuickTask Task(string text, DateTime now)
     {
         string original = text.Trim(), rest = original;

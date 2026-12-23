@@ -41,7 +41,7 @@ public static class Make
     {
         var chip = new RadioButton { Content = label, IsChecked = isChecked, Padding = new Thickness(10, 5, 10, 5) };
         chip.SetResourceReference(FrameworkElement.StyleProperty, "Chip");
-        chip.Click += (_, e) => { e.Handled = true; click(); };
+        chip.Checked += (_, _) => click(); // juga untuk pemilihan lewat keyboard dan pembaca layar
         return chip;
     }
 

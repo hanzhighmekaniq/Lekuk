@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
@@ -29,8 +28,7 @@ public partial class App : Application
 
         // LEKUK_DATA memindahkan folder data, misalnya untuk pengujian, dan membuat instance terpisah.
         string? custom = Environment.GetEnvironmentVariable("LEKUK_DATA");
-        string data = custom is { Length: > 0 } ? custom
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lekuk");
+        string data = custom is { Length: > 0 } ? custom : AppServices.DefaultFolder;
         string instance = @"Local\Lekuk.Instance" + (custom is { Length: > 0 }
             ? "." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(custom)))[..16] : "");
 

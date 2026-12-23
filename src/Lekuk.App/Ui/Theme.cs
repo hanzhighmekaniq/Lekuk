@@ -31,6 +31,7 @@ public static class Theme
         r["FgFaint"] = IsLight ? Solid(0x6E, 0x6E, 0x76) : Solid(0x8E, 0x8E, 0x96);
         r["Hover"] = IsLight ? Alpha(0x12, 0x00) : Alpha(0x1C, 0xFF);
         r["Soft"] = IsLight ? Alpha(0x12, 0x00) : Alpha(0x1E, 0xFF);
+        r["Faint"] = IsLight ? Alpha(0x08, 0x00) : Alpha(0x0C, 0xFF);
         r["Track"] = Track;
         r["Accent"] = Accent;
         // Semua pilihan aksen cukup terang, jadi teks gelap paling terbaca di atasnya.

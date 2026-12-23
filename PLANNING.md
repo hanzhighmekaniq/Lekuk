@@ -202,11 +202,21 @@ Tidak ada rekaman azan bawaan karena soal lisensi; pengguna memilih berkasnya se
 Diuji di aplikasi asli: tambah tugas, pesan tugas dengan tunda, air, pengingat berulang, keuangan, cuaca langsung, dan data bertahan.
 Belum diuji: lokasi perangkat, pengingat minum di aplikasi asli (baru lewat tes otomatis).
 
+- [x] Tahap 7: kalender bulan dan pekan, langganan iCalendar, impor .ics (169 tes lulus)
+
+Acara berulang, pengecualian, acara yang dipindah, acara seharian, dan zona waktu (termasuk nama zona ala Windows) diuji otomatis.
+Diuji di aplikasi asli dengan kalender hari libur Indonesia dari Google: langganan, pembaruan, tugas di tanggal terpilih, dan penghapusan.
+Alamat langganan bisa membuka kalender pribadi, jadi disimpan di Windows Credential Manager. Isi kalendernya tersimpan di folder data.
+Google Calendar dan Outlook dipakai lewat tautan iCal pribadi (hanya baca). Masuk langsung lewat OAuth butuh pendaftaran aplikasi
+atas nama pemilik proyek, jadi belum dibuat.
+Belum diuji: tautan pribadi Google/Outlook sungguhan (butuh akun pemilik).
+
 ## Sumber
 
 - Claude Code hooks: https://code.claude.com/docs/en/hooks
 - Dukungan .NET: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core
 - WinRT di aplikasi desktop: https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/winrt-apis-desktop-apps
+- iCal.NET: https://github.com/ical-org/ical.net
 - Cuaca dan pencarian kota: https://open-meteo.com/en/docs
 - Pembanding jadwal salat (data Kemenag): https://api.myquran.com
 - Lirik LRCLIB: https://lrclib.net/docs
