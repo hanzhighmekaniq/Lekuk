@@ -23,7 +23,8 @@ public partial class MusicPage : PageView
         Retry.Click += (_, _) => App.Media.Retry();
         Earlier.Click += (_, _) => App.Settings.Update(s => s.LyricsOffsetMs -= 100);
         Later.Click += (_, _) => App.Settings.Update(s => s.LyricsOffsetMs += 100);
-        Floating.Click += (_, _) => App.Settings.Update(s => s.FloatingLyrics = Floating.IsChecked == true);
+        Floating.Checked += (_, _) => App.Settings.Update(s => s.FloatingLyrics = true);
+        Floating.Unchecked += (_, _) => App.Settings.Update(s => s.FloatingLyrics = false);
         OpenPlayer.Click += (_, _) => Shell.Open(App.Settings.Current.MusicWebUrl);
 
         Seek.AddHandler(Thumb.DragStartedEvent, new DragStartedEventHandler((_, _) => _dragging = true));

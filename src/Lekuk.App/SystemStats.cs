@@ -20,6 +20,13 @@ public sealed class SystemStats
     public (double UsedGB, double TotalGB)? Disk { get; private set; }
     public SystemSnapshot Snapshot => new(Power.Percent, Cpu, Memory?.Percent);
 
+    public static string SpeedText(double? bytes) => bytes switch
+    {
+        null => "…",
+        >= 1e6 => string.Create(L.Culture, $"{bytes / 1e6:0.0} MB/s"),
+        _ => $"{Math.Round(bytes.Value / 1e3)} KB/s",
+    };
+
     public void Sample()
     {
         Power = PowerInfo.Read();

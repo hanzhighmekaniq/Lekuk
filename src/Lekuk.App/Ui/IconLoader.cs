@@ -13,9 +13,13 @@ public static class IconLoader
 
     static IconLoader()
     {
-        var thread = new Thread(() => { foreach (var job in Work.GetConsumingEnumerable()) job(); }) { IsBackground = true, Name = "Ikon" };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
+        // Beberapa sekaligus, supaya satu berkas jaringan yang lambat tidak menahan ikon lainnya.
+        for (int i = 0; i < 3; i++)
+        {
+            var thread = new Thread(() => { foreach (var job in Work.GetConsumingEnumerable()) job(); }) { IsBackground = true, Name = "Ikon" };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+        }
     }
 
     public static Task<ImageSource?> GetAsync(string path, int size, bool iconOnly = false)
@@ -31,6 +35,12 @@ public static class IconLoader
             });
             return done.Task;
         });
+    }
+
+    /// <summary>Untuk ikon yang berubah menurut isinya.</summary>
+    public static void Forget(string path)
+    {
+        foreach (var key in Cache.Keys.Where(k => k.Item1 == path || k.Item1 == path + "|i")) Cache.TryRemove(key, out _);
     }
 
     public static ImageSource? ToImage(IconPixels? pixels)

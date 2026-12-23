@@ -14,7 +14,7 @@ public partial class SettingsWindow : Window
 
     public static readonly string[] SectionTitles =
     [
-        "Tampilan", "Bilah tertutup", "Halaman", "Beranda", "Interaksi", "Widget", "Wallpaper", "Layar siaga", "Pusat Kontrol", "Indikator", "Pintasan", "Tangkapan dan pencarian", "Notifikasi", "Peringatan",
+        "Tampilan", "Bilah tertutup", "Halaman", "Beranda", "Interaksi", "Dock", "Bar atas", "Menu Mulai", "Stage Manager", "Widget", "Wallpaper", "Layar siaga", "Pusat Kontrol", "Indikator", "Pintasan", "Tangkapan dan pencarian", "Notifikasi", "Peringatan",
         "Waktu", "Harian", "Kalender", "Ibadah", "Lokasi dan cuaca", "Rak dan clipboard", "Musik dan lirik", "Alat", "Tanya AI", "AI coding",
     ];
 
@@ -27,7 +27,7 @@ public partial class SettingsWindow : Window
 
         Action[] build =
         [
-            BuildLook, BuildBar, BuildPages, BuildHome, BuildInteraction, BuildWidgets, BuildWallpaper, BuildStandby, BuildControl, BuildHud, BuildHotkeys, BuildCapture, BuildNotifications, BuildAlerts,
+            BuildLook, BuildBar, BuildPages, BuildHome, BuildInteraction, BuildDock, BuildTopBar, BuildStart, BuildStage, BuildWidgets, BuildWallpaper, BuildStandby, BuildControl, BuildHud, BuildHotkeys, BuildCapture, BuildNotifications, BuildAlerts,
             BuildTime, BuildDaily, BuildCalendar, BuildWorship, BuildPlace, BuildShelf, BuildMusic, BuildTools, BuildChat, BuildAi,
         ];
         _sections = [.. SectionTitles.Zip(build)];
@@ -303,7 +303,9 @@ public partial class SettingsWindow : Window
     private void Toggle(string label, bool current, Action<AppSettings, bool> set)
     {
         var box = new CheckBox { IsChecked = current, MinWidth = 0 };
-        box.Click += (_, _) => _settings.Update(s => set(s, box.IsChecked == true));
+        // Bukan Click: pembaca layar mengubah centang tanpa mengeklik.
+        box.Checked += (_, _) => _settings.Update(s => set(s, true));
+        box.Unchecked += (_, _) => _settings.Update(s => set(s, false));
         Row(label, box, box);
     }
 

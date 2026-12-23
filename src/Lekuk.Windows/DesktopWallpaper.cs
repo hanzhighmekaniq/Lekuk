@@ -5,7 +5,7 @@ namespace Lekuk.Windows;
 
 /// <param name="Id">Alamat perangkat monitor menurut Windows.</param>
 /// <param name="Path">Kosong berarti monitor ini memakai warna polos.</param>
-public sealed record MonitorWallpaper(string Id, string Path, int Width, int Height, bool IsPrimary);
+public sealed record MonitorWallpaper(string Id, string Path, int Width, int Height, bool IsPrimary, int Left = 0, int Top = 0);
 
 /// <summary>Wallpaper desktop per monitor. Pemanggilannya bisa memakan ratusan milidetik, jadi jangan dari thread tampilan.</summary>
 public static class DesktopWallpaper
@@ -22,7 +22,7 @@ public static class DesktopWallpaper
             // Monitor yang pernah terpasang ikut terdaftar; yang tidak aktif tidak punya ukuran.
             if (w.GetMonitorRECT(id, out var r) != 0 || r.Right <= r.Left) continue;
             w.GetWallpaper(id, out string path);
-            found.Add(new(id, path ?? "", r.Right - r.Left, r.Bottom - r.Top, r is { Left: 0, Top: 0 }));
+            found.Add(new(id, path ?? "", r.Right - r.Left, r.Bottom - r.Top, r is { Left: 0, Top: 0 }, r.Left, r.Top));
         }
         return found;
     });
@@ -32,6 +32,9 @@ public static class DesktopWallpaper
     public static bool Set(string? monitor, string path) => Use(w => w.SetWallpaper(monitor, path) == 0);
 
     public static int Position { get => Use(w => { w.GetPosition(out int p); return p; }); set => Use(w => w.SetPosition(value)); }
+
+    /// <summary>Warna desktop bila tanpa gambar.</summary>
+    public static (byte R, byte G, byte B) Background => Use(w => { w.GetBackgroundColor(out uint c); return ((byte)c, (byte)(c >> 8), (byte)(c >> 16)); });
 
     /// <summary>Windows sedang mengganti wallpaper sendiri: slideshow atau Windows Spotlight.</summary>
     public static bool IsManagedByWindows()

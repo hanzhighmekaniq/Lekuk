@@ -145,12 +145,7 @@ public sealed class SystemWidget : WidgetView
         }
     }
 
-    private static string Speed(double? bytes) => bytes switch
-    {
-        null => "…",
-        >= 1e6 => string.Create(Culture, $"{bytes / 1e6:0.0} MB/s"),
-        _ => $"{Math.Round(bytes.Value / 1e3)} KB/s",
-    };
+    private static string Speed(double? bytes) => SystemStats.SpeedText(bytes);
 }
 
 /// <summary>Membuka aplikasi, folder, atau berkas.</summary>

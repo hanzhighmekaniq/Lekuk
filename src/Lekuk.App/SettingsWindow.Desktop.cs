@@ -16,7 +16,8 @@ public partial class SettingsWindow
         var s = _settings.Current;
         Header("Widget");
         var on = new CheckBox { IsChecked = s.WidgetsOn, MinWidth = 0 };
-        on.Click += (_, _) => { WidgetHost.Enable(_app, on.IsChecked == true); Build(); };
+        on.Checked += (_, _) => { WidgetHost.Enable(_app, true); Dispatcher.BeginInvoke(Build); };
+        on.Unchecked += (_, _) => { WidgetHost.Enable(_app, false); Dispatcher.BeginInvoke(Build); };
         Row("Tampilkan widget di desktop", on, on);
         Note("Geser untuk memindahkan, klik untuk membuka halamannya, klik kanan untuk ukuran dan warna.");
         Range("Kepekatan latar", 0, 100, 5, "%", s.WidgetOpacity, (x, v) => x.WidgetOpacity = v);

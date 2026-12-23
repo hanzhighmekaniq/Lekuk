@@ -2,11 +2,15 @@ using Lekuk.Core.Chat;
 using Lekuk.Core.Control;
 using Lekuk.Core.Daily;
 using Lekuk.Core.Desk;
+using Lekuk.Core.Docking;
 using Lekuk.Core.Widgets;
 
 namespace Lekuk.Core;
 
 public enum NotchTheme { Windows, Dark, Light }
+/// <summary>Tema bagian lain seperti Dock; Same berarti sama dengan notch.</summary>
+public enum PartTheme { Same, Dark, Light }
+public enum StartLogo { Lekuk, Windows, Grid, Image }
 public enum NotchStyle { Attached, Floating }
 public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram, Tasks, Water }
 public enum StatusRing { None, Battery, Water, Tasks }
@@ -37,6 +41,8 @@ public sealed class AppSettings
     public static readonly int[] FpsChoices = [30, 60, 120, 144];
     public static readonly string[] AccentChoices = ["#34C759", "#0A84FF", "#FF9F0A", "#FF6482", "#BF5AF2"];
     /// <summary>Semuanya cukup terang untuk teks gelap.</summary>
+    public static bool IsHexColor(string? text) => text is { Length: 7 } && text[0] == '#' && text.Skip(1).All(char.IsAsciiHexDigit);
+
     public static readonly string[] CardColors = ["", "#FFD666", "#FFB37A", "#FF9BAE", "#D3A6FF", "#8FC4FF", "#8FE0B0"];
     public const int MaxWidgets = 24;
 
@@ -213,6 +219,69 @@ public sealed class AppSettings
     public string PrompterTitle { get; set; } = "";
     public string PrompterHint { get; set; } = "";
 
+    public bool DockOn { get; set; }
+    /// <summary>Taskbar Windows disembunyikan selama Dock menyala.</summary>
+    public bool DockHideTaskbar { get; set; }
+    public DockItem[] DockItems { get; set; } = DockItem.Defaults;
+    /// <summary>Isi awalnya sudah diambil dari aplikasi yang tersemat di taskbar.</summary>
+    public bool DockSeeded { get; set; }
+    public bool DockAllScreens { get; set; } = true;
+    public DockLayout DockLayout { get; set; } = DockLayout.Modern;
+    public DockPlace DockPlace { get; set; } = DockPlace.Center;
+    public DockSpace DockSpace { get; set; } = DockSpace.Reserve;
+    public DockHiding DockHiding { get; set; } = DockHiding.Never;
+    /// <summary>Aplikasi yang berjalan tetapi tidak tersemat ikut tampil.</summary>
+    public bool DockRunning { get; set; } = true;
+    /// <summary>Nama selalu tampil di bawah ikon, bukan hanya saat ditunjuk.</summary>
+    public bool DockLabels { get; set; }
+    /// <summary>Ikon sistem dan jam di ujung kanan, khusus Dock selebar layar.</summary>
+    public bool DockStatus { get; set; } = true;
+    public PartTheme DockTheme { get; set; } = PartTheme.Same;
+    public DockMaterial DockMaterial { get; set; } = DockMaterial.Glass;
+    public int DockBlur { get; set; } = 60;
+    public int DockOpacity { get; set; } = 55;
+    public bool DockBorder { get; set; } = true;
+    public int DockCorner { get; set; } = 20;
+    public int DockSize { get; set; } = 44;
+    /// <summary>Ukuran terbesar ikon di bawah mouse, dalam persen; 100 berarti tidak membesar.</summary>
+    public int DockMagnify { get; set; } = 140;
+    public int DockSpacing { get; set; } = 6;
+    public int DockMargin { get; set; } = 8;
+    /// <summary>Folder berisi ikon SVG atau PNG bernama aplikasinya.</summary>
+    public string DockIconFolder { get; set; } = "";
+
+    public StartLogo StartLogo { get; set; } = StartLogo.Lekuk;
+    public string StartImage { get; set; } = "";
+    public StartStyle StartStyle { get; set; } = StartStyle.Classic;
+    public StartPlace StartPlace { get; set; } = StartPlace.Auto;
+    public StartSize StartSize { get; set; } = StartSize.Medium;
+    /// <summary>Tombol Windows membuka Menu Mulai Lekuk, bukan milik Windows.</summary>
+    public bool StartWindowsKey { get; set; }
+    public DockItem[] StartPins { get; set; } = [];
+    /// <summary>Isi awalnya sudah diambil dari Menu Mulai Windows.</summary>
+    public bool StartSeeded { get; set; }
+
+    public bool BarOn { get; set; }
+    public bool BarAllScreens { get; set; } = true;
+    public BarItem[] BarLeft { get; set; } = BarRules.DefaultLeft;
+    public BarItem[] BarRight { get; set; } = BarRules.DefaultRight;
+    public int BarHeight { get; set; } = 32;
+    public DockMaterial BarMaterial { get; set; } = DockMaterial.Glass;
+    /// <summary>Kosong berarti mengikuti tema notch; "aksen" memakai warna aksen.</summary>
+    public string BarColor { get; set; } = "";
+    public int BarOpacity { get; set; } = 45;
+    /// <summary>Menghilang saat jendela aktif dimaksimalkan, sehingga jendelanya memakai seluruh layar.</summary>
+    public bool BarHideMaximized { get; set; }
+    public bool BarDate { get; set; } = true;
+    public bool BarSeconds { get; set; }
+    public bool BarBatteryPercent { get; set; } = true;
+
+    public bool StageOn { get; set; }
+    public StageSide StageSide { get; set; } = StageSide.Left;
+    public int StageCount { get; set; } = 4;
+    /// <summary>Jendela lain diperkecil saat berpindah, jadi hanya satu yang tampil.</summary>
+    public bool StageSingle { get; set; }
+
     public bool SpacePreview { get; set; } = true;
     public bool ColorVoice { get; set; }
 
@@ -277,6 +346,22 @@ public sealed class AppSettings
         PrompterFont = Math.Clamp(PrompterFont, 18, 48);
         PrompterTitle = Short(PrompterTitle, 60);
         PrompterHint = Short(PrompterHint, 160);
+        DockItems = DockItem.Clean(DockItems);
+        DockBlur = Math.Clamp(DockBlur, 0, 100);
+        DockOpacity = Math.Clamp(DockOpacity, 0, 100);
+        DockCorner = Math.Clamp(DockCorner, 0, 40);
+        DockSize = Math.Clamp(DockSize, 28, 80);
+        DockMagnify = Math.Clamp(DockMagnify, 100, 200);
+        DockSpacing = Math.Clamp(DockSpacing, 0, 24);
+        DockMargin = Math.Clamp(DockMargin, 0, 40);
+        DockIconFolder = (DockIconFolder ?? "").Trim();
+        StartImage = (StartImage ?? "").Trim();
+        StartPins = [.. DockItem.Clean(StartPins).Where(i => i.Kind == DockKind.App)];
+        (BarLeft, BarRight) = BarRules.Clean(BarLeft, BarRight);
+        BarHeight = Math.Clamp(BarHeight, 24, 44);
+        BarOpacity = Math.Clamp(BarOpacity, 0, 100);
+        if (BarColor is null || BarColor != "aksen" && !IsHexColor(BarColor)) BarColor = "";
+        StageCount = Math.Clamp(StageCount, 2, 6);
         var modules = Enum.GetValues<ControlModule>();
         ControlModules = [.. (ControlModules ?? []).Concat(modules.Except(KnownModules ?? [])).Distinct()];
         KnownModules = modules;

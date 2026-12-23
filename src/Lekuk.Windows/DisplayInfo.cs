@@ -37,6 +37,10 @@ public static class DisplayInfo
         return found;
     }
 
+    /// <summary>Skala tampilan monitor ini; 1,25 berarti 125%.</summary>
+    public static double ScaleOf(MonitorBounds monitor) =>
+        GetDpiForMonitor(MonitorFromPoint(new POINT { X = monitor.Left + 1, Y = monitor.Top + 1 }, 2), 0, out uint dpi, out _) == 0 ? dpi / 96.0 : 1;
+
     public static int RefreshRate(string device)
     {
         var mode = new DEVMODE { dmSize = (ushort)Marshal.SizeOf<DEVMODE>() };

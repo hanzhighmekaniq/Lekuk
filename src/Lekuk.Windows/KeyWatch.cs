@@ -23,7 +23,9 @@ public static class GlobalKeys
 public static class RawKeys
 {
     public const int Message = 0x00FF; // WM_INPUT
-    public const int CapsLock = 0x14, Escape = 0x1B, Space = 0x20, PageUp = 0x21, Down = 0x28;
+    public const int CapsLock = 0x14, Escape = 0x1B, Space = 0x20, PageUp = 0x21, Down = 0x28, LeftWindows = 0x5B, RightWindows = 0x5C;
+    /// <summary>Kode yang tidak dipakai papan ketik mana pun, sehingga aman dikirim.</summary>
+    public const ushort Unassigned = 0xE8;
 
     public static bool Start(nint hwnd) => Register(hwnd, 0x100); // tetap menerima saat aplikasi lain aktif
     public static void Stop() => Register(0, 0x1);

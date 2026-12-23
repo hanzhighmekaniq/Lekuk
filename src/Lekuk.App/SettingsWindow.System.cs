@@ -85,7 +85,8 @@ public partial class SettingsWindow
         {
             var field = new Button { Content = Display(key), MinWidth = 170 };
             var on = new CheckBox { IsChecked = key.Enabled, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0), IsEnabled = key.Keys.Length > 0 };
-            on.Click += (_, _) => Save(key with { Enabled = on.IsChecked == true });
+            on.Checked += (_, _) => Save(key with { Enabled = true });
+            on.Unchecked += (_, _) => Save(key with { Enabled = false });
             field.Click += (_, _) => Record(field, key);
             var panel = new StackPanel { Orientation = Orientation.Horizontal };
             panel.Children.Add(field);

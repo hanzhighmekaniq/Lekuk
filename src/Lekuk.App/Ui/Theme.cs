@@ -20,26 +20,48 @@ public static class Theme
     public static void Apply(AppSettings s)
     {
         IsLight = s.Theme == NotchTheme.Light || (s.Theme == NotchTheme.Windows && WindowsTheme.AppsUseLight());
-        byte alpha = (byte)Math.Round(255 * s.OpacityPercent / 100.0);
-        Accent = Frozen((Color)ColorConverter.ConvertFromString(s.Accent));
-        Track = IsLight ? Alpha(0x22, 0x00) : Alpha(0x2C, 0xFF);
-        Surface = Frozen(IsLight ? Color.FromArgb(alpha, 0xF7, 0xF7, 0xF9) : Color.FromArgb(alpha, 0x08, 0x08, 0x0A));
+        Fill(Application.Current.Resources, s, IsLight);
+    }
 
-        var r = Application.Current.Resources;
-        r["Fg"] = IsLight ? Solid(0x1C, 0x1C, 0x1E) : Solid(0xF5, 0xF5, 0xF7);
-        r["FgDim"] = IsLight ? Solid(0x5C, 0x5C, 0x63) : Solid(0xB4, 0xB4, 0xBC);
-        r["FgFaint"] = IsLight ? Solid(0x6E, 0x6E, 0x76) : Solid(0x8E, 0x8E, 0x96);
-        r["Hover"] = IsLight ? Alpha(0x12, 0x00) : Alpha(0x1C, 0xFF);
-        r["Soft"] = IsLight ? Alpha(0x12, 0x00) : Alpha(0x1E, 0xFF);
-        r["Faint"] = IsLight ? Alpha(0x08, 0x00) : Alpha(0x0C, 0xFF);
+    public static bool IsLightFor(PartTheme theme) => theme switch { PartTheme.Dark => false, PartTheme.Light => true, _ => IsLight };
+
+    /// <summary>Tema tersendiri untuk satu jendela, misalnya Dock gelap saat notch terang.</summary>
+    public static void Fill(ResourceDictionary r, AppSettings s, PartTheme theme)
+    {
+        if (theme != PartTheme.Same) { Fill(r, s, IsLightFor(theme)); return; }
+        foreach (string key in Keys) r.Remove(key);
+    }
+
+    /// <summary>Panel yang dibuka dari jendela itu memakai tema yang sama.</summary>
+    public static void Inherit(ResourceDictionary from, ResourceDictionary to)
+    {
+        foreach (string key in Keys) if (from.Contains(key)) to[key] = from[key];
+    }
+
+    private static readonly string[] Keys = ["Fg", "FgDim", "FgFaint", "Hover", "Soft", "Faint", "Clear", "Track", "Accent", "AccentText", "OnAccent", "Surface", "Panel"];
+
+    private static void Fill(ResourceDictionary r, AppSettings s, bool light)
+    {
+        byte alpha = (byte)Math.Round(255 * s.OpacityPercent / 100.0);
+        var accent = Frozen((Color)ColorConverter.ConvertFromString(s.Accent));
+        var track = light ? Alpha(0x22, 0x00) : Alpha(0x2C, 0xFF);
+        var surface = Frozen(light ? Color.FromArgb(alpha, 0xF7, 0xF7, 0xF9) : Color.FromArgb(alpha, 0x08, 0x08, 0x0A));
+        if (ReferenceEquals(r, Application.Current.Resources)) (Accent, Track, Surface) = (accent, track, surface);
+
+        r["Fg"] = light ? Solid(0x1C, 0x1C, 0x1E) : Solid(0xF5, 0xF5, 0xF7);
+        r["FgDim"] = light ? Solid(0x5C, 0x5C, 0x63) : Solid(0xB4, 0xB4, 0xBC);
+        r["FgFaint"] = light ? Solid(0x6E, 0x6E, 0x76) : Solid(0x8E, 0x8E, 0x96);
+        r["Hover"] = light ? Alpha(0x12, 0x00) : Alpha(0x1C, 0xFF);
+        r["Soft"] = light ? Alpha(0x12, 0x00) : Alpha(0x1E, 0xFF);
+        r["Faint"] = light ? Alpha(0x08, 0x00) : Alpha(0x0C, 0xFF);
         r["Clear"] = Brushes.Transparent;
-        r["Track"] = Track;
-        r["Accent"] = Accent;
-        r["AccentText"] = Frozen(Readable((Color)ColorConverter.ConvertFromString(s.Accent), IsLight));
+        r["Track"] = track;
+        r["Accent"] = accent;
+        r["AccentText"] = Frozen(Readable((Color)ColorConverter.ConvertFromString(s.Accent), light));
         // Semua pilihan aksen cukup terang, jadi teks gelap paling terbaca di atasnya.
         r["OnAccent"] = Solid(0x0B, 0x0B, 0x0D);
-        r["Surface"] = Surface;
-        r["Panel"] = IsLight ? Solid(0xF7, 0xF7, 0xF9) : Solid(0x1A, 0x1A, 0x1D);
+        r["Surface"] = surface;
+        r["Panel"] = light ? Solid(0xF7, 0xF7, 0xF9) : Solid(0x1A, 0x1A, 0x1D);
     }
 
     /// <summary>Warna aksen untuk teks: di tema terang digelapkan sampai kontrasnya minimal 4,5 : 1.</summary>

@@ -21,7 +21,8 @@ public partial class NotificationsPage : PageView
             App.Alerts.ClearToday();
             foreach (var n in App.Notices.Today.ToList()) App.Notices.Dismiss(n);
         };
-        Quiet.Click += (_, _) => App.Settings.Update(s => s.QuietMode = Quiet.IsChecked == true);
+        Quiet.Checked += (_, _) => App.Settings.Update(s => s.QuietMode = true);
+        Quiet.Unchecked += (_, _) => App.Settings.Update(s => s.QuietMode = false);
         Allow.Click += async (_, _) =>
         {
             if (_denied) { Shell.Open("ms-settings:privacy-notifications"); return; }

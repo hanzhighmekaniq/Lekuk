@@ -217,3 +217,44 @@ public sealed class WallpaperTests
         Assert.Equal([9, 50, 9, 9, 50], Enumerable.Range(0, 5).Select(x => (int)copy[x * 4]));
     }
 }
+
+public class BlurTests
+{
+    [Fact]
+    public void Buram_meratakan_tanpa_mengubah_warna_rata()
+    {
+        const int size = 32;
+        var flat = Enumerable.Range(0, size * size * 4).Select(i => new byte[] { 40, 90, 160, 255 }[i % 4]).ToArray();
+        var copy = flat.ToArray();
+        Lekuk.Core.Desk.Blur.Soften(flat, size, size, 5, 1);
+        Assert.Equal(copy, flat);
+
+        var half = new byte[size * size * 4];
+        for (int y = 0; y < size; y++) for (int x = size / 2; x < size; x++) for (int c = 0; c < 3; c++) half[(y * size + x) * 4 + c] = 200;
+        Lekuk.Core.Desk.Blur.Soften(half, size, size, 3);
+        int At(int x) => half[(10 * size + x) * 4];
+        Assert.InRange(At(size / 2), 80, 125);
+        Assert.Equal((0, 200), (At(0), At(size - 1)));
+        Assert.True(Enumerable.Range(1, size - 1).All(x => At(x) >= At(x - 1)));
+    }
+}
+
+public class AlphaTests
+{
+    [Fact]
+    public void Warna_yang_belum_dikalikan_diperbaiki_sekali_saja()
+    {
+        byte[] straight = [200, 100, 50, 128, 10, 20, 30, 255, 90, 90, 90, 0];
+        Assert.True(Lekuk.Core.Desk.Alpha.Premultiply(straight));
+        Assert.Equal([100, 50, 25, 128, 10, 20, 30, 255, 0, 0, 0, 0], straight);
+        Assert.False(Lekuk.Core.Desk.Alpha.Premultiply(straight));
+    }
+
+    [Fact]
+    public void Gambar_yang_sudah_benar_tidak_disentuh()
+    {
+        byte[] fine = [128, 64, 0, 128, 255, 255, 255, 255];
+        Assert.False(Lekuk.Core.Desk.Alpha.Premultiply(fine));
+        Assert.Equal([128, 64, 0, 128, 255, 255, 255, 255], fine);
+    }
+}

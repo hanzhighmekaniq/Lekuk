@@ -93,6 +93,7 @@ public partial class NotchWindow : Window
             if (!_typing && _alert is null) { Controller.SetHeld(held, _time.Elapsed); ArmDelay(); }
         };
         _app.AnimationFps = () => EffectiveFps;
+        _app.NotchHandle = () => new WindowInteropHelper(this).Handle;
         _alertTimer.Tick += (_, _) => OnAlertTimeout();
         InitializeShortcuts();
 

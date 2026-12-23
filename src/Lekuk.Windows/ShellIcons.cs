@@ -45,7 +45,8 @@ public static class ShellIcons
         // Gambar tanpa saluran alfa datang dengan alfa nol di semua piksel.
         bool opaque = true;
         for (int i = 3; i < data.Length; i += 4) if (data[i] != 0) { opaque = false; break; }
-        if (opaque) for (int i = 3; i < data.Length; i += 4) data[i] = 255;
+        if (opaque) { for (int i = 3; i < data.Length; i += 4) data[i] = 255; }
+        else Core.Desk.Alpha.Premultiply(data);
         return new(info.bmWidth, info.bmHeight, data);
     }
 

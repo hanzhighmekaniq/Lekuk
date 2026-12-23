@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Windows;
 using Lekuk.Core;
 
@@ -16,6 +14,10 @@ public partial class App : Application
     private SettingsWindow? _settingsWindow;
     private Widgets.WidgetHost? _widgets;
     private StandbyService? _standby;
+    private Docking.DockHost? _dock;
+    private Docking.BarHost? _bar;
+    private Docking.StartHost? _start;
+    private Docking.StageHost? _stage;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -31,8 +33,7 @@ public partial class App : Application
         // LEKUK_DATA memindahkan folder data, misalnya untuk pengujian, dan membuat instance terpisah.
         string? custom = Environment.GetEnvironmentVariable("LEKUK_DATA");
         string data = custom is { Length: > 0 } ? custom : AppServices.DefaultFolder;
-        string instance = @"Local\Lekuk.Instance" + (custom is { Length: > 0 }
-            ? "." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(custom)))[..16] : "");
+        string instance = Program.InstanceName(custom);
 
         _mutex = new Mutex(true, instance, out bool first);
         _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, instance + ".Show");
@@ -51,6 +52,10 @@ public partial class App : Application
         _widgets = new(_services);
         _standby = new(_services) { IsBusy = () => _services.Prompter.IsRunning || Windows.OfType<CaptureOverlay>().Any() };
         _services.ShowStandby = _standby.Show;
+        _dock = new(_services);
+        _bar = new(_services, _dock);
+        _start = new(_services, _dock);
+        _stage = new(_services, _dock);
         _services.StartClock();
         _services.Start();
         _tray = new TrayIcon(window, _services, Shutdown);
@@ -83,6 +88,10 @@ public partial class App : Application
     {
         _showWait?.Unregister(null);
         _tray?.Dispose();
+        _stage?.Dispose();
+        _start?.Dispose();
+        _bar?.Dispose();
+        _dock?.Dispose();
         _standby?.Dispose();
         _widgets?.Dispose();
         _services?.Dispose();

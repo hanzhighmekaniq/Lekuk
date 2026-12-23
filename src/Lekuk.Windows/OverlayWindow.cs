@@ -13,6 +13,8 @@ public static class OverlayWindow
     /// <summary>Diperlukan sementara saat pengguna mengetik di jendela overlay.</summary>
     public static void SetActivatable(nint hwnd, bool value) => Change(hwnd, WS_EX_NOACTIVATE, !value);
 
+    public static bool IsActivatable(nint hwnd) => (GetWindowLongPtr(hwnd, GWL_EXSTYLE) & WS_EX_NOACTIVATE) == 0;
+
     /// <summary>Klik diteruskan ke jendela di bawahnya.</summary>
     public static void SetClickThrough(nint hwnd, bool value) => Change(hwnd, WS_EX_TRANSPARENT, value);
 
@@ -26,6 +28,9 @@ public static class OverlayWindow
     public static (int X, int Y) Position(nint hwnd) => GetWindowRect(hwnd, out var r) ? (r.Left, r.Top) : default;
 
     public static void SetTopmost(nint hwnd, bool on) => SetWindowPos(hwnd, on ? -1 : -2, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+
+    /// <summary>Menaruh jendela tepat di belakang jendela lain; ikut selalu di atas bila jendela itu juga.</summary>
+    public static void PlaceBelow(nint hwnd, nint above) => SetWindowPos(hwnd, above, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
 
     /// <summary>Menaruh jendela di bawah semua jendela lain, tepat di atas desktop.</summary>
     public static void SendToBottom(nint hwnd) => SetWindowPos(hwnd, 1, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);

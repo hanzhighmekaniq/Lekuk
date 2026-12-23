@@ -153,6 +153,7 @@ public static class Diagnostics
         Save(lyrics, "lirik-melayang");
         lyrics.Close();
 
+        await Docking.DockSamples.RunAsync(app, Wanted, Save);
         await DeskAsync();
         await WidgetsAsync();
         var settings = new SettingsWindow(app) { ShowActivated = false };
@@ -251,7 +252,7 @@ public static class Diagnostics
             Save(window, name);
         }
 
-        void Save(Window target, string name)
+        void Save(Window target, string name, Brush? behind = null)
         {
             if (target is not SettingsWindow && !Wanted(name)) return;
             var dpi = VisualTreeHelper.GetDpi(target);
@@ -261,7 +262,7 @@ public static class Diagnostics
             using (var dc = back.RenderOpen())
             {
                 var color = target is SettingsWindow ? (Windows.WindowsTheme.AppsUseLight() ? Color.FromRgb(0xF3, 0xF3, 0xF3) : Color.FromRgb(0x20, 0x20, 0x20)) : Color.FromRgb(0x5A, 0x82, 0xAA);
-                dc.DrawRectangle(new SolidColorBrush(color), null, new Rect(0, 0, target.ActualWidth, target.ActualHeight));
+                dc.DrawRectangle(behind ?? new SolidColorBrush(color), null, new Rect(0, 0, target.ActualWidth, target.ActualHeight));
             }
             var image = new RenderTargetBitmap(width, height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
             image.Render(back);

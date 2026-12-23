@@ -9,6 +9,9 @@ public sealed class AppsService
     private Task<IReadOnlyList<InstalledApp>>? _list;
     private DateTime _readAt;
 
+    /// <summary>Daftar contoh untuk pemeriksa tampilan.</summary>
+    internal void Use(IReadOnlyList<InstalledApp> apps) => (_list, _readAt) = (Task.FromResult(apps), DateTime.UtcNow.AddDays(1));
+
     public Task<IReadOnlyList<InstalledApp>> GetAsync()
     {
         if (_list is not null && !_list.IsFaulted && DateTime.UtcNow - _readAt < Fresh) return _list;

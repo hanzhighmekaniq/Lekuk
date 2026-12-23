@@ -42,7 +42,7 @@ public sealed class AppServices : IDisposable
         Calendar = new(Settings, Alerts, Http, Secrets, folder);
         System = new();
         Hud = new(Settings, System, Alerts, Media);
-        Input = new(Settings);
+        Input = new(Settings) { IsFullscreen = () => IsFullscreen };
         Notices = new(Settings, Alerts);
         Capture = new(Settings, Alerts, Shelf);
         Chat = new(Settings, Secrets, Alerts, folder == DefaultFolder ? null : Environment.GetEnvironmentVariable("LEKUK_AI")) { OpenPage = () => OpenPage(NotchPage.Chat) };
@@ -54,7 +54,7 @@ public sealed class AppServices : IDisposable
         _timer.Tick += (_, _) => { Schedule(); OnTick(); };
     }
 
-    public static string DefaultFolder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lekuk");
+    public static string DefaultFolder => Program.DefaultFolder;
     public string Folder { get; }
     public Secrets Secrets { get; }
     public HttpClient Http { get; } = CreateHttp();
@@ -97,6 +97,9 @@ public sealed class AppServices : IDisposable
     /// <summary>FPS animasi yang berlaku sekarang.</summary>
     public Func<int> AnimationFps { get; set; } = () => 60;
     public Action ShowStandby { get; set; } = () => { };
+    /// <summary>Membuka atau menutup Menu Mulai milik Lekuk; null berarti di layar tempat mouse berada.</summary>
+    public Action<Docking.StartAnchor?> ToggleStart { get; set; } = _ => { };
+    public Func<nint> NotchHandle { get; set; } = () => 0;
     public Action<NotchPage> OpenPage { get; set; } = _ => { };
 
     /// <summary>Memindahkan ketikan ke kolom di halaman notch.</summary>
