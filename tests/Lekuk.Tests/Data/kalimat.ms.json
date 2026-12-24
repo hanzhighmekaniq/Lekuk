@@ -1,0 +1,13 @@
+[
+  { "type": "task", "text": "mesyuarat esok pukul 10 pagi", "title": "Mesyuarat", "due": "2026-12-25 10:00" },
+  { "type": "task", "text": "mesyuarat isnin 9 pagi hingga 11 pagi", "title": "Mesyuarat", "start": "2026-12-28 09:00", "due": "2026-12-28 11:00" },
+  { "type": "task", "text": "telefon ibu setengah jam lagi", "title": "Telefon ibu", "due": "2026-12-24 14:35" },
+  { "type": "task", "text": "bertolak esok pukul 8 setengah pagi", "title": "Bertolak", "due": "2026-12-25 08:30" },
+  { "type": "task", "text": "hantar laporan sebelum 5 januari", "title": "Hantar laporan", "due": "2027-01-05" },
+  { "type": "task", "text": "beli 2 roti", "title": "Beli 2 roti" },
+  { "type": "reminder", "text": "makan ubat setiap 2 jam", "title": "Makan ubat", "every": 120 },
+  { "type": "reminder", "text": "jurnal setiap hari pukul 9 malam", "title": "Jurnal", "at": "21:00" },
+  { "type": "reminder", "text": "makan ubat" },
+  { "type": "money", "text": "kopi 4.50 ringgit", "amount": -4.5, "category": "Makan", "note": "Kopi" },
+  { "type": "money", "text": "+3200 gaji", "amount": 3200, "category": "Gaji", "note": "Gaji" }
+]

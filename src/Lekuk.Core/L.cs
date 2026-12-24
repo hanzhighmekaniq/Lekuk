@@ -30,6 +30,10 @@ public static class L
         new(AppLanguage.Portuguese, "pt", "pt-BR", "Português"), new(AppLanguage.Turkish, "tr", "tr-TR", "Türkçe"), new(AppLanguage.Polish, "pl", "pl-PL", "Polski"),
     ];
 
+    /// <summary>Bahasa yang bisa dipilih: Indonesia dan yang sudah punya berkas terjemahan.</summary>
+    public static readonly LanguageInfo[] Available =
+        [.. All.Where(l => l.Code == "id" || typeof(L).Assembly.GetManifestResourceInfo($"Lekuk.Core.Bahasa.{l.Code}.json") is not null)];
+
     private static IReadOnlyDictionary<string, string> _map = new Dictionary<string, string>();
 
     public static LanguageInfo Current { get; private set; } = All[0];
@@ -54,7 +58,7 @@ public static class L
 
     /// <summary>Bahasa untuk pilihan ini; bahasa Windows yang belum didukung menjadi Inggris.</summary>
     public static LanguageInfo Resolve(AppLanguage language, CultureInfo windows) =>
-        All.FirstOrDefault(l => l.Id == language) ?? All.FirstOrDefault(l => l.Code == windows.TwoLetterISOLanguageName) ?? All.First(l => l.Code == "en");
+        All.FirstOrDefault(l => l.Id == language) ?? Available.FirstOrDefault(l => l.Code == windows.TwoLetterISOLanguageName) ?? All.First(l => l.Code == "en");
 
     /// <param name="windows">Bahasa tampilan Windows.</param>
     /// <param name="region">Format wilayah Windows; dipakai bila bahasanya sama, supaya pilihan pengguna di Windows ikut berlaku.</param>

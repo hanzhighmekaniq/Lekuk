@@ -283,6 +283,21 @@ Yang perlu diketahui:
 
 Belum diuji: memulai ulang Explorer sungguhan; monitor kedua; tombol Windows dan animasi mengecil di layar asli.
 
+- [ ] Tahap 12: kode dan installer selesai (506 tes lulus), uji di Windows bersih belum
+
+Pengenalan awal dengan notch contoh dan tur singkat, susunan siap pakai, ekspor/impor tata letak, pencarian pengaturan, mulai saat masuk
+Windows, format jam 12/24, notch minimal dan tipis, pilihan layar dan posisi, serta warna sendiri.
+
+Bahasa: Indonesia, Inggris, Melayu, Spanyol, dan Rusia. Arab, Portugis, Turki, dan Polandia belum diterjemahkan, jadi tidak ditawarkan.
+Pemilik proyek memutuskan bahasa cukup sampai di sini (24 Desember 2026). Bila berkas terjemahannya ditambahkan ke `src/Lekuk.Core/Bahasa`,
+bahasanya muncul sendiri di aplikasi; di `installer/lekuk.iss` barisnya perlu ditambahkan lagi.
+
+Installer: Inno Setup, untuk satu pengguna tanpa hak administrator, sekitar 63 MB. Buat ulang:
+`powershell -ExecutionPolicy Bypass -File installer\buat.ps1`. Hasilnya `artifacts\Lekuk-1.0.0-setup.exe`, tidak masuk Git.
+
+Belum diuji: pasang, perbarui, dan hapus di Windows bersih; terjemahan Melayu, Spanyol, dan Rusia oleh penutur aslinya.
+Installer belum ditandatangani, jadi SmartScreen bisa memberi peringatan.
+
 ## Sumber
 
 - Claude Code hooks: https://code.claude.com/docs/en/hooks

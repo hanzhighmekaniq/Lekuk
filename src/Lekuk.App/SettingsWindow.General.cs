@@ -28,7 +28,7 @@ public partial class SettingsWindow
         Toggle("Sematkan terbuka saat Lekuk dimulai", s.KeepOpen, (x, v) => x.KeepOpen = v);
 
         Header("Bahasa dan waktu");
-        Choice("Bahasa", [("Ikuti Windows", AppLanguage.Windows), .. L.All.Select(l => (l.Name, l.Id))], s.Language, (x, v) => { x.Language = v; Dispatcher.BeginInvoke(Build); });
+        Choice("Bahasa", [("Ikuti Windows", AppLanguage.Windows), .. L.Available.Select(l => (l.Name, l.Id))], s.Language, (x, v) => { x.Language = v; Dispatcher.BeginInvoke(Build); });
         if (L.Resolve(s.Language, CultureInfo.CurrentUICulture) != L.Current)
         {
             var restart = new Button { Content = T("Mulai ulang Lekuk"), Style = (Style)FindResource("AccentButtonStyle") };

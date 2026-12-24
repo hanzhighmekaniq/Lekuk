@@ -140,7 +140,7 @@ public partial class App : Application
             services.Settings.Update(s =>
             {
                 HomeCountry.Apply(s, Lekuk.Windows.WindowsUser.Country());
-                if (L.All.FirstOrDefault(l => l.Code == language) is { } chosen) s.Language = chosen.Id;
+                if (L.Available.FirstOrDefault(l => l.Code == language) is { } chosen) s.Language = chosen.Id;
             });
         L.Use(services.Settings.Current.Language, CultureInfo.CurrentUICulture, CultureInfo.CurrentCulture);
         ApplyClock();

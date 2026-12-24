@@ -1,0 +1,13 @@
+[
+  { "type": "task", "text": "reunión mañana a las 10", "title": "Reunión", "due": "2026-12-25 10:00" },
+  { "type": "task", "text": "reunión el lunes de 9 a 11", "title": "Reunión", "start": "2026-12-28 09:00", "due": "2026-12-28 11:00" },
+  { "type": "task", "text": "dentista el 28 de diciembre a las 15:00", "title": "Dentista", "due": "2026-12-28 15:00" },
+  { "type": "task", "text": "llamar a Ana en media hora", "title": "Llamar a Ana", "due": "2026-12-24 14:35" },
+  { "type": "task", "text": "salir mañana a las 8 y media", "title": "Salir", "due": "2026-12-25 08:30" },
+  { "type": "task", "text": "comprar 3 manzanas", "title": "Comprar 3 manzanas" },
+  { "type": "reminder", "text": "tomar la medicina cada 2 horas", "title": "Tomar la medicina", "every": 120 },
+  { "type": "reminder", "text": "diario todos los días a las 21:00", "title": "Diario", "at": "21:00" },
+  { "type": "reminder", "text": "tomar la medicina" },
+  { "type": "money", "text": "café 4,50 euros", "amount": -4.5, "category": "Makan", "note": "Café" },
+  { "type": "money", "text": "+3200 sueldo", "amount": 3200, "category": "Gaji", "note": "Sueldo" }
+]

@@ -20,7 +20,8 @@ public class LanguageTests : IDisposable
 
     [Theory]
     [InlineData(AppLanguage.Windows, "id-ID", "id")]
-    [InlineData(AppLanguage.Windows, "pt-PT", "pt")]
+    [InlineData(AppLanguage.Windows, "es-MX", "es")]
+    [InlineData(AppLanguage.Windows, "pt-PT", "en")] // belum diterjemahkan
     [InlineData(AppLanguage.Windows, "ja-JP", "en")] // belum didukung
     [InlineData(AppLanguage.Turkish, "id-ID", "tr")]
     public void Bahasa_mengikuti_pilihan_lalu_Windows(AppLanguage chosen, string windows, string expected) => Assert.Equal(expected, L.Resolve(chosen, C(windows)).Code);

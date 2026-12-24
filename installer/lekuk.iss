@@ -37,23 +37,15 @@ OutputBaseFilename=Lekuk-{#Versi}-setup
 Name: "id"; MessagesFile: "bahasa\Indonesian.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ms"; MessagesFile: "bahasa\Malaysian.isl"
-Name: "ar"; MessagesFile: "compiler:Languages\Arabic.isl"
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
-Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
-Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl"
-Name: "pl"; MessagesFile: "compiler:Languages\Polish.isl"
 
 [Messages]
 ; Halaman pertama sudah halaman siap memasang, jadi tidak ada tombol Kembali seperti yang disebut kalimat bawaannya.
 en.ReadyLabel2a=Click Install to continue.
 ms.ReadyLabel2a=Klik Pasang untuk meneruskan pemasangan.
-ar.ReadyLabel2a=اضغط على تثبيت للاستمرار في عملية التثبيت.
 ru.ReadyLabel2a=Нажмите «Установить», чтобы продолжить.
 es.ReadyLabel2a=Haga clic en Instalar para continuar.
-pt.ReadyLabel2a=Clique em Instalar para continuar.
-tr.ReadyLabel2a=Devam etmek için Kur düğmesine tıklayın.
-pl.ReadyLabel2a=Kliknij Instaluj, aby kontynuować.
 ; Terjemahan Indonesia bawaan Inno Setup kaku; kalimat yang paling sering terlihat ditulis ulang.
 id.SetupAppTitle=Pasang
 id.SetupWindowTitle=Pasang %1
@@ -84,12 +76,8 @@ id.ButtonOK=OK
 id.HapusData=Hapus juga data Anda di Lekuk (tugas, catatan, pengaturan, dan API key)?%n%nPilih Tidak jika Anda berencana memasang Lekuk lagi.
 en.HapusData=Also delete your Lekuk data (tasks, notes, settings and API keys)?%n%nChoose No if you plan to install Lekuk again.
 ms.HapusData=Padam juga data Lekuk anda (tugasan, nota, tetapan dan kunci API)?%n%nPilih Tidak jika anda bercadang untuk memasang Lekuk semula.
-ar.HapusData=هل تريد أيضًا حذف بياناتك في Lekuk (المهام والملاحظات والإعدادات ومفاتيح API)؟%n%nاختر «لا» إذا كنت تنوي تثبيت Lekuk مرة أخرى.
 ru.HapusData=Удалить также ваши данные Lekuk (задачи, заметки, настройки и ключи API)?%n%nВыберите «Нет», если собираетесь установить Lekuk снова.
 es.HapusData=¿Eliminar también sus datos de Lekuk (tareas, notas, configuración y claves de API)?%n%nElija No si piensa volver a instalar Lekuk.
-pt.HapusData=Excluir também seus dados do Lekuk (tarefas, notas, configurações e chaves de API)?%n%nEscolha Não se pretende instalar o Lekuk novamente.
-tr.HapusData=Lekuk verileriniz de silinsin mi (görevler, notlar, ayarlar ve API anahtarları)?%n%nLekuk'u yeniden yüklemeyi düşünüyorsanız Hayır'ı seçin.
-pl.HapusData=Usunąć także dane programu Lekuk (zadania, notatki, ustawienia i klucze API)?%n%nWybierz Nie, jeśli planujesz ponownie zainstalować Lekuk.
 
 [Files]
 Source: "{#Sumber}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs

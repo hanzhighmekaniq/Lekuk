@@ -1,0 +1,415 @@
+{
+  "today": [
+    "hoy(?:\\s+mismo)?"
+  ],
+  "tomorrow": [
+    "(?<!(?:\\bla|\\blas|\\besta|\\bcada|\\bbuena|\\bmedia)\\s+)ma[ñn]ana(?:\\s+mismo)?",
+    "m[ñn]na?"
+  ],
+  "afterTomorrow": [
+    "pasado\\s+ma[ñn]ana"
+  ],
+  "nextWeek": [
+    "(?:en\\s+)?(?:la\\s+)?pr[oó]xima\\s+semana",
+    "(?:en\\s+)?(?:la\\s+)?semana\\s+(?:que\\s+viene|pr[oó]xima|siguiente|entrante)"
+  ],
+  "nextMonth": [
+    "(?:el\\s+)?pr[oó]ximo\\s+mes",
+    "(?:el\\s+)?mes\\s+(?:que\\s+viene|pr[oó]ximo|siguiente|entrante)"
+  ],
+  "morning": [
+    "ma[ñn]anas?",
+    "madrugada"
+  ],
+  "noon": [
+    "medio\\s*d[ií]a"
+  ],
+  "afternoon": [
+    "tardes?"
+  ],
+  "night": [
+    "noches?"
+  ],
+  "tonight": [
+    "esta\\s+(?:misma\\s+)?noche"
+  ],
+  "thisPart": [
+    "esta\\s+(?:misma\\s+)?{p}"
+  ],
+  "partLink": [
+    "de\\s+la",
+    "por\\s+la",
+    "en\\s+la",
+    "a\\s+la",
+    "del"
+  ],
+  "weekdays": [
+    "lunes|lun",
+    "martes",
+    "mi[eé]rcoles|mi[eé]",
+    "jueves|jue",
+    "viernes|vie",
+    "s[aá]bados?|s[aá]b",
+    "domingos?|dom"
+  ],
+  "dayLead": [
+    "(?:el|este)\\s+pr[oó]ximo",
+    "pr[oó]ximo",
+    "este",
+    "(?:todos\\s+)?los",
+    "cada",
+    "el\\s+d[ií]a",
+    "el"
+  ],
+  "dayTail": [
+    "que\\s+viene",
+    "pr[oó]ximo",
+    "siguiente"
+  ],
+  "months": [
+    "enero|ene",
+    "febrero|feb",
+    "marzo|mar",
+    "abril|abr",
+    "mayo|may",
+    "junio|jun",
+    "julio|jul",
+    "agosto|ago",
+    "sep?tiembre|setiembre|sept|sep|set",
+    "octubre|oct",
+    "noviembre|nov",
+    "diciembre|dic"
+  ],
+  "dateLead": [
+    "el\\s+d[ií]a",
+    "d[ií]a",
+    "el"
+  ],
+  "dateLink": [
+    "de",
+    "del",
+    "(?:\\.?º|ro)\\s+de"
+  ],
+  "dayNumber": [
+    "(?:el\\s+)?d[ií]a\\s+{d}(?!\\s*[%€$]|(?:º|ro)?\\s+de\\s+(?:ene|feb|mar|abr|may|jun|jul|ago|se|oct|nov|dic))",
+    "el\\s+{d}(?:\\.?[ºo]|ro)?(?!\\s*[%€$]|\\s+de\\s+(?:ene|feb|mar|abr|may|jun|jul|ago|se|oct|nov|dic))"
+  ],
+  "at": [
+    "a\\s*las",
+    "a\\s+la",
+    "(?<=\\b(?:antes\\s+de|despu[eé]s\\s+de|a\\s+partir\\s+de|desde|hasta|para)\\s+)las?",
+    "a\\s+eso\\s+de\\s+las?",
+    "sobre\\s+las?",
+    "hacia\\s+las?"
+  ],
+  "clockTail": [
+    "en\\s+punto",
+    "horas?",
+    "hrs?",
+    "hs?"
+  ],
+  "clockMark": [
+    "(?<=\\b(?:0\\d|1\\d|2[0-3]))\\s?h(?:s|rs)?"
+  ],
+  "am": [
+    "a\\.?\\s*m\\.?"
+  ],
+  "pm": [
+    "p\\.?\\s*m\\.?"
+  ],
+  "halfAfter": [
+    "y\\s+media"
+  ],
+  "moments": {
+    "(?:al?\\s+)?medio\\s*d[ií]a": 12,
+    "(?:a\\s+(?:la\\s+)?)?media\\s*noche": 24,
+    "a\\s+primera\\s+hora(?:\\s+de\\s+la\\s+ma[ñn]ana)?": 8,
+    "(?:por|en|a)\\s+la\\s+ma[ñn]ana": 8,
+    "(?:por|en|a)\\s+la\\s+tarde": 16,
+    "(?:por|en|a)\\s+la\\s+noche": 19,
+    "a\\s+la\\s+una(?!\\s+de\\s+la\\s+(?:ma[ñn]ana|madrugada))": 13
+  },
+  "rangeLead": [
+    "desde(?:\\s+las?)?",
+    "entre(?:\\s+las?)?",
+    "de(?:\\s+las?)?"
+  ],
+  "to": [
+    "a(?:\\s+las?)?",
+    "hasta(?:\\s+las?)?",
+    "y(?:\\s+las?)?"
+  ],
+  "minute": [
+    "minutos?",
+    "minutitos?",
+    "mins?"
+  ],
+  "hour": [
+    "horas?",
+    "horitas?",
+    "hrs?",
+    "hs?"
+  ],
+  "day": [
+    "d[ií]as?"
+  ],
+  "week": [
+    "semanas?"
+  ],
+  "spans": {
+    "media\\s+hor(?:a|ita)": 30,
+    "un\\s+cuarto\\s+de\\s+hora": 15,
+    "tres\\s+cuartos\\s+de\\s+hora": 45,
+    "(?:una\\s+)?hora\\s+y\\s+media": 90,
+    "una\\s+hor(?:a|ita)": 60,
+    "dos\\s+horas": 120,
+    "tres\\s+horas": 180,
+    "un\\s+minut(?:o|ito)": 1,
+    "cinco\\s+minut(?:o|it)os": 5,
+    "diez\\s+minut(?:o|it)os": 10,
+    "quince\\s+minut(?:o|it)os": 15,
+    "veinte\\s+minutos": 20,
+    "treinta\\s+minutos": 30,
+    "un\\s+d[ií]a": 1440,
+    "dos\\s+d[ií]as": 2880,
+    "tres\\s+d[ií]as": 4320,
+    "una\\s+semana": 10080,
+    "dos\\s+semanas": 20160
+  },
+  "in": [
+    "en",
+    "dentro\\s+de",
+    "de\\s+aqu[ií]\\s+a"
+  ],
+  "later": [
+    "m[aá]s\\s+tarde"
+  ],
+  "startText": "desde",
+  "from": [
+    "desde",
+    "a\\s+partir\\s+de",
+    "despu[eé]s\\s+de",
+    "(?:empieza|comienza|empezando|empezar|comenzar)"
+  ],
+  "by": [
+    "antes\\s+de(?:l|\\s+el)?",
+    "para(?:\\s+el)?",
+    "hasta(?:\\s+el)?",
+    "a\\s+m[aá]s\\s+tardar(?:\\s+el)?",
+    "como\\s+(?:muy\\s+tarde|m[aá]ximo)(?:\\s+el)?",
+    "vence(?:\\s+el)?",
+    "(?:fecha\\s+)?l[ií]mite:?(?:\\s+el)?"
+  ],
+  "byAfter": [
+    "a\\s+m[aá]s\\s+tardar",
+    "como\\s+muy\\s+tarde",
+    "como\\s+m[aá]ximo"
+  ],
+  "loose": [
+    "a",
+    "al",
+    "el",
+    "en",
+    "para",
+    "por",
+    "de"
+  ],
+  "daily": [
+    "todos\\s+los\\s+d[ií]as",
+    "todos\\s+los\\s+dias",
+    "cada\\s+d[ií]a",
+    "a\\s+diario",
+    "diariamente"
+  ],
+  "every": [
+    "cada",
+    "todas\\s+las",
+    "todos\\s+los"
+  ],
+  "thousand": [
+    "mil"
+  ],
+  "million": [
+    "mill[oó]n(?:es)?",
+    "mill"
+  ],
+  "billion": [
+    "mil\\s+millones"
+  ],
+  "currency": [
+    "euros?",
+    "pesos?",
+    "d[oó]lar(?:es)?",
+    "soles",
+    "s/\\.?",
+    "mxn",
+    "ars",
+    "clp",
+    "cop",
+    "bs\\.?"
+  ],
+  "moneyLink": [
+    "(?:por|para|en|de)(?:\\s+(?:el|la|los|las|un|una))?",
+    "del"
+  ],
+  "income": [
+    "sueldo",
+    "n[oó]mina",
+    "salario",
+    "aguinaldo",
+    "paga\\s+extra",
+    "ingresos?",
+    "cobr[eé]|cobro|cobrar|cobrado",
+    "recib[ií]|recibido|recibir",
+    "reembolsos?",
+    "devoluci[oó]n",
+    "me\\s+(?:pag|devolvi)[oó]|me\\s+(?:pagaron|devolvieron)",
+    "vend[ií]|vendido|venta",
+    "gan[eé]|ganancias?",
+    "bizum\\s+de"
+  ],
+  "categories": {
+    "Gaji": [
+      "sueldo",
+      "n[oó]mina",
+      "salario",
+      "aguinaldo",
+      "paga\\s+extra",
+      "quincena",
+      "honorarios",
+      "finiquito"
+    ],
+    "Makan": [
+      "comida",
+      "comer",
+      "almuerzo",
+      "cena",
+      "desayuno",
+      "merienda",
+      "caf[eé]s?",
+      "té",
+      "restaurante",
+      "bar",
+      "cervezas?",
+      "ca[ñn]as",
+      "tapas",
+      "bocadillo",
+      "hamburguesas?",
+      "tacos",
+      "men[uú]",
+      "helados?",
+      "panader[ií]a",
+      "pan",
+      "glovo",
+      "just\\s*eat",
+      "uber\\s*eats",
+      "rappi",
+      "pedidos\\s*ya",
+      "mcdonald'?s",
+      "burger\\s+king",
+      "starbucks"
+    ],
+    "Transportasi": [
+      "gasolina",
+      "gas[oó]leo",
+      "di[eé]sel",
+      "nafta",
+      "combustible",
+      "taxis?",
+      "cabify",
+      "bolt",
+      "didi",
+      "metro",
+      "autob[uú]s",
+      "colectivo",
+      "tren",
+      "renfe",
+      "ave",
+      "peajes?",
+      "aparcamiento",
+      "estacionamiento",
+      "vuelos?",
+      "billetes?",
+      "pasajes?",
+      "boletos?",
+      "taller",
+      "itv"
+    ],
+    "Tagihan": [
+      "alquiler",
+      "renta",
+      "hipoteca",
+      "luz",
+      "electricidad",
+      "agua",
+      "facturas?",
+      "recibos?",
+      "m[oó]vil",
+      "celular",
+      "tel[eé]fono",
+      "wifi",
+      "seguros?",
+      "impuestos?",
+      "suscripci[oó]n",
+      "comunidad",
+      "pr[eé]stamo",
+      "cuota"
+    ],
+    "Belanja": [
+      "compras?",
+      "s[uú]per",
+      "supermercado",
+      "mercado",
+      "mercadona",
+      "carrefour",
+      "lidl",
+      "walmart",
+      "oxxo",
+      "soriana",
+      "ikea",
+      "zara",
+      "shein",
+      "mercado\\s*libre",
+      "el\\s+corte\\s+ingl[eé]s",
+      "ropa",
+      "zapatos",
+      "zapatillas",
+      "fruter[ií]a"
+    ],
+    "Kesehatan": [
+      "farmacia",
+      "m[eé]dico",
+      "doctora?",
+      "dentista",
+      "medicinas?",
+      "medicamentos?",
+      "medicaci[oó]n",
+      "pastillas",
+      "cl[ií]nica",
+      "gafas",
+      "lentes",
+      "fisio(?:terapeuta)?",
+      "psic[oó]log[oa]",
+      "an[aá]lisis",
+      "gimnasio",
+      "gym"
+    ],
+    "Hiburan": [
+      "cine",
+      "teatro",
+      "conciertos?",
+      "museo",
+      "entradas?",
+      "libros?",
+      "juegos?",
+      "videojuegos?",
+      "disney\\+?",
+      "hbo",
+      "playstation",
+      "xbox",
+      "f[uú]tbol",
+      "discoteca",
+      "fiesta"
+    ]
+  }
+}

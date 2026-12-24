@@ -1,0 +1,358 @@
+{
+  "today": [
+    "hari\\s+(?:ini|ni)",
+    "hr\\s+(?:ini|ni)",
+    "harini"
+  ],
+  "tomorrow": [
+    "esok",
+    "besok",
+    "esk"
+  ],
+  "afterTomorrow": [
+    "(?:esok\\s+)?lusa"
+  ],
+  "nextWeek": [
+    "(?<!(?:isnin|selasa|rabu|khamis|kamis|jumaat|jumat|sabtu|ahad)\\s+)minggu\\s+(?:depan|dpn|hadapan)(?!\\s+(?:hari\\s+)?(?:isnin|selasa|rabu|khamis|kamis|jumaat|jumat|sabtu|ahad))"
+  ],
+  "nextMonth": [
+    "bulan\\s+(?:depan|dpn|hadapan)"
+  ],
+  "morning": [
+    "pagi"
+  ],
+  "noon": [
+    "(?<!makan\\s)(?:tengah\\s*hari|tengahari)"
+  ],
+  "afternoon": [
+    "(?<!minum\\s)(?:petang|ptg)"
+  ],
+  "night": [
+    "(?<=\\d\\s*)tengah\\s+malam",
+    "(?<!(?:makan|pasar|syif|shift|kelab|tengah)\\s)(?:malam|mlm)(?!\\s+(?:hari\\s+)?(?:isnin|selasa|rabu|khamis|kamis|jumaat|jumat|sabtu|ahad|minggu)(?![a-z]))"
+  ],
+  "tonight": [
+    "(?<=(?:makan|pasar|syif|shift|kelab)\\s+malam\\s+)(?:ini|ni|nanti)"
+  ],
+  "thisPart": [
+    "(?:nanti\\s+)?{p}\\s+(?:ini|ni|nanti)",
+    "nanti\\s+{p}"
+  ],
+  "partLink": [
+    "(?:se)?belah",
+    "(?:pada\\s+)?waktu"
+  ],
+  "partFirst": true,
+  "eve": [
+    "(?<!(?:makan|pasar|syif|shift|kelab|tengah)\\s)(?:malam|mlm)"
+  ],
+  "weekdays": [
+    "isnin|isn",
+    "selasa|sel",
+    "rabu|rab",
+    "khamis|kamis|kha",
+    "jumaat|jumat|jum",
+    "sabtu|sab",
+    "ahad|ahd|hari\\s+minggu|(?<!\\d\\s)(?<!hujung\\s)(?<!setiap\\s)(?<!tiap\\s)(?<!dua\\s)(?<!tiga\\s)(?<!empat\\s)(?<!dalam\\s)(?<!awal\\s)(?<!akhir\\s)minggu(?!\\s+ini)(?!\\s+ni)(?!\\s+depan)(?!\\s+dpn)(?!\\s+hadapan)(?!\\s+lepas)(?!\\s+lalu)(?!\\s+pertama)(?!\\s+ke)(?!\\s+\\d)"
+  ],
+  "dayLead": [
+    "(?:minggu\\s+(?:depan|dpn|hadapan)\\s+)?hari",
+    "minggu\\s+(?:depan|dpn|hadapan)"
+  ],
+  "dayTail": [
+    "(?:minggu\\s+)?(?:depan|dpn|hadapan)",
+    "akan\\s+datang",
+    "(?:minggu\\s+)?(?:ini|ni)"
+  ],
+  "months": [
+    "januari|jan",
+    "februari|feb",
+    "mac|mar",
+    "april|apr",
+    "mei",
+    "jun",
+    "julai|jul",
+    "ogos|ogo|ogs",
+    "september|sept|sep",
+    "oktober|okt",
+    "november|nov",
+    "disember|dis"
+  ],
+  "dateLead": [
+    "pada",
+    "tarikh"
+  ],
+  "dateLink": [
+    "hb\\.?",
+    "haribulan",
+    "hari\\s+bulan"
+  ],
+  "dayNumber": [
+    "{d}\\s*(?:hb|haribulan|hari\\s+bulan)(?!\\.?\\s*(?:\\d|jan|feb|mac|mar|apr|mei|jun|jul|ogo|ogs|sep|okt|nov|dis))"
+  ],
+  "at": [
+    "pukul",
+    "pkul",
+    "pkl\\.?",
+    "kul",
+    "jam",
+    "@"
+  ],
+  "am": [
+    "pg",
+    "pagi"
+  ],
+  "pm": [
+    "ptg",
+    "petang",
+    "(?<!12(?:[.:]\\d\\d)?\\s*)malam",
+    "tengah\\s*hari",
+    "tengahari",
+    "(?<=(?:makan|pasar|syif|shift|kelab)\\s+malam(?![a-z]).*)(?!\\s*(?:pagi|pg|a\\.?m))"
+  ],
+  "halfAfter": [
+    "setengah",
+    "stgh"
+  ],
+  "moments": {
+    "(?<!makan\\s)(?:tengah\\s*hari|tengahari)": 12,
+    "tengah\\s+malam(?:\\s+(?:ini|ni|nanti))?": 24
+  },
+  "rangeLead": [
+    "dari",
+    "antara"
+  ],
+  "to": [
+    "hingga",
+    "sehingga",
+    "sampai",
+    "smpai",
+    "ke",
+    "dan"
+  ],
+  "minute": [
+    "minit",
+    "min",
+    "mnt"
+  ],
+  "hour": [
+    "jam"
+  ],
+  "day": [
+    "hari",
+    "hr"
+  ],
+  "week": [
+    "minggu"
+  ],
+  "spans": {
+    "setengah\\s+jam": 30,
+    "stgh\\s+jam": 30,
+    "sejam": 60,
+    "satu\\s+jam": 60,
+    "sejam\\s+setengah": 90,
+    "satu\\s+jam\\s+setengah": 90,
+    "dua\\s+jam": 120,
+    "tiga\\s+jam": 180,
+    "sehari": 1440,
+    "dua\\s+hari": 2880,
+    "tiga\\s+hari": 4320,
+    "seminggu": 10080,
+    "dua\\s+minggu": 20160
+  },
+  "in": [
+    "dalam(?:\\s+(?:masa|tempoh))?",
+    "lagi",
+    "(?:se)?lepas"
+  ],
+  "later": [
+    "lagi",
+    "kemudian",
+    "dari\\s+sekarang"
+  ],
+  "startText": "mulai",
+  "from": [
+    "dari",
+    "mulai",
+    "sejak"
+  ],
+  "begin": [
+    "mula",
+    "bermula"
+  ],
+  "by": [
+    "sebelum(?:\\s+atau\\s+pada)?",
+    "sblm",
+    "selewat-?lewatnya",
+    "paling\\s+lewat",
+    "tarikh\\s+akhir"
+  ],
+  "loose": [
+    "pada",
+    "nanti"
+  ],
+  "daily": [
+    "(?:setiap|tiap(?:-?\\s?tiap|2)?)\\s+hari",
+    "hari-hari",
+    "hari2"
+  ],
+  "every": [
+    "setiap",
+    "tiap(?:-?\\s?tiap|2)?",
+    "selang(?!\\s+sehari)"
+  ],
+  "everyTail": [
+    "sekali"
+  ],
+  "thousand": [
+    "ribu",
+    "rb"
+  ],
+  "million": [
+    "juta",
+    "jt"
+  ],
+  "billion": [
+    "bilion"
+  ],
+  "currency": [
+    "ringgit",
+    "myr"
+  ],
+  "moneyLink": [
+    "untuk",
+    "utk",
+    "bagi"
+  ],
+  "income": [
+    "gaji",
+    "bonus",
+    "elaun",
+    "komisen",
+    "dividen",
+    "biasiswa",
+    "pencen",
+    "terima",
+    "diterima",
+    "dapat",
+    "(?:duit|wang)\\s+masuk",
+    "jual",
+    "terjual"
+  ],
+  "categories": {
+    "Gaji": [
+      "gaji",
+      "bonus",
+      "elaun",
+      "komisen",
+      "pencen"
+    ],
+    "Makan": [
+      "makan",
+      "makanan",
+      "minum",
+      "minuman",
+      "(?<!bil\\s)air",
+      "kopi",
+      "teh",
+      "sarapan",
+      "nasi",
+      "roti",
+      "mee",
+      "mi",
+      "ayam",
+      "satay",
+      "kuih",
+      "mamak",
+      "restoran",
+      "tealive",
+      "zus",
+      "food\\s*panda",
+      "grab\\s*food",
+      "shopee\\s*food"
+    ],
+    "Transportasi": [
+      "minyak(?!\\s+masak)",
+      "diesel",
+      "tol",
+      "parkir",
+      "grab",
+      "teksi",
+      "bas",
+      "lrt",
+      "mrt",
+      "ktm",
+      "ets",
+      "tren",
+      "tiket(?!\\s+(?:masuk|wayang|filem|konsert|bola|zoo))",
+      "tng",
+      "touch\\s*'?n\\s*go",
+      "airasia",
+      "servis"
+    ],
+    "Tagihan": [
+      "sewa",
+      "bil",
+      "elektrik",
+      "tnb",
+      "wifi",
+      "unifi",
+      "astro",
+      "maxis",
+      "celcom",
+      "digi",
+      "prabayar",
+      "top\\s?up",
+      "insurans",
+      "takaful",
+      "cukai",
+      "ansuran",
+      "ptptn"
+    ],
+    "Belanja": [
+      "beli-?\\s?belah",
+      "barang",
+      "barangan",
+      "minyak\\s+masak",
+      "baju",
+      "tudung",
+      "kasut",
+      "shopee",
+      "lazada",
+      "mydin",
+      "lotus'?s",
+      "aeon",
+      "econsave",
+      "speedmart",
+      "pasar",
+      "sayur"
+    ],
+    "Kesehatan": [
+      "ubat",
+      "doktor",
+      "klinik",
+      "hospital",
+      "farmasi",
+      "watsons?",
+      "guardian",
+      "vitamin",
+      "vaksin",
+      "gigi"
+    ],
+    "Hiburan": [
+      "filem",
+      "wayang",
+      "pawagam",
+      "gsc",
+      "tgv",
+      "konsert",
+      "karaoke",
+      "zoo",
+      "permainan",
+      "percutian",
+      "cuti-cuti",
+      "hotel",
+      "buku"
+    ]
+  }
+}

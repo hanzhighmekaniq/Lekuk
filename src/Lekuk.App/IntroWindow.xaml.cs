@@ -115,7 +115,7 @@ public partial class IntroWindow : Window
     {
         var s = _app.Settings.Current;
         var grid = new UniformGrid { Columns = 3 };
-        foreach (var language in L.All)
+        foreach (var language in L.Available)
             grid.Children.Add(Tile(language.Name, "bahasa", L.Current == language, () =>
             {
                 if (L.Current == language) return;
