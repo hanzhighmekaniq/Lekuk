@@ -44,6 +44,8 @@ public sealed class DockHost : IDisposable
     public DockMenus Menus { get; }
     public IEnumerable<DockWindow> Windows => _windows.Values;
 
+    public void OpenTray(ScreenRect icon, bool above) => TrayIcons.Open(_app, _taskbar, icon, above);
+
     /// <summary>Diperiksa di latar belakang, karena Tempat Sampah yang penuh lama dihitung.</summary>
     public bool IsTrashEmpty { get; private set; } = true;
 

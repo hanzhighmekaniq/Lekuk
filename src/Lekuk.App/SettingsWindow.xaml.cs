@@ -565,7 +565,7 @@ public partial class SettingsWindow : Window
     // Disimpan saat selesai mengetik; isi yang tidak sah dikembalikan ke nilai sebelumnya.
     private void Entry(string label, string hint, string current, Action<AppSettings, string> set, Func<string, bool> valid)
     {
-        var box = new TextBox { Text = current, Width = 260, VerticalAlignment = VerticalAlignment.Center };
+        var box = new TextBox { Text = current, Width = 260, VerticalAlignment = VerticalAlignment.Center }.Own();
         var ghost = new TextBlock { Text = hint, Opacity = 0.55, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 12, 0), TextTrimming = TextTrimming.CharacterEllipsis };
         Hint();
         box.TextChanged += (_, _) => Hint();

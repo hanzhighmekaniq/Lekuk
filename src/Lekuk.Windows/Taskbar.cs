@@ -30,8 +30,36 @@ public static class Taskbar
     public static void Show(bool visible)
     {
         // Tidak menunggu: Explorer yang sedang sibuk tidak boleh ikut menghentikan Lekuk.
-        foreach (nint hwnd in Windows()) ShowWindowAsync(hwnd, visible ? 8 : 0);
+        foreach (nint hwnd in Windows())
+        {
+            if (visible) Unfade(hwnd);
+            ShowWindowAsync(hwnd, visible ? 8 : 0);
+        }
     }
+
+    /// <summary>Membuat taskbar tembus pandang, untuk memunculkannya tanpa terlihat.</summary>
+    internal static void Fade(nint hwnd)
+    {
+        SetWindowLongPtr(hwnd, ExStyle, GetWindowLongPtr(hwnd, ExStyle) | Layered);
+        SetLayeredWindowAttributes(hwnd, 0, 0, 2);
+    }
+
+    /// <summary>Hanya mengubah taskbar yang dibuat tembus pandang oleh Lekuk, bukan oleh aplikasi penghias taskbar.</summary>
+    internal static void Unfade(nint hwnd)
+    {
+        nint style = GetWindowLongPtr(hwnd, ExStyle);
+        if ((style & Layered) == 0 || !GetLayeredWindowAttributes(hwnd, out _, out byte alpha, out uint flags) || (flags & 2) == 0 || alpha != 0) return;
+        SetLayeredWindowAttributes(hwnd, 0, 255, 2);
+        SetWindowLongPtr(hwnd, ExStyle, style & ~Layered);
+    }
+
+    internal static nint StyleOf(nint hwnd) => GetWindowLongPtr(hwnd, ExStyle);
+    internal static void SetStyle(nint hwnd, nint style) => SetWindowLongPtr(hwnd, ExStyle, style);
+    internal static bool IsShown(nint hwnd) => IsWindowVisible(hwnd);
+    internal static void BringForward(nint hwnd) => SetForegroundWindow(hwnd);
+
+    private const int ExStyle = -20;
+    private const nint Layered = 0x80000;
 
     internal static uint ExplorerProcess()
     {
@@ -48,6 +76,11 @@ public static class Taskbar
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint hwnd, int command);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint process);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint hwnd, int index);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern nint SetWindowLongPtr(nint hwnd, int index, nint value);
+    [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(nint hwnd, uint key, byte alpha, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetLayeredWindowAttributes(nint hwnd, out uint key, out byte alpha, out uint flags);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
 }
 
 /// <summary>
@@ -166,6 +199,7 @@ public sealed class TaskbarHider(string folder) : IDisposable
     private Process? _keeper;
     private EventWaitHandle? _claim;
     private bool? _original;
+    private volatile bool _reaching;
 
     public bool IsHidden { get; private set; }
 
@@ -207,6 +241,37 @@ public sealed class TaskbarHider(string folder) : IDisposable
         IsHidden = true;
         Press();
         return null;
+    }
+
+    /// <summary>
+    /// Menjalankan sesuatu yang memerlukan isi taskbar. Isinya kosong selama tersembunyi, jadi taskbarnya dimunculkan sebentar
+    /// dalam keadaan tembus pandang. Panggil dari luar thread tampilan, langsung setelah pengguna mengeklik.
+    /// </summary>
+    public bool Reach(Func<bool> work)
+    {
+        lock (_lock)
+        {
+            if (!IsHidden || Taskbar.Windows() is not [var main, ..]) return work();
+            nint style = Taskbar.StyleOf(main);
+            _reaching = true;
+            try
+            {
+                Taskbar.Fade(main);
+                ShowQuietly(main);
+                for (int i = 0; i < 40 && !Taskbar.IsShown(main); i++) Thread.Sleep(10);
+                Taskbar.BringForward(main); // taskbar yang bersembunyi otomatis baru mengisi dirinya saat dipakai
+                return work();
+            }
+            finally
+            {
+                _reaching = false;
+                Taskbar.Show(false);
+                // Explorer bisa memunculkannya sekali lagi; warnanya baru dikembalikan setelah benar-benar tersembunyi.
+                for (int i = 0, hidden = 0; i < 16 && hidden < 3; i++) { Thread.Sleep(50); hidden = Taskbar.IsShown(main) ? 0 : hidden + 1; }
+                Taskbar.Unfade(main);
+                Taskbar.SetStyle(main, style);
+            }
+        }
     }
 
     public Task ShowAsync() => Task.Run(Show);
@@ -252,12 +317,14 @@ public sealed class TaskbarHider(string folder) : IDisposable
         {
             Unhook();
             _explorer = explorer;
-            _callback = (_, _, hwnd, obj, _, _, _) => { if (obj == 0 && IsHidden && Taskbar.Windows().Contains(hwnd)) Taskbar.Show(false); };
+            _callback = (_, _, hwnd, obj, _, _, _) => { if (obj == 0 && IsHidden && !_reaching && Taskbar.Windows().Contains(hwnd)) Taskbar.Show(false); };
             _hook = SetWinEventHook(0x8002, 0x8002, 0, _callback, explorer, 0, 0); // EVENT_OBJECT_SHOW
             Task.Run(() => { lock (_lock) if (IsHidden) Press(); });
         }
-        else if (Taskbar.IsVisible) Taskbar.Show(false);
+        else if (!_reaching && Taskbar.IsVisible) Taskbar.Show(false);
     }
+
+    private static void ShowQuietly(nint hwnd) => ShowWindowAsync(hwnd, 8);
 
     private void Unhook()
     {
@@ -331,4 +398,5 @@ public sealed class TaskbarHider(string folder) : IDisposable
     private delegate void WinEventProc(nint hook, uint ev, nint hwnd, int obj, int child, uint thread, uint time);
     [DllImport("user32.dll")] private static extern nint SetWinEventHook(uint min, uint max, nint module, WinEventProc proc, uint process, uint thread, uint flags);
     [DllImport("user32.dll")] private static extern bool UnhookWinEvent(nint hook);
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint hwnd, int command);
 }

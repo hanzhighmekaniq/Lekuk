@@ -5,7 +5,7 @@
         Title="{ui:T 'Pilih kota'}" Width="440" Height="480" MinWidth="340" MinHeight="320"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <DockPanel Margin="16">
-        <TextBox x:Name="Search" DockPanel.Dock="Top" AutomationProperties.Name="{ui:T 'Nama kota'}" />
+        <TextBox x:Name="Search" DockPanel.Dock="Top" ui:Direction.Own="True" AutomationProperties.Name="{ui:T 'Nama kota'}" />
         <TextBlock DockPanel.Dock="Top" Text="{ui:T 'Ketik nama kota. Pencarian memakai open-meteo.com.'}" FontSize="12.5" Opacity="0.72" Margin="2,6,0,10" TextWrapping="Wrap" />
         <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
             <Button x:Name="UseButton" DockPanel.Dock="Right" Content="{ui:T 'Pakai kota ini'}" IsDefault="True" IsEnabled="False" Style="{DynamicResource AccentButtonStyle}" />

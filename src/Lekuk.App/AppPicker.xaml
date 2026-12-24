@@ -5,7 +5,7 @@
         Title="{ui:T 'Tambah pintasan'}" Width="460" Height="580" MinWidth="360" MinHeight="380"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <DockPanel Margin="16">
-        <TextBox x:Name="Search" DockPanel.Dock="Top" AutomationProperties.Name="{ui:T 'Cari aplikasi atau ketik alamat web'}" />
+        <TextBox x:Name="Search" DockPanel.Dock="Top" ui:Direction.Own="True" AutomationProperties.Name="{ui:T 'Cari aplikasi atau ketik alamat web'}" />
         <TextBlock DockPanel.Dock="Top" Text="{ui:T 'Cari aplikasi atau ketik alamat web'}" FontSize="12.5" Opacity="0.72" Margin="2,6,0,10" />
         <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
             <Button x:Name="AddButton" DockPanel.Dock="Right" Content="{ui:T 'Tambah'}" IsDefault="True" Style="{DynamicResource AccentButtonStyle}" MinWidth="96" />

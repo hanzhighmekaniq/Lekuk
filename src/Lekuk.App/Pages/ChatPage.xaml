@@ -30,7 +30,7 @@
                 <TextBlock x:Name="StartText" Style="{StaticResource Dim}" TextWrapping="Wrap" />
                 <StackPanel x:Name="ClipPart" Margin="0,14,0,0">
                     <TextBlock Style="{StaticResource Dim}" Text="{ui:T 'Dengan teks yang terakhir disalin:'}" />
-                    <TextBlock x:Name="ClipText" FontSize="13" Margin="0,3,0,9" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="ClipText" ui:Direction.Own="True" FontSize="13" Margin="0,3,0,9" TextTrimming="CharacterEllipsis" />
                     <WrapPanel x:Name="Ideas" />
                 </StackPanel>
             </StackPanel>

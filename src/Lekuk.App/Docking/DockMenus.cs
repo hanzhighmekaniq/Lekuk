@@ -143,7 +143,7 @@ public sealed class DockMenus(AppServices app, DockHost host)
     {
         menu.Items.Clear();
         menu.Title(T("Nama grup"));
-        var box = new TextBox { Text = group.Name, MaxLength = 40, Margin = new Thickness(6, 0, 6, 8) };
+        var box = new TextBox { Text = group.Name, MaxLength = 40, Margin = new Thickness(6, 0, 6, 8) }.Own();
         AutomationProperties.SetName(box, T("Nama grup"));
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Save(); } };
         menu.Items.Add(box);

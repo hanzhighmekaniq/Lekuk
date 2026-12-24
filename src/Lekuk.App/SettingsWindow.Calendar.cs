@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Shapes;
+using Lekuk.App.Ui;
 using Lekuk.Core;
 using Lekuk.Core.Daily;
 using Lekuk.Windows;
@@ -33,7 +34,7 @@ public partial class SettingsWindow
         }
 
         Header("Tambah kalender");
-        var address = new TextBox();
+        var address = new TextBox().Own();
         AutomationProperties.SetName(address, T("Alamat langganan iCalendar"));
         var add = new Button { Content = T("Langganan"), Margin = new Thickness(8, 0, 0, 0) };
         var line = new DockPanel();

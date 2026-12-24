@@ -11,7 +11,7 @@
         </Grid.ColumnDefinitions>
         <DockPanel Margin="12,14,4,14">
         <Grid DockPanel.Dock="Top" Margin="0,0,8,8">
-            <TextBox x:Name="Find" AutomationProperties.Name="{ui:T 'Cari pengaturan'}" />
+            <TextBox x:Name="Find" ui:Direction.Own="True" AutomationProperties.Name="{ui:T 'Cari pengaturan'}" />
             <TextBlock x:Name="FindHint" Text="{ui:T 'Cari pengaturan'}" Opacity="0.6" IsHitTestVisible="False" VerticalAlignment="Center" Margin="12,0" TextTrimming="CharacterEllipsis" />
         </Grid>
         <ListBox x:Name="Sections" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="{ui:T 'Kategori pengaturan'}">

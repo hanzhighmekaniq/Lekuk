@@ -131,7 +131,7 @@ public partial class SettingsWindow
             chip.Checked += (_, _) => { _settings.Update(x => set(x, color)); Build(); };
             swatches.Children.Add(chip);
         }
-        var box = new TextBox { Text = current, Width = 96, MaxLength = 7, ToolTip = T("Kode warna, misalnya #16213A"), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        var box = new TextBox { Text = current, Width = 96, MaxLength = 7, ToolTip = T("Kode warna, misalnya #16213A"), Margin = new Thickness(0, 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left }.Own();
         AutomationProperties.SetName(box, T("Kode warna"));
         box.LostKeyboardFocus += (_, _) => Commit();
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter) Commit(); };

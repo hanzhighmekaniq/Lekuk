@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Lekuk.App.Ui;
 using Lekuk.Core.Chat;
 
 namespace Lekuk.App;
@@ -20,7 +21,7 @@ public partial class SettingsWindow
         foreach (var provider in ProviderInfo.All) KeyRow(provider);
 
         Header("Jawaban");
-        var extra = new TextBox { Text = s.ChatInstructions, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 74, MaxHeight = 160, MaxLength = 2000, VerticalContentAlignment = VerticalAlignment.Top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 10) };
+        var extra = new TextBox { Text = s.ChatInstructions, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 74, MaxHeight = 160, MaxLength = 2000, VerticalContentAlignment = VerticalAlignment.Top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 10) }.Own();
         AutomationProperties.SetName(extra, T("Petunjuk tambahan untuk AI"));
         extra.LostKeyboardFocus += (_, _) => _settings.Update(x => x.ChatInstructions = extra.Text);
         Rows.Children.Add(new TextBlock { Text = T("Petunjuk tambahan untuk AI"), Margin = new Thickness(0, 4, 0, 6) });

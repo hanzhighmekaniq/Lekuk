@@ -61,7 +61,7 @@ public sealed class StatusStrip : StackPanel
             case BarItem.Assistant: Icon(item, () => "\uE8F2", _ => _app.OpenPage(NotchPage.Chat)); break;
             case BarItem.Notifications: Icon(item, () => "\uEA8F", _ => _app.OpenPage(NotchPage.Notifications)); break;
             case BarItem.Control: Icon(item, () => "\uE9E9", _ => _app.OpenPage(NotchPage.Control)); break;
-            case BarItem.Tray: Icon(item, () => "\uE70E", _ => TrayIcons.Open(_app)); break;
+            case BarItem.Tray: Icon(item, () => "\uE70E", area => _host.OpenTray(OnScreen(area), _above)); break;
             case BarItem.Wifi:
                 Icon(item, () => _app.System.FreshNetwork switch
                 {
@@ -101,6 +101,12 @@ public sealed class StatusStrip : StackPanel
     }
 
     private Rect AreaOf(FrameworkElement element) => element.TransformToAncestor(_owner).TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+
+    private ScreenRect OnScreen(Rect area)
+    {
+        Point start = _owner.PointToScreen(area.TopLeft), end = _owner.PointToScreen(area.BottomRight);
+        return new((int)start.X, (int)start.Y, (int)(end.X - start.X), (int)(end.Y - start.Y));
+    }
 
     private Flyout Panel(double width)
     {

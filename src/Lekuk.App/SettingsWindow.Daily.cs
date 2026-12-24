@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using Lekuk.App.Ui;
 using Lekuk.App.Pages;
 using Lekuk.Core;
 using Lekuk.Core.Daily;
@@ -39,7 +40,7 @@ public partial class SettingsWindow
         Choice("Tampilan", [("Langit", PrayerStyle.Sky), ("Cincin", PrayerStyle.Ring)], s.PrayerStyle, (x, v) => x.PrayerStyle = v);
         if (s.Worship == WorshipMode.Custom)
         {
-            var box = new TextBox { AcceptsReturn = true, MinHeight = 130, Text = string.Join('\n', s.CustomTimes.Select(t => $"{t.Name} {L.TypedClock(t.At)}")), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            var box = new TextBox { AcceptsReturn = true, MinHeight = 130, Text = string.Join('\n', s.CustomTimes.Select(t => $"{t.Name} {L.TypedClock(t.At)}")), VerticalScrollBarVisibility = ScrollBarVisibility.Auto }.Own();
             System.Windows.Automation.AutomationProperties.SetName(box, T("Jadwal kustom"));
             box.LostKeyboardFocus += (_, _) => _settings.Update(x => x.CustomTimes = ReadTimes(box.Text));
             Rows.Children.Add(box);
