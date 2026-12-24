@@ -8,7 +8,7 @@ public static class IdleText
     public static string Format(IdleSlot slot, DateTime now, SystemSnapshot system) => slot switch
     {
         IdleSlot.Clock => L.Clock(now),
-        IdleSlot.Date => now.ToString("ddd, d MMM", Culture),
+        IdleSlot.Date => Capital(Date(now, "ddd, d MMM")),
         IdleSlot.Battery => Percent("", system.Battery),
         IdleSlot.Cpu => Percent("CPU ", system.Cpu),
         IdleSlot.Ram => Percent("RAM ", system.Ram),

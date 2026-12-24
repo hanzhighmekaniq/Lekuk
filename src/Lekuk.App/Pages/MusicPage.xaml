@@ -18,7 +18,7 @@
                 <Border x:Name="CoverBox" CornerRadius="14" Background="{DynamicResource Soft}">
                     <Grid>
                         <TextBlock Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="40" Foreground="{DynamicResource FgFaint}" />
-                        <Border CornerRadius="14"><Border.Background><ImageBrush x:Name="Cover" Stretch="UniformToFill" /></Border.Background></Border>
+                        <Border CornerRadius="14" FlowDirection="LeftToRight"><Border.Background><ImageBrush x:Name="Cover" Stretch="UniformToFill" /></Border.Background></Border>
                     </Grid>
                 </Border>
                 <ui:CassetteView x:Name="Cassette" Width="136" Height="88" Visibility="Collapsed" />

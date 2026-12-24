@@ -61,7 +61,7 @@ public sealed class StartWindow : Window
         _found = new ScrollViewer { Content = _results, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Visibility = Visibility.Collapsed };
         BuildList();
 
-        var layout = new DockPanel();
+        var layout = new DockPanel().Reads();
         DockPanel.SetDock(_box, System.Windows.Controls.Dock.Top);
         DockPanel.SetDock(_foot, System.Windows.Controls.Dock.Bottom);
         layout.Children.Add(_box);
@@ -404,7 +404,7 @@ public sealed class StartWindow : Window
         _foot.Children.Clear();
         var face = new Ellipse { Width = 30, Height = 30 };
         var letter = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        if (Images.Decode(picture, 64) is { } photo) face.Fill = new ImageBrush(photo) { Stretch = Stretch.UniformToFill };
+        if (Images.Decode(picture, 64) is { } photo) face.Drawn().Fill = new ImageBrush(photo) { Stretch = Stretch.UniformToFill };
         else { face.SetResourceReference(Shape.FillProperty, "Soft"); letter.Text = name.Length > 0 ? char.ToUpper(name[0]).ToString() : ""; }
         var person = new StackPanel { Orientation = Orientation.Horizontal, Children = { new Grid { Children = { face, letter } }, new TextBlock { Text = name, FontSize = 13.5, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 180, TextTrimming = TextTrimming.CharacterEllipsis } } };
         var account = Make.Clickable(person, () => { Dismiss(false); Shell.Open("ms-settings:yourinfo"); });

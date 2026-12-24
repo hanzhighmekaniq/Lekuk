@@ -7,6 +7,10 @@ namespace Lekuk.Windows;
 /// <summary>Nama dan foto akun Windows, serta susunan Menu Mulai bawaannya. Semuanya hanya dibaca di komputer ini.</summary>
 public static class WindowsUser
 {
+    /// <summary>Kode negara dari pengaturan Windows, misalnya "ID". Format tanggalnya bisa saja memakai negara lain.</summary>
+    public static string Country() => Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Control Panel\International\Geo", "Name", null) is string { Length: 2 } name ? name.ToUpperInvariant()
+        : System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName;
+
     public static async Task<(string Name, byte[]? Picture)> ReadAsync()
     {
         try

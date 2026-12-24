@@ -34,7 +34,7 @@ public partial class ColorPage : PageView
         Privacy.Click += (_, _) => Shell.Open("ms-settings:privacy-webcam");
         _keep = Make.Button("", () => { _kept = !_kept; ShowButtons(); });
         _voice = Make.Button(T("Ucapkan"), () => Say(ColorNames.Find(_color.R, _color.G, _color.B)));
-        var off = Make.Button(T("Matikan"), Stop);
+        var off = Make.Button(T("Matikan kamera"), Stop);
         Buttons.Children.Add(_keep);
         Buttons.Children.Add(_voice);
         Buttons.Children.Add(off);

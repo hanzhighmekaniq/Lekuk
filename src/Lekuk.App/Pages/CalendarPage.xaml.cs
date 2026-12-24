@@ -17,6 +17,7 @@ public partial class CalendarPage : PageView
     public CalendarPage(AppServices app) : base(app)
     {
         InitializeComponent();
+        Direction.Turn(Before, After);
         Before.Click += (_, _) => Move(-1);
         After.Click += (_, _) => Move(1);
         Today.Click += (_, _) => Select(DateTime.Today);
@@ -85,19 +86,19 @@ public partial class CalendarPage : PageView
         var days = MonthGrid.Days(_month, First);
         App.Calendar.Ensure(days[0], days[^1].AddDays(1));
         var tasks = App.Tasks.Book.Between(days[0], days[^1].AddDays(1));
-        Heading.Text = Capital(_month.ToString("MMMM yyyy", Culture));
+        Heading.Text = Capital(Date(_month, "MMMM yyyy"));
 
         Weekdays.Children.Clear();
         foreach (var day in days.Take(7))
         {
-            var name = Make.Text(Capital(day.ToString("ddd", Culture)), "Dim", 12);
+            var name = Make.Text(Capital(ShortDay(day)), "Dim", 12);
             name.HorizontalAlignment = HorizontalAlignment.Center;
             Weekdays.Children.Add(name);
         }
         Days.Children.Clear();
         foreach (var day in days) Days.Children.Add(Cell(day, tasks));
 
-        DayName.Text = Capital(_selected.ToString("dddd, d MMMM", Culture));
+        DayName.Text = Capital(Date(_selected, "dddd, d MMMM"));
         Agenda.Children.Clear();
         foreach (var item in App.Calendar.On(_selected)) Agenda.Children.Add(Row(item));
         foreach (var task in App.Tasks.Book.Between(_selected, _selected.AddDays(1))) Agenda.Children.Add(Row(task));
@@ -125,7 +126,7 @@ public partial class CalendarPage : PageView
         var cell = Make.Clickable(content, () => { if (day.Month == _month.Month) { _selected = day; Build(); } else Select(day); });
         cell.Padding = new Thickness(0);
         if (day == _selected) cell.SetResourceReference(BackgroundProperty, "Soft");
-        AutomationProperties.SetName(cell, day.ToString("d MMMM yyyy", Culture) + (items.Count + due > 0 ? ", " + T("{0} agenda", items.Count + due) : ""));
+        AutomationProperties.SetName(cell, Date(day, "d MMMM yyyy") + (items.Count + due > 0 ? ", " + T("{0} agenda", items.Count + due) : ""));
         return cell;
     }
 
@@ -134,13 +135,13 @@ public partial class CalendarPage : PageView
         var start = MonthGrid.WeekStart(_selected, First);
         App.Calendar.Ensure(start, start.AddDays(7));
         var end = start.AddDays(6);
-        Heading.Text = start.Month == end.Month ? $"{start.Day} - {end.ToString("d MMMM yyyy", Culture)}" : $"{start.ToString("d MMM", Culture)} - {end.ToString("d MMM yyyy", Culture)}";
+        Heading.Text = start.Month == end.Month && DayFirst ? $"{start.Day} - {Date(end, "d MMMM yyyy")}" : $"{Date(start, "d MMM")} - {Date(end, "d MMM yyyy")}";
         WeekPart.Children.Clear();
         for (var day = start; day <= end; day = day.AddDays(1))
         {
             const int max = 5;
             var column = new StackPanel { Margin = new Thickness(4, 6, 4, 0) };
-            var name = Make.Text(Capital(day.ToString("ddd d", Culture)), day == DateTime.Today ? null : "Dim", 13);
+            var name = Make.Text($"{Capital(ShortDay(day))} {day.Day}", day == DateTime.Today ? null : "Dim", 13);
             if (day == DateTime.Today) { name.FontWeight = FontWeights.SemiBold; name.Tint("Accent"); if (Theme.IsLight) name.Tint("Fg"); }
             name.HorizontalAlignment = HorizontalAlignment.Center;
             name.Margin = new Thickness(0, 0, 0, 6);
@@ -165,7 +166,7 @@ public partial class CalendarPage : PageView
             (card.Padding, card.Margin, card.HorizontalContentAlignment) = (new Thickness(0), new Thickness(2, 0, 2, 0), HorizontalAlignment.Stretch);
             card.SetResourceReference(TemplateProperty, "TopButton");
             card.SetResourceReference(BackgroundProperty, day == DateTime.Today ? "Soft" : "Faint");
-            AutomationProperties.SetName(card, day.ToString("dddd d MMMM", Culture) + ", " + T("{0} agenda", entries.Count));
+            AutomationProperties.SetName(card, Date(day, "dddd, d MMMM") + ", " + T("{0} agenda", entries.Count));
             WeekPart.Children.Add(card);
         }
     }
@@ -205,6 +206,4 @@ public partial class CalendarPage : PageView
 
     private static Ellipse Dot(Brush color, double size, double right = 0) =>
         new() { Width = size, Height = size, Fill = color, Margin = new Thickness(right > 0 ? 0 : 1.5, 0, right > 0 ? right : 1.5, 0), VerticalAlignment = VerticalAlignment.Center };
-
-    private static string Capital(string text) => text.Length == 0 ? text : char.ToUpper(text[0], Culture) + text[1..];
 }

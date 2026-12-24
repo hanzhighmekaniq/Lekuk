@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -21,6 +22,9 @@ public static class Diagnostics
     public static async Task RunAsync(string folder, string mode)
     {
         int exitCode = 0;
+        // Semua teks yang diminta selama memotret, untuk mencari yang belum diterjemahkan.
+        var asked = new SortedSet<string>(StringComparer.Ordinal);
+        if (mode == "--snapshot") L.Asked = text => { lock (asked) asked.Add(text); };
         try
         {
             Directory.CreateDirectory(folder);
@@ -39,6 +43,8 @@ public static class Diagnostics
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, "galat.txt"), ex.ToString());
         }
+        L.Asked = null;
+        if (asked.Count > 0) File.WriteAllText(Path.Combine(folder, "teks.json"), JsonSerializer.Serialize(asked, JsonText.Options));
         Application.Current.Shutdown(exitCode);
     }
 
@@ -489,12 +495,14 @@ internal static class SampleData
     private static void Daily(AppServices app)
     {
         var now = DateTime.Now;
+        // Isinya selalu bahasa Indonesia, apa pun bahasa tampilannya.
+        var read = new QuickGrammar(QuickWords.For("id"), "id", CultureInfo.GetCultureInfo("id-ID"));
         app.Tasks.Change((b, _) =>
         {
             b.Add(new("Kirim proposal ke klien", null, now.AddHours(-3)), now);
-            b.Add(QuickText.Task("rapat tim 23.55", now), now);
-            b.Add(QuickText.Task("bayar listrik besok", now), now);
-            b.Add(QuickText.Task("servis motor sabtu 09.00-11.00", now), now);
+            b.Add(read.Task("rapat tim 23.55", now), now);
+            b.Add(read.Task("bayar listrik besok", now), now);
+            b.Add(read.Task("servis motor sabtu 09.00-11.00", now), now);
             b.Add(new("Cari ide kado"), now);
             b.SetDone(b.Add(new("Balas email Rani"), now), true, now);
         });
@@ -527,7 +535,7 @@ internal static class SampleData
             b.Change(3, r => r with { Enabled = false });
         });
         app.Data.Run("DELETE FROM money");
-        app.Money.Change(b => { foreach (string text in new[] { "+7,5jt gaji", "sewa kos 1,8jt", "belanja bulanan 640rb", "bensin 85rb", "makan siang 32.000", "kopi 25rb", "obat 48rb", "bioskop 100rb", "kado 150rb" }) b.Add(QuickText.Money(text)!, now); });
+        app.Money.Change(b => { foreach (string text in new[] { "+7,5jt gaji", "sewa kos 1,8jt", "belanja bulanan 640rb", "bensin 85rb", "makan siang 32.000", "kopi 25rb", "obat 48rb", "bioskop 100rb", "kado 150rb" }) b.Add(read.Money(text)!, now); });
         app.Settings.Update(s => s.Place = new("Jakarta", -6.1754, 106.8272, "Asia/Jakarta", 8, "Indonesia"));
         var hour = now.Date.AddHours(now.Hour);
         Sky[] skies = [Sky.PartlyCloudy, Sky.Cloudy, Sky.Drizzle, Sky.Rain, Sky.Storm, Sky.Fog, Sky.Clear, Sky.Snow];

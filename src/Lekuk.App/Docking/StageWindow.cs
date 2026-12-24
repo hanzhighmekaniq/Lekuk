@@ -124,7 +124,7 @@ public sealed class StageWindow : Window
             menu.Title(app.App.Name);
             foreach (var w in app.Windows.Take(8)) menu.Item("\uE737", w.Title, () => AppWindows.Activate(w.Handle));
             menu.Line();
-            menu.Item("\uE8BB", T("Tutup semua jendela"), () => { foreach (var w in app.Windows) AppWindows.Close(w.Handle); });
+            menu.Item("\uE8BB", T("Tutup semua jendela"), () => _app.CloseWindows(app.Windows));
             menu.Item("\uE713", T("Pengaturan Stage Manager"), () => _app.OpenSettings("Stage Manager"));
             menu.OpenAtMouse();
         };

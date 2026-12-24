@@ -17,6 +17,7 @@ public sealed class TrayIcon : IDisposable
         var settings = app.Settings;
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add(T("Sematkan / lepas notch"), null, (_, _) => window.TogglePin());
+        menu.RightToLeft = L.IsRightToLeft ? Forms.RightToLeft.Yes : Forms.RightToLeft.No;
         menu.Items.Add(T("Pengaturan…"), null, (_, _) => app.OpenSettings());
 
         menu.Items.Add(T("Cari"), null, (_, _) => app.OpenPage(Core.NotchPage.Search));
@@ -45,7 +46,7 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(fps);
 
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add(T("Keluar"), null, (_, _) => exit());
+        menu.Items.Add(T("Tutup Lekuk"), null, (_, _) => exit());
 
         _icon = new Forms.NotifyIcon { Text = "Lekuk", ContextMenuStrip = menu };
         Paint();

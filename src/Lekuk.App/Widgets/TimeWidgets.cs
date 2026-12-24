@@ -71,7 +71,7 @@ public sealed class ClockWidget : WidgetView
     {
         var now = DateTime.Now;
         _clock.SetClock(now);
-        _date.Text = now.ToString("dddd, d MMMM", Culture);
+        _date.Text = Capital(Date(now, "dddd, d MMMM"));
     }
 }
 
@@ -96,9 +96,9 @@ public sealed class DateWidget : WidgetView
     public override void Refresh()
     {
         var now = DateTime.Now;
-        _weekday.Text = now.ToString("dddd", Culture);
+        _weekday.Text = Capital(now.ToString("dddd", Culture));
         _day.Text = $"{now.Day}";
-        _month.Text = now.ToString("MMMM yyyy", Culture);
+        _month.Text = Capital(Date(now, "MMMM yyyy"));
         if (IsSmall) return;
         AgendaList.Fill(App, _agenda, 3, false, now, ref _built);
     }
@@ -112,7 +112,7 @@ internal static class AgendaList
     {
         app.Calendar.Ensure(now.Date, now.Date.AddDays(1));
         var items = app.Calendar.On(now.Date).Where(i => i.AllDay || i.End > now).Select(i => (Order: i.AllDay ? DateTime.MinValue : i.Start, i.Title, Time: i.AllDay ? T("Seharian") : TaskText.Clock(i.Start)))
-            .Concat(app.Tasks.Book.Between(now.Date, now.Date.AddDays(1)).Where(t => t.Done is null && t.When is not null).Select(t => (Order: t.AllDay ? DateTime.MinValue : t.When!.Value, t.Title, Time: t.AllDay ? T("Tugas") : TaskText.Clock(t.When!.Value))))
+            .Concat(app.Tasks.Book.Between(now.Date, now.Date.AddDays(1)).Where(t => t.Done is null && t.When is not null).Select(t => (Order: t.AllDay ? DateTime.MinValue : t.When!.Value, t.Title, Time: t.AllDay ? T("Seharian") : TaskText.Clock(t.When!.Value))))
             .OrderBy(x => x.Order).ToList();
         string key = $"{now:yyyyMMdd}|{count}|" + string.Join('|', items.Take(count + 1).Select(i => i.Time + i.Title));
         if (key == built) return;
@@ -125,7 +125,7 @@ internal static class AgendaList
             if (oneLine)
             {
                 var at = Make.Text(time, "Dim", 13);
-                at.Width = 62;
+                at.Width = 74;
                 var line = new DockPanel { Height = 23 };
                 line.Children.Add(at);
                 line.Children.Add(name);
@@ -138,7 +138,7 @@ internal static class AgendaList
             row.Children.Add(Make.Text(time, "Dim", 12));
             panel.Children.Add(row);
         }
-        if (items.Count > count && !oneLine) panel.Children.Add(new TextBlock { Text = T("{0} lagi", items.Count - count), FontSize = 12, Margin = new Thickness(0, 6, 0, 0), Opacity = 0.7 });
+        if (items.Count > count && !oneLine) panel.Children.Add(new TextBlock { Text = T("{0} lainnya", items.Count - count), FontSize = 12, Margin = new Thickness(0, 6, 0, 0), Opacity = 0.7 });
     }
 }
 
@@ -159,7 +159,7 @@ public sealed class WorldClockWidget : WidgetView
     {
         if (IsSmall)
         {
-            var (name, time, note) = (Bold(16, Cities[0].Name), Digits(46), Dim("", 13));
+            var (name, time, note) = (Bold(16, T(Cities[0].Name)), Digits(46), Dim("", 13));
             time.Margin = new Thickness(-2, 4, 0, 4);
             Children.Add(Stack(name, time, note));
             _rows.Add((Cities[0], time, note));
@@ -170,7 +170,7 @@ public sealed class WorldClockWidget : WidgetView
         {
             RowDefinitions.Add(new());
             var (time, note) = (Digits(21), Dim("", 12.5));
-            var name = Bold(14.5, city.Name);
+            var name = Bold(14.5, T(city.Name));
             name.MaxWidth = 130;
             var row = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(time, Dock.Right);
@@ -251,7 +251,7 @@ public sealed class TimerWidget : WidgetView
         var now = DateTimeOffset.Now;
         var clock = IsPomodoro ? State.Pomodoro.Clock : State.Timer;
         bool running = IsWatch ? State.Stopwatch.IsRunning : clock.IsRunning;
-        _name.Text = IsPomodoro ? State.Pomodoro.Phase switch { PomodoroPhase.Focus => T("Fokus"), PomodoroPhase.ShortBreak => T("Jeda pendek"), _ => T("Jeda panjang") } : IsWatch ? "Stopwatch" : "Timer";
+        _name.Text = IsPomodoro ? State.Pomodoro.Phase switch { PomodoroPhase.Focus => T("Fokus"), PomodoroPhase.ShortBreak => T("Jeda pendek"), _ => T("Jeda panjang") } : IsWatch ? T("Stopwatch") : T("Timer");
         _time.Text = IsWatch ? TimeText.Clock(State.Stopwatch.Elapsed(now)) : TimeText.Countdown(clock.IsActive ? clock.Remaining(now) : clock.Length);
         _time.FontSize = _time.Text.Length > 5 ? 34 : 46;
         _toggle.Content = running ? "\uE769" : "\uE768";

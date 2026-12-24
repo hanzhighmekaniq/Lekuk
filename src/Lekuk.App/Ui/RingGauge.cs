@@ -9,6 +9,8 @@ public sealed class RingGauge : FrameworkElement
     private double _value;
     private Brush _track = Brushes.Gray, _fill = Brushes.White;
 
+    public RingGauge() => this.Drawn();
+
     public void Set(double value, Brush fill, Brush track)
     {
         value = Math.Clamp(value, 0, 1);

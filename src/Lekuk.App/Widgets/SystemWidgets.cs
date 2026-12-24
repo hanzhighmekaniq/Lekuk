@@ -54,6 +54,8 @@ public sealed class PowerChart : FrameworkElement
     private int? _now;
     private DateTime _drawn;
 
+    public PowerChart() => this.Drawn();
+
     public void Set(IReadOnlyList<PowerPoint> points, int? now, Brush line, Brush track, Brush text)
     {
         if (ReferenceEquals(points, _points) && now == _now && line == _line && DateTime.Now - _drawn < TimeSpan.FromMinutes(5)) return;

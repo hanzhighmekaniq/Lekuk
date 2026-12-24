@@ -43,8 +43,17 @@ public static class L
     public static void Use(AppLanguage language, CultureInfo windows, CultureInfo? region = null)
     {
         Current = Resolve(language, windows);
-        Culture = region?.TwoLetterISOLanguageName == Current.Code ? region : CultureInfo.GetCultureInfo(Current.Culture);
+        Culture = Gregorian(region?.TwoLetterISOLanguageName == Current.Code ? region : CultureInfo.GetCultureInfo(Current.Culture));
         _map = Current.Code == "id" ? new Dictionary<string, string>() : Load(Current.Code);
+    }
+
+    /// <summary>Beberapa wilayah, misalnya Arab Saudi, menulis tanggal dalam kalender lain; Lekuk selalu memakai kalender Masehi.</summary>
+    public static CultureInfo Gregorian(CultureInfo culture)
+    {
+        if (culture.DateTimeFormat.Calendar is GregorianCalendar) return culture;
+        var copy = (CultureInfo)culture.Clone();
+        copy.DateTimeFormat.Calendar = copy.OptionalCalendars.OfType<GregorianCalendar>().FirstOrDefault() ?? new GregorianCalendar();
+        return copy;
     }
 
     /// <param name="region">Format wilayah Windows, untuk pilihan otomatis.</param>
@@ -102,6 +111,21 @@ public static class L
         string text = time.ToString(Is24Hour ? $"HH'{dot}'mm" : $"h'{dot}'mm", Culture) + (seconds ? dot + time.ToString("ss", Culture) : "");
         return half && !Is24Hour ? $"{text} {HalfDay(time)}" : text;
     }
+
+    /// <summary>Tanggal menurut urutan bahasanya; pola Indonesia dipakai sebagai kunci terjemahan, misalnya "dddd, d MMMM" menjadi "dddd, MMMM d".</summary>
+    public static string Date(DateTime date, string pattern) =>
+        date.ToString(Current.Code == "en" && DayFirst ? pattern : T(pattern), Culture);
+
+    /// <summary>Hari ditulis sebelum bulannya; di Inggris Amerika sebaliknya.</summary>
+    public static bool DayFirst => Culture.DateTimeFormat.MonthDayPattern.StartsWith('d');
+
+    /// <summary>Nama hari untuk kolom sempit. Singkatan Arab sepanjang nama lengkapnya dan awalannya sama, jadi dipakai satu huruf.</summary>
+    public static string ShortDay(DateTime date) => Current.Code == "ar" ? Culture.DateTimeFormat.ShortestDayNames[(int)date.DayOfWeek]
+        : date.ToString("ddd", Culture) is { Length: > 3 } name ? name[..3] : date.ToString("ddd", Culture);
+
+    /// <summary>Teks tampilan untuk di tengah kalimat, dengan huruf pertama kecil.</summary>
+    public static string Inline(string text) => text.Length < 2 || char.IsUpper(text[1]) ? text : char.ToLower(text[0], Culture) + text[1..];
+    public static string Capital(string text) => text.Length == 0 ? text : char.ToUpper(text[0], Culture) + text[1..];
 
     public static IReadOnlyDictionary<string, string> Load(string code)
     {

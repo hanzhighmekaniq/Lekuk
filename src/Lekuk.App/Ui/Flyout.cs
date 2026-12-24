@@ -35,7 +35,7 @@ public sealed class Flyout
         card.SetResourceReference(Border.BorderBrushProperty, "Track");
         card.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
         card.SetResourceReference(TextBlock.FontFamilyProperty, "TextFont");
-        Card = card;
+        Card = card.Reads();
         _popup = new() { Child = card, PlacementTarget = owner, AllowsTransparency = true, StaysOpen = false, PopupAnimation = PopupAnimation.Fade };
     }
 

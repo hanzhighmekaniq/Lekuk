@@ -62,6 +62,8 @@ public partial class NotchWindow : Window
     {
         _app = app;
         InitializeComponent();
+        // Hanya isinya yang mengikuti arah baca; bentuk dan geraknya selalu simetris.
+        foreach (var part in new FrameworkElement[] { Normal, AlertCard, OpenHud, ClosedHud }) part.Reads();
         OpenContent.Clip = _clip;
         ClosedPart.Clip = _closedClip;
 
@@ -594,9 +596,14 @@ public partial class NotchWindow : Window
         bool files = e.Data.GetDataPresent(DataFormats.FileDrop);
         e.Effects = files ? DragDropEffects.Link : DragDropEffects.None;
         e.Handled = true;
-        if (!files || Controller.IsOpen || !_app.Settings.Current.Pages.Contains(NotchPage.Shelf)) return;
-        Controller.Peek(_time.Elapsed, TimeSpan.FromSeconds(20));
-        ShowPage(NotchPage.Shelf);
+        if (!files || !Controller.IsOpen && !_app.Settings.Current.Pages.Contains(NotchPage.Shelf)) return;
+        if (!Controller.IsOpen)
+        {
+            Controller.Peek(_time.Elapsed, TimeSpan.FromSeconds(20));
+            ShowPage(NotchPage.Shelf);
+        }
+        // DragLeave juga dikirim setiap kali melewati batas elemen di dalam notch, jadi penutupan yang dijadwalkannya dibatalkan di sini.
+        else Controller.PointerEntered(_time.Elapsed);
         ArmDelay();
     }
 

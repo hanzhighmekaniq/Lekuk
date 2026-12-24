@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
+using Lekuk.App.Ui;
 using Lekuk.Core.Daily;
 using Lekuk.Windows;
 
@@ -18,6 +19,7 @@ public partial class PlacePicker : Window
         _source = source;
         ThemeMode = ThemeMode.System;
         InitializeComponent();
+        this.Reads();
         Loaded += (_, _) => Search.Focus();
         Closed += (_, _) => _cancel.Cancel();
         Search.TextChanged += (_, _) => { _wait.Stop(); _wait.Start(); };

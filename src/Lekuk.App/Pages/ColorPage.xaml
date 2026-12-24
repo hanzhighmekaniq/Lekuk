@@ -11,7 +11,7 @@
             </Grid.ColumnDefinitions>
             <Grid Width="288" Height="192">
                 <Border CornerRadius="14" Background="{DynamicResource Soft}" />
-                <Border CornerRadius="14">
+                <Border CornerRadius="14" FlowDirection="LeftToRight">
                     <Border.Background>
                         <!-- Dicerminkan supaya terasa seperti bercermin saat mengarahkan benda. -->
                         <ImageBrush x:Name="Picture" Stretch="UniformToFill">

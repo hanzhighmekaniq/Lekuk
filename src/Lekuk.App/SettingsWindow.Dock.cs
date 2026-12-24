@@ -131,7 +131,7 @@ public partial class SettingsWindow
         Toggle("Sembunyikan saat jendela dimaksimalkan", s.BarHideMaximized, (x, v) => x.BarHideMaximized = v);
 
         Header("Tampilan");
-        Range("Tinggi", 24, 44, 1, " px", s.BarHeight, (x, v) => x.BarHeight = v);
+        Range("Tinggi bar", 24, 44, 1, " px", s.BarHeight, (x, v) => x.BarHeight = v);
         Choice("Warna", [("Sama dengan notch", ""), ("Gelap", "#121215"), ("Terang", "#FAFAFC"), ("Aksen", "aksen"), ("Biru malam", "#16213A"), ("Anggur", "#3A1626")], s.BarColor, (x, v) => x.BarColor = v);
         Choice("Bahan", [("Kaca", DockMaterial.Glass), ("Polos", DockMaterial.Flat)], s.BarMaterial, (x, v) => x.BarMaterial = v);
         Range("Kepekatan warna", 0, 100, 5, "%", s.BarOpacity, (x, v) => x.BarOpacity = v);

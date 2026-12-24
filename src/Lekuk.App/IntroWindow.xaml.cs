@@ -91,8 +91,8 @@ public partial class IntroWindow : Window
         if (_demo is not null) Stage.Children.Remove(_demo);
         _demo = new NotchDemo(_app);
         Stage.Children.Insert(2, _demo);
-        FlowDirection = L.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        Stage.FlowDirection = FlowDirection.LeftToRight;
+        this.Reads();
+        Stage.Drawn();
     }
 
     private void Greet()

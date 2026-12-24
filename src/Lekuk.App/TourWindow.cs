@@ -35,7 +35,7 @@ public sealed class TourWindow : Window
         Resources["KeyboardMode"] = true;
         SetResourceReference(FontFamilyProperty, "TextFont");
         SetResourceReference(ForegroundProperty, "Fg");
-        FlowDirection = L.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        this.Reads();
 
         string search = Keys(HotkeyAction.Search), ask = Keys(HotkeyAction.AskAi), pin = Keys(HotkeyAction.PinNotch);
         _steps =

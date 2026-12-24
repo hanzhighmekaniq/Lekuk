@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Lekuk.Core.Daily;
@@ -7,246 +8,349 @@ public sealed record QuickTask(string Title, DateTime? Start = null, DateTime? D
 public sealed record QuickReminder(string Text, int EveryMinutes, TimeOnly? At);
 public sealed record QuickMoney(decimal Amount, string Category, string Note);
 
-/// <summary>Membaca jadwal dari kalimat biasa, misalnya "rapat besok jam 10 sampai 11".</summary>
-public static partial class QuickText
+/// <summary>Membaca jadwal, pengulangan, dan uang dari kalimat biasa dalam bahasa tampilan atau bahasa Inggris.</summary>
+public static class QuickText
 {
-    private const string DayPart = "pagi|siang|sore|malam|morning|afternoon|evening|night";
-    private const string Units = "menit|mnt|jam|hari|minggu|minutes?|mins?|hours?|days?|weeks?";
+    private static QuickGrammar? _grammar;
 
-    [GeneratedRegex($@"\b(?:(?:dalam|in)\s+)?(?<n>\d{{1,3}})\s*(?<u>{Units})\s+(?:lagi|from now)\b|\bin\s+(?<n>\d{{1,3}})\s*(?<u>{Units})\b", RegexOptions.IgnoreCase)]
-    private static partial Regex Relative();
+    private static QuickGrammar Grammar =>
+        _grammar is { } g && g.Code == Current.Code && g.Culture.Name == Culture.Name ? g : _grammar = new(QuickWords.For(Current.Code), Current.Code, Culture);
 
-    [GeneratedRegex($@"\b(?:(?<w>hari ini|today|besok|tomorrow|lusa|minggu depan|next week|bulan depan|next month)|(?:nanti\s+)?(?<p>{DayPart})\s+ini|nanti\s+(?<p>{DayPart})|(?<p>tonight))\b(?:\s+(?<p>{DayPart})\b)?", RegexOptions.IgnoreCase)]
-    private static partial Regex NearDay();
-
-    [GeneratedRegex($@"\b(?:(?:hari|on|next)\s+)?(?<d>senin|selasa|rabu|kamis|jum'?at|sabtu|minggu|ahad|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b(?:\s+(?:depan|ini)\b)?(?:\s+(?<p>{DayPart})\b)?", RegexOptions.IgnoreCase)]
-    private static partial Regex Weekday();
-
-    [GeneratedRegex(@"\b(?:tgl\.?|tanggal|on)?\s*(?<d>\d{1,2})\s+(?<m>jan|feb|mar|apr|mei|may|jun|jul|agu|ags|aug|sep|okt|oct|nov|des|dec)[a-z]*\.?(?:\s+(?<y>\d{4}))?\b|\b(?<y>\d{4})-(?<m>\d{2})-(?<d>\d{2})\b|\b(?<d>\d{1,2})/(?<m>\d{1,2})(?:/(?<y>\d{2,4}))?\b|\b(?:tgl\.?|tanggal)\s*(?<d>\d{1,2})\b", RegexOptions.IgnoreCase)]
-    private static partial Regex CalendarDate();
-
-    [GeneratedRegex($@"(?:(?<=^|\s)(?<k>jam|pukul|pkl\.?|at|@)\s*)?(?<![\d.,:/-])(?<h>\d{{1,2}})(?:(?<s>[.:])(?<m>\d{{2}}))?(?:\s*(?<a>[ap]m)\b)?(?:\s*(?:-|–|sampai|sd|s/d|hingga|to|until)\s*(?:jam\s*|pukul\s*)?(?<h2>\d{{1,2}})(?:[.:](?<m2>\d{{2}}))?(?:\s*(?<a2>[ap]m)\b)?)?(?:\s+(?<p>{DayPart})\b)?(?![\d,]|[.:/-]\d|\s*(?:rb|ribu|jt|juta|kg|%))", RegexOptions.IgnoreCase)]
-    private static partial Regex Clock();
-
-    [GeneratedRegex(@"\b(?<start>mulai|start(?:ing)?|from|dari)\b|\b(?:sebelum|paling lambat|tenggat|deadline|due|before|by|sampai|hingga)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex Role();
-
-    [GeneratedRegex(@"^(?:pada|di|on|at|,|-|:)\s+|\s+(?:pada|di|on|at|,|-|:)$|\s{2,}", RegexOptions.IgnoreCase)]
-    private static partial Regex Leftover();
+    /// <summary>Kata untuk menulis waktu mulai yang bisa dibaca kembali.</summary>
+    public static string StartWord => Grammar.StartWord;
 
     /// <summary>Tugas yang ditulis di halaman kalender; tanpa tanggal berarti tanggal yang sedang dipilih.</summary>
     public static QuickTask TaskOn(string text, DateTime day, DateTime now)
     {
-        if (day.Date == now.Date || Relative().IsMatch(text) || NearDay().IsMatch(text) || CalendarDate().IsMatch(text) || Weekday().IsMatch(text)) return Task(text, now) is { Start: null, Due: null } plain ? plain with { Due = day.Date, AllDay = true } : Task(text, now);
+        if (day.Date == now.Date || Grammar.HasDate(text)) return Task(text, now) is { Start: null, Due: null } plain ? plain with { Due = day.Date, AllDay = true } : Task(text, now);
         var task = Task(text, day.Date.AddSeconds(-1));
         return task is { Start: null, Due: null } ? task with { Due = day.Date, AllDay = true } : task;
     }
 
-    public static QuickTask Task(string text, DateTime now)
-    {
-        string original = text.Trim(), rest = original;
+    /// <summary>Contoh: "rapat besok jam 10 sampai 11", "bayar pajak 28 des", "angkat jemuran 10 menit lagi".</summary>
+    public static QuickTask Task(string text, DateTime now) => Grammar.Task(text, now);
 
-        if (Relative().Match(rest) is { Success: true } relative)
+    /// <summary>Contoh: "minum obat setiap 2 jam", "jurnal setiap hari 21.00".</summary>
+    /// <returns>Null bila kalimatnya tidak memuat jarak pengulangan.</returns>
+    public static QuickReminder? Reminder(string text) => Grammar.Reminder(text);
+
+    /// <summary>Contoh: "kopi 25rb", "+5jt gaji", "makan siang 32.000 #kantor". Pengeluaran bernilai negatif.</summary>
+    public static QuickMoney? Money(string text) => Grammar.Money(text);
+}
+
+/// <summary>Aturan baca yang disusun dari kata-kata satu bahasa.</summary>
+public sealed class QuickGrammar
+{
+    // Bekas waktu yang sudah dibaca. Kata seperti "pada" atau "sebelum" hanya dibuang bila menempel di sini.
+    private const char Mark = '\u0001';
+    private const string Start = @"(?<!\w)", End = @"(?!\w)", Never = "(?!)";
+
+    private readonly Regex _relative, _near, _calendar, _weekday, _clock, _moment, _lead, _tail, _begin, _daily, _every, _bareHour, _amount, _income;
+    private readonly (string Name, Regex Words)[] _categories;
+    private readonly (Regex Phrase, int Minutes)[] _spans;
+    private readonly (Regex Phrase, int Hour)[] _moments;
+    private readonly bool _monthFirst;
+
+    public string Code { get; }
+    public CultureInfo Culture { get; }
+    public string StartWord { get; }
+
+    public QuickGrammar(QuickWords w, string code, CultureInfo culture)
+    {
+        (Code, Culture, StartWord) = (code, culture, w.StartText);
+        _monthFirst = culture.DateTimeFormat.ShortDatePattern.StartsWith('M');
+
+        string part = $"(?:(?<mo>{Any(w.Morning)})|(?<no>{Any(w.Noon)})|(?<af>{Any(w.Afternoon)})|(?<ni>{Any(w.Night)}))";
+        string link = $@"(?:{Any(w.PartLink)}\s+)?";
+        string after = $@"(?:\s+{link}{part})?";
+        string before = w.PartFirst ? $@"(?:{part}\s+{link})?" : "";
+        string unit = $"(?:(?<um>{Any(w.Minute)})|(?<uh>{Any(w.Hour)})|(?<ud>{Any(w.Day)})|(?<uw>{Any(w.Week)}))";
+        string spans = Any(w.Spans.Keys), length = $@"(?:(?<n>\d{{1,3}})\s*{unit}|(?<sp>{spans}))";
+        string near = $"(?:(?<today>{Any(w.Today)})|(?<tomorrow>{Any(w.Tomorrow)})|(?<later>{Any(w.AfterTomorrow)})|(?<week>{Any(w.NextWeek)})|(?<month>{Any(w.NextMonth)}))";
+        string months = "(?:" + string.Join('|', w.Months.Select((m, i) => $"(?<m{i + 1}>{Longest(m)})")) + ")";
+        string days = "(?:" + string.Join('|', w.Weekdays.Select((d, i) => $"(?<d{i + 1}>{Longest(d)})")) + ")";
+        string dateLink = $@"(?:{Any(w.DateLink)}\s+)?", dateLead = $@"(?:{Any(w.DateLead)}\s+)?";
+        string at = Any(w.At), to = Any(w.To), range = $@"\s*(?:[-–—]|{to})\s*";
+
+        // Regex yang tidak membedakan huruf besar mengikuti budaya saat dibuat, dan huruf i di Turki punya aturannya sendiri.
+        var old = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = culture;
+        try
         {
-            int n = int.Parse(relative.Groups["n"].Value);
-            char unit = char.ToLowerInvariant(relative.Groups["u"].Value[0]);
-            string word = relative.Groups["u"].Value.ToLowerInvariant();
+            _relative = New($@"{Start}(?:{Any(w.In)}\s+)?{length}\s+{Any(w.Later)}{End}|{Start}{Any(w.In)}\s+{length}{End}");
+            _near = New($@"{Start}(?:{before}{near}{after}|{string.Join('|', w.ThisPart.Select(t => t.Replace("{p}", part)).DefaultIfEmpty(Never))}|(?<ni>{Any(w.Tonight)})){End}");
+            _weekday = New($@"{Start}(?:{before}(?:{Any(w.DayLead)}\s+)*(?:(?<eve>{Any(w.Eve)})\s+)?{days}(?:\s+{Any(w.DayTail)})?{after}){End}");
+            _calendar = New(string.Join('|',
+            [
+                $@"{Start}{dateLead}(?<d>\d{{1,2}})(?:st|nd|rd|th|\.)?\s+{dateLink}{months}\.?(?:,?\s+{dateLink}(?<y>\d{{4}}))?{End}",
+                w.MonthFirst ? $@"{Start}{dateLead}{months}\.?\s+(?<d>\d{{1,2}})(?:st|nd|rd|th)?(?:,?\s+(?<y>\d{{4}}))?(?![\w%]|[.:]\d)" : Never,
+                $@"{Start}(?<y>\d{{4}})-(?<b>\d{{1,2}})-(?<d>\d{{1,2}}){End}",
+                @"(?<![\w/])(?<a>\d{1,2})/(?<b>\d{1,2})(?:/(?<y>\d{4}|\d{2}))?(?![\w/])",
+                @"(?<![\w.,])(?<d>\d{1,2})\.(?<b>\d{1,2})\.(?<y>\d{4}|\d{2})(?![\w.])",
+                w.DotDates ? @"(?<![\w.,])(?<d>\d{1,2})\.(?<b>0?[1-9]|1[0-2])\.?(?![\w.,])" : Never,
+                .. w.DayNumber.Select(t => Start + t.Replace("{d}", @"(?<d>\d{1,2})") + End),
+            ]));
+
+            string separator = w.ClockSeparator.Length > 0 ? Any(w.ClockSeparator) : "[.:]";
+            string Hour(string i) => $@"(?<h{i}>\d{{1,2}})(?:(?<s{i}>{separator})(?<t{i}>\d{{2}}))?(?:\s*(?:(?<am{i}>{Any(w.Am)})|(?<pm{i}>{Any(w.Pm)})){End})?(?:\s*(?:(?<mark>{Any(w.ClockMark)})|{Any(w.ClockTail)}){End})?";
+            _clock = New($@"(?:{Start}(?<lead>{Any(w.RangeLead)})\s+)?{(w.PartFirst ? $@"(?:{Start}{part}\s+{link})?" : "")}(?:(?<=^|[\s{Mark}])(?<k>{at})\s*)?(?:(?<ht>{Any(w.HalfTo)})\s+|(?<hp>{Any(w.HalfPast)})\s+)?"
+                + $@"(?<![\d.,:/-]|\p{{L}}){Hour("")}(?:\s+(?<ha>{Any(w.HalfAfter)}){End})?(?:{range}(?:{at}\s*)?{Hour("2")})?(?:\s+{link}{part}{End})?"
+                + $@"(?![\d,]|[.:/-]\d|\s*(?:{Any(w.Thousand)}|{Any(w.Million)}|kg|g|km|m|cm|ml|l|x|%){End})");
+            _moment = New($@"{Start}(?:{at}\s+)?{Any(w.Moments.Keys)}{End}");
+            _moments = [.. w.Moments.Select(x => (New($"{x.Key}$"), x.Value))];
+            _spans = [.. w.Spans.Select(x => (New($"^(?:{x.Key})$"), x.Value))];
+
+            _lead = New($@"{Start}(?:(?<start>{Any(w.From.Concat(w.Begin))})|{Any(w.By)}|{to}|{Any(w.Loose)}|{Any(w.RangeLead)})\s*(?={Mark})");
+            _tail = New($@"(?<={Mark}\s*)(?:(?<start>{Any(w.FromAfter)})|{Any(w.ByAfter)}){End}");
+            _begin = New($@"^\s*{Any(w.Begin)}{End}");
+            _daily = New($@"{Start}(?:{Any(w.Daily)}|{Any(w.Every)}\s+{part}){End}");
+            _every = New($@"{Start}(?:{Any(w.Every)}\s+(?:(?:(?<n>\d{{1,3}})\s*)?{unit}|(?<sp>{spans}))(?:\s+{Any(w.EveryTail)})?|{length}\s+{Any(w.EveryTail)}){End}");
+            _bareHour = New($@"{Mark}\s*(?<h>\d{{1,2}})(?![\w.:,/-])");
+
+            // Rusia dan Polandia memisahkan ribuan dengan spasi.
+            string group = char.IsWhiteSpace(culture.NumberFormat.NumberGroupSeparator.FirstOrDefault()) ? @"[.,'’\s]" : @"[.,'’\u00A0\u202F]";
+            string currency = $@"(?:\p{{Sc}}|r\$|rm|zł|tl|rp\.?|{Any(w.Currency)})";
+            _amount = New($@"(?<![\w.,])(?<sign>[+\-−])?\s*(?:(?<cur>{currency})\s*)?(?<v>\d{{1,3}}(?<g>{group})\d{{3}}(?:\k<g>\d{{3}})*(?:[.,]\d{{1,2}})?(?!\d)|\d+(?:[.,]\d{{1,2}})?(?!\d))"
+                + $@"(?:\s*(?:(?<x3>{Any(w.Thousand)})|(?<x6>{Any(w.Million)})|(?<x9>{Any(w.Billion)})))?(?:\s*(?<cur>{currency}))?{End}");
+            MoneyLink = New($@"{Start}{Any(w.MoneyLink)}\s*(?={Mark})|(?<={Mark}\s*){Any(w.MoneyLink)}{End}");
+            _income = New($@"{Start}{Any(w.Income)}{End}");
+            _categories = [.. w.Categories.Select(c => (c.Key, New($@"{Start}{Any(c.Value)}{End}")))];
+        }
+        finally { CultureInfo.CurrentCulture = old; }
+    }
+
+    private Regex MoneyLink { get; }
+
+    private static Regex New(string pattern) => new(pattern, RegexOptions.IgnoreCase);
+
+    /// <summary>Pilihan terpanjang lebih dulu; daftar kosong menjadi pola yang tidak pernah cocok.</summary>
+    private static string Any(IEnumerable<string> words) => words.OrderByDescending(x => x.Length).ToArray() is { Length: > 0 } all ? "(?:" + string.Join('|', all) + ")" : Never;
+    private static string Longest(string alternatives) => Any(alternatives.Split('|'));
+
+    public bool HasDate(string text) => Prepare(text) is var t && (_relative.IsMatch(t) || _near.IsMatch(t) || _calendar.IsMatch(t) || _weekday.IsMatch(t));
+
+    public QuickTask Task(string text, DateTime now)
+    {
+        string original = Prepare(text).Trim(), rest = original;
+
+        if (_relative.Match(rest) is { Success: true } relative)
+        {
+            int minutes = Minutes(relative);
             rest = Cut(rest, relative);
-            if (word is "hari" or "minggu" || unit is 'd' or 'w')
-                return Finish(null, now.Date.AddDays(n * (word == "minggu" || unit == 'w' ? 7 : 1)), true);
-            var at = now.AddMinutes(word == "jam" || unit == 'h' ? n * 60 : n);
+            if (minutes % 1440 == 0) return Finish(null, now.Date.AddMinutes(minutes), true);
+            var at = now.AddMinutes(minutes);
             return Finish(null, new DateTime(at.Year, at.Month, at.Day, at.Hour, at.Minute, 0), false);
         }
 
         DateTime? date = null;
-        string part = "";
-        if (NearDay().Match(rest) is { Success: true } near)
+        char part = ' ';
+        if (_near.Match(rest) is { Success: true } near)
         {
-            date = near.Groups["w"].Value.ToLowerInvariant() switch
-            {
-                "besok" or "tomorrow" => now.Date.AddDays(1),
-                "lusa" => now.Date.AddDays(2),
-                "minggu depan" or "next week" => now.Date.AddDays(7),
-                "bulan depan" or "next month" => now.Date.AddMonths(1),
-                _ => now.Date,
-            };
-            part = near.Groups["p"].Value;
+            bool Has(string name) => near.Groups[name].Success;
+            date = Has("tomorrow") ? now.Date.AddDays(1) : Has("later") ? now.Date.AddDays(2) : Has("week") ? now.Date.AddDays(7) : Has("month") ? now.Date.AddMonths(1) : now.Date;
+            part = PartOf(near);
             rest = Cut(rest, near);
         }
-        else if (CalendarDate().Match(rest) is { Success: true } calendar && ReadDate(calendar, now) is { } found)
+        else if (_calendar.Matches(rest).Select(m => (Match: m, Date: ReadDate(m, now))).FirstOrDefault(x => x.Date is not null) is { Date: not null } calendar)
         {
-            date = found;
-            rest = Cut(rest, calendar);
+            date = calendar.Date;
+            rest = Cut(rest, calendar.Match);
         }
-        else if (Weekday().Match(rest) is { Success: true } weekday)
+        else if (_weekday.Match(rest) is { Success: true } weekday)
         {
-            int ahead = ((int)DayOf(weekday.Groups["d"].Value) - (int)now.DayOfWeek + 7) % 7;
-            date = now.Date.AddDays(ahead == 0 ? 7 : ahead);
-            part = weekday.Groups["p"].Value;
+            int ahead = (Number(weekday, "d", 7) % 7 - (int)now.DayOfWeek + 7) % 7;
+            part = PartOf(weekday);
+            if (weekday.Groups["eve"].Success) (ahead, part) = ((ahead + 6) % 7, 'n');
+            else if (ahead == 0) ahead = 7;
+            date = now.Date.AddDays(ahead);
             rest = Cut(rest, weekday);
         }
 
-        foreach (Match clock in Clock().Matches(rest))
+        if (FindClock(rest, date, part, now) is { } clock)
         {
-            string h = clock.Groups["h"].Value, minutes = clock.Groups["m"].Value;
-            bool named = clock.Groups["k"].Success, half = clock.Groups["a"].Success || clock.Groups["a2"].Success;
-            string own = clock.Groups["p"].Value;
-            bool written = minutes.Length > 0 && (clock.Groups["s"].Value == ":" || h.Length == 2);
-            if (!named && !half && own.Length == 0 && !written) continue; // "beli 2 buku" bukan jam
-            if (int.Parse(h) > 24 || (minutes.Length > 0 && int.Parse(minutes) > 59)) continue;
-
-            string words = own.Length > 0 ? own : part;
-            string suffix = clock.Groups["a"].Success ? clock.Groups["a"].Value : clock.Groups["a2"].Value;
-            bool vague = words.Length == 0 && suffix.Length == 0 && !(h.Length == 2 && minutes.Length > 0);
-            var begin = At(date ?? now.Date, h, minutes, suffix, words, vague);
-            if (date is null && begin <= now)
-                begin = vague && begin.Hour is > 0 and < 12 && begin.AddHours(12) > now ? begin.AddHours(12) : begin.AddDays(1);
-
-            DateTime? end = null;
-            if (clock.Groups["h2"].Success && int.Parse(clock.Groups["h2"].Value) <= 24)
-            {
-                end = At(begin.Date, clock.Groups["h2"].Value, clock.Groups["m2"].Value, clock.Groups["a2"].Value, words, false);
-                if (end <= begin) end = end.Value.AddHours(12) > begin && end.Value.Hour < 12 ? end.Value.AddHours(12) : end.Value.AddDays(1);
-            }
-            rest = Cut(rest, clock);
-            if (end is not null) return Finish(begin, end, false);
-            return Role().Match(rest) is { Success: true } role && role.Groups["start"].Success ? Finish(begin, null, false) : Finish(null, begin, false);
+            rest = clock.Text;
+            if (clock.End is not null) return Finish(clock.Begin, clock.End, false);
+            string title = Clean(rest, out bool starts);
+            return starts ? Done(title, clock.Begin, null, false) : Done(title, null, clock.Begin, false);
         }
-
-        if (part.Length > 0 && date is not null)
-        {
-            int hour = Meaning(part) switch { 'p' => 8, 's' => 13, 'o' => 16, _ => 19 };
-            return Finish(null, date.Value.AddHours(hour), false);
-        }
+        if (part != ' ' && date is not null) return Finish(null, date.Value.AddHours(HourOf(part)), false);
         return date is null ? new(Capital(original)) : Finish(null, date, true);
 
-        QuickTask Finish(DateTime? start, DateTime? due, bool allDay)
-        {
-            string title = Role().Replace(rest, " ");
-            for (string before = ""; before != title;) { before = title; title = Leftover().Replace(title, " ").Trim(); }
-            return title.Length == 0 ? new(Capital(original)) : new(Capital(title), start, due, allDay);
-        }
+        QuickTask Finish(DateTime? start, DateTime? due, bool allDay) => Done(Clean(rest, out _), start, due, allDay);
+        QuickTask Done(string title, DateTime? start, DateTime? due, bool allDay) => title.Length == 0 ? new(Capital(original)) : new(Capital(title), start, due, allDay);
     }
 
-    [GeneratedRegex(@"\b(?:setiap|tiap|every)\s+(?:hari|day)\b\s*(?:jam|pukul|at)?\s*(?<h>\d{1,2})(?:[.:](?<m>\d{2}))?\s*(?<a>[ap]m)?|\b(?:setiap|tiap|every)\s*(?<n>\d{1,3})?\s*(?<u>menit|mnt|jam|hari|minutes?|mins?|hours?|days?)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex Repeat();
-
-    /// <returns>Null bila kalimatnya tidak memuat jarak pengulangan.</returns>
-    public static QuickReminder? Reminder(string text)
+    public QuickReminder? Reminder(string text)
     {
-        if (Repeat().Match(text) is not { Success: true } match) return null;
-        string title = Leftover().Replace(Cut(text, match), " ").Trim();
-        if (title.Length == 0) return null;
-        title = Capital(title);
-        if (match.Groups["h"].Success)
+        text = Prepare(text);
+        if (_daily.Match(text) is { Success: true } daily)
         {
-            var at = At(DateTime.UnixEpoch, match.Groups["h"].Value, match.Groups["m"].Value, match.Groups["a"].Value, "", false);
-            return int.Parse(match.Groups["h"].Value) > 24 ? null : new(title, 0, TimeOnly.FromDateTime(at));
+            // "setiap hari jumat" berarti sepekan sekali, bukan setiap hari; belum didukung.
+            if (_weekday.Matches(text).Any(d => d.Index + d.Length > daily.Index && d.Index <= daily.Index + daily.Length + 1)) return null;
+            string rest = Cut(text, daily);
+            char part = PartOf(daily);
+            DateTime? at = null;
+            if (FindClock(rest, DateTime.UnixEpoch, part, DateTime.UnixEpoch) is { } clock) (at, rest) = (clock.Begin, clock.Text);
+            else if (_bareHour.Match(rest) is { Success: true } bare && int.Parse(bare.Groups["h"].Value) <= 24)
+                (at, rest) = (At(DateTime.UnixEpoch, int.Parse(bare.Groups["h"].Value), 0, ' ', part, part == ' '), Cut(rest, bare));
+            else if (part != ' ') at = DateTime.UnixEpoch.AddHours(HourOf(part));
+            string title = Capital(Clean(rest, out _));
+            return title.Length == 0 ? null : at is { } time ? new(title, 0, TimeOnly.FromDateTime(time)) : new(title, 1440, null);
         }
-        int n = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value) : 1;
-        string unit = match.Groups["u"].Value.ToLowerInvariant();
-        int minutes = n * (unit is "hari" || unit[0] == 'd' ? 1440 : unit is "jam" || unit[0] == 'h' ? 60 : 1);
-        return minutes is < 1 or > 1440 * 30 ? null : new(title, minutes, null);
+        if (_every.Match(text) is not { Success: true } match) return null;
+        string what = Capital(Clean(Cut(text, match), out _));
+        int minutes = Minutes(match);
+        return what.Length == 0 || minutes is < 1 or > 1440 * 30 ? null : new(what, minutes, null);
     }
 
-    [GeneratedRegex(@"(?<![\w.,])(?<sign>[+-])?\s*(?<rp>rp\.?\s*|\$\s*)?(?<v>\d{1,3}(?:[.,]\d{3})+(?!\d)|\d+(?:[.,]\d{1,2})?)\s*(?<x>rb|ribu|k|jt|juta|miliar|milyar)?(?![\w])", RegexOptions.IgnoreCase)]
-    private static partial Regex Amount();
-
-    [GeneratedRegex(@"(?<=^|\s)#(?<c>[\p{L}\p{N}_-]+)")]
-    private static partial Regex Tag();
-
-    [GeneratedRegex(@"\b(gaji|bonus|honor|upah|terima|diterima|dapat|pemasukan|masuk|jual|salary|income|received|refund|cashback)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex Income();
-
-    private static readonly (string Category, string Words)[] Categories =
-    [
-        ("Gaji", "gaji|bonus|honor|upah|salary"),
-        ("Makan", "makan|minum|kopi|sarapan|jajan|bakso|nasi|ayam|warteg|resto|gofood|grabfood|lunch|dinner|breakfast|coffee|food"),
-        ("Transportasi", "bensin|pertalite|pertamax|ojek|ojol|gojek|grab|taksi|parkir|tol|kereta|krl|mrt|bus|tiket|pesawat|fuel|taxi|train|parking"),
-        ("Tagihan", "listrik|pln|air|pdam|internet|wifi|pulsa|kuota|kos|sewa|kontrakan|bpjs|cicilan|pajak|rent|bill|electricity"),
-        ("Belanja", "belanja|baju|sepatu|shopee|tokopedia|lazada|minimarket|indomaret|alfamart|sabun|groceries|shopping|clothes"),
-        ("Kesehatan", "obat|dokter|apotek|vitamin|klinik|rumah sakit|medicine|doctor"),
-        ("Hiburan", "film|bioskop|game|netflix|spotify|konser|buku|movie|book"),
-    ];
-
-    /// <summary>Contoh: "kopi 25rb", "+5jt gaji", "makan siang 32.000 #kantor". Pengeluaran bernilai negatif.</summary>
-    public static QuickMoney? Money(string text)
+    public QuickMoney? Money(string text)
     {
-        var amounts = Amount().Matches(text).Where(m => Value(m) > 0).ToList();
+        text = Prepare(text).Replace('٫', '.').Replace('٬', ',');
+        var amounts = _amount.Matches(text).Where(m => Value(m) > 0).ToList();
         // "2 kopi 50rb": angka dengan satuan uang lebih meyakinkan daripada jumlah barang.
-        var match = amounts.FirstOrDefault(m => m.Groups["x"].Success || m.Groups["rp"].Success || m.Groups["sign"].Success)
-            ?? amounts.OrderByDescending(Value).FirstOrDefault();
+        var match = amounts.FirstOrDefault(m => new[] { "x3", "x6", "x9", "cur", "sign" }.Any(g => m.Groups[g].Success)) ?? amounts.OrderByDescending(Value).FirstOrDefault();
         if (match is null) return null;
 
-        string rest = text.Remove(match.Index, match.Length).Insert(match.Index, " ");
-        string category = "";
-        if (Tag().Match(rest) is { Success: true } tag)
+        string rest = Cut(text, match), category = "";
+        if (Regex.Match(rest, @"(?<=^|\s)#([\p{L}\p{N}_-]+)") is { Success: true } tag)
         {
-            category = Capital(tag.Groups["c"].Value);
+            category = Capital(tag.Groups[1].Value);
             rest = Cut(rest, tag);
         }
-        string note = Capital(Leftover().Replace(rest, " ").Trim());
-        if (category.Length == 0)
-            category = Categories.FirstOrDefault(c => Regex.IsMatch(rest, $@"\b(?:{c.Words})\b", RegexOptions.IgnoreCase)).Category ?? "Lainnya";
-        string sign = match.Groups["sign"].Value;
-        bool income = sign == "+" || (sign.Length == 0 && Income().IsMatch(rest));
+        string words = rest;
+        if (category.Length == 0) category = _categories.FirstOrDefault(c => c.Words.IsMatch(words)).Name ?? "Lainnya";
+        string sign = match.Groups["sign"].Value, note = Capital(Tidy(MoneyLink.Replace(rest, "")));
+        bool income = sign == "+" || (sign.Length == 0 && _income.IsMatch(rest));
         return new(income ? Value(match) : -Value(match), category, note);
 
         static decimal Value(Match m)
         {
             string v = m.Groups["v"].Value;
-            bool grouped = Regex.IsMatch(v, @"^\d{1,3}(?:[.,]\d{3})+$");
-            if (!decimal.TryParse(grouped ? Regex.Replace(v, "[.,]", "") : v.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out decimal value)) return 0;
-            value *= m.Groups["x"].Value.ToLowerInvariant() switch { "rb" or "ribu" or "k" => 1_000, "jt" or "juta" => 1_000_000, "miliar" or "milyar" => 1_000_000_000, _ => 1 };
+            if (m.Groups["g"].Success)
+            {
+                int cut = v.LastIndexOfAny(['.', ',']); // pecahan setelah pemisah ribuan: "1.250,50"
+                string whole = cut > 0 && v.Length - cut - 1 < 3 ? v[..cut] : v;
+                v = string.Concat(whole.Where(char.IsAsciiDigit)) + (whole.Length < v.Length ? "." + v[(cut + 1)..] : "");
+            }
+            if (!decimal.TryParse(v.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal value)) return 0;
+            value *= m.Groups["x3"].Success ? 1_000 : m.Groups["x6"].Success ? 1_000_000 : m.Groups["x9"].Success ? 1_000_000_000 : 1;
             return value <= 1_000_000_000_000 ? value : 0;
         }
     }
 
-    private static string Capital(string text) => text.Length == 0 ? text : char.ToUpper(text[0], Culture) + text[1..];
-    private static string Cut(string text, Match match) => text.Remove(match.Index, match.Length).Insert(match.Index, " ");
-
-    private static DateTime At(DateTime day, string hour, string minute, string half, string part, bool vague)
+    private (DateTime Begin, DateTime? End, string Text)? FindClock(string rest, DateTime? date, char part, DateTime now)
     {
-        int h = int.Parse(hour), m = minute.Length > 0 ? int.Parse(minute) : 0;
-        char meaning = part.Length > 0 ? Meaning(part) : ' ';
-        if (half.Length > 0) h = h % 12 + (half[0] is 'p' or 'P' ? 12 : 0);
-        else if (meaning == 'm') h = h == 12 ? 24 : h is >= 5 and < 12 ? h + 12 : h;
-        else if ((meaning == 's' && h is >= 1 and <= 4) || (meaning == 'o' && h < 12)) h += 12;
-        else if (vague && h is >= 1 and <= 5) h += 12; // "jam 3" tanpa keterangan hampir selalu berarti sore
-        return day.Date.AddHours(h).AddMinutes(Math.Min(m, 59));
+        foreach (Match clock in _clock.Matches(rest))
+        {
+            bool Has(string name) => clock.Groups[name].Success;
+            int Read(string name) => Has(name) ? int.Parse(clock.Groups[name].Value) : 0;
+            char Half(string i) => Has("am" + i) ? 'a' : Has("pm" + i) ? 'p' : ' ';
+
+            bool ranged = Has("h2") && Read("h2") <= 24 && Read("t2") <= 59, half = Has("ht") || Has("hp") || Has("ha");
+            char own = PartOf(clock), suffix = Half("") != ' ' ? Half("") : Half("2");
+            bool written = Has("t") && (clock.Groups["s"].Value != "." || clock.Groups["h"].Length == 2);
+            if (!Has("k") && !Has("mark") && !half && !(Has("lead") && ranged) && suffix == ' ' && own == ' ' && !written) continue; // "beli 2 buku" bukan jam
+            if (Read("h") > 24 || Read("t") > 59) continue;
+
+            char words = own != ' ' ? own : part;
+            bool vague = words == ' ' && suffix == ' ' && !(clock.Groups["h"].Length == 2 && Has("t"));
+            var begin = At(date ?? now.Date, Read("h"), Read("t"), suffix, words, vague);
+            if (Has("ht")) begin = begin.AddMinutes(-30);
+            else if (half) begin = begin.AddMinutes(30);
+            if (date is null && begin <= now)
+                begin = vague && begin.Hour is > 0 and < 12 && begin.AddHours(12) > now ? begin.AddHours(12) : begin.AddDays(1);
+
+            DateTime? end = null;
+            if (ranged)
+            {
+                end = At(begin.Date, Read("h2"), Read("t2"), Half("2"), words, false);
+                if (end <= begin) end = end.Value.AddHours(12) > begin && end.Value.Hour < 12 ? end.Value.AddHours(12) : end.Value.AddDays(1);
+            }
+            // Kata seperti "de" atau "from" hanya bagian dari jamnya bila yang ditulis rentang.
+            int from = Has("lead") && !ranged ? clock.Groups["lead"].Index + clock.Groups["lead"].Length : clock.Index;
+            return (begin, end, Cut(rest, from, clock.Index + clock.Length - from));
+        }
+        if (_moment.Match(rest) is { Success: true } moment)
+        {
+            var at = (date ?? now.Date).AddHours(_moments.First(m => m.Phrase.IsMatch(moment.Value)).Hour);
+            return (date is null && at <= now ? at.AddDays(1) : at, null, Cut(rest, moment));
+        }
+        return null;
     }
 
-    // p = pagi, s = siang, o = sore, m = malam
-    private static char Meaning(string part) => part.ToLowerInvariant() switch
+    private int Minutes(Match match)
     {
-        "pagi" or "morning" => 'p',
-        "siang" => 's',
-        "sore" or "afternoon" => 'o',
-        _ => 'm',
-    };
+        if (match.Groups["sp"].Success) return _spans.First(s => s.Phrase.IsMatch(match.Groups["sp"].Value)).Minutes;
+        int n = match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value) : 1;
+        return n * (match.Groups["uw"].Success ? 10080 : match.Groups["ud"].Success ? 1440 : match.Groups["uh"].Success ? 60 : 1);
+    }
 
-    private static DayOfWeek DayOf(string name) => name.ToLowerInvariant()[..3] switch
+    /// <summary>Membuang kata yang menempel pada waktu yang sudah dibaca, lalu merapikan sisanya.</summary>
+    private string Clean(string text, out bool starts)
     {
-        "sen" or "mon" => DayOfWeek.Monday,
-        "sel" or "tue" => DayOfWeek.Tuesday,
-        "rab" or "wed" => DayOfWeek.Wednesday,
-        "kam" or "thu" => DayOfWeek.Thursday,
-        "jum" or "fri" => DayOfWeek.Friday,
-        "sab" or "sat" => DayOfWeek.Saturday,
-        _ => DayOfWeek.Sunday,
-    };
+        bool found = _begin.IsMatch(text);
+        if (found) text = _begin.Replace(text, "");
+        for (string before = ""; before != text;)
+        {
+            before = text;
+            text = _tail.Replace(_lead.Replace(text, Note), Note);
+        }
+        starts = found;
+        return Tidy(text);
 
-    private static DateTime? ReadDate(Match match, DateTime now)
+        string Note(Match m)
+        {
+            found |= m.Groups["start"].Success;
+            return "";
+        }
+    }
+
+    private static string Tidy(string text) => Regex.Replace(text.Replace(Mark, ' '), @"\s{2,}", " ").Trim(' ', ',', '-', '–', ':', ';', '،');
+
+    /// <summary>Angka dari aksara lain dibaca sebagai angka biasa; tanda kendali dibuang.</summary>
+    private static string Prepare(string text)
     {
-        int day = int.Parse(match.Groups["d"].Value), month = now.Month, year = now.Year;
-        string name = match.Groups["m"].Value.ToLowerInvariant();
-        if (name.Length > 0 && !int.TryParse(name, out month))
-            month = name switch { "jan" => 1, "feb" => 2, "mar" => 3, "apr" => 4, "mei" or "may" => 5, "jun" => 6, "jul" => 7, "agu" or "ags" or "aug" => 8, "sep" => 9, "okt" or "oct" => 10, "nov" => 11, _ => 12 };
-        if (match.Groups["y"].Success) year = int.Parse(match.Groups["y"].Value) is var y && y < 100 ? 2000 + y : y;
+        var clean = new StringBuilder(text.Length);
+        foreach (char c in text)
+            clean.Append(char.IsControl(c) ? ' ' : c > 127 && char.IsDigit(c) ? (char)('0' + CharUnicodeInfo.GetDecimalDigitValue(c)) : c);
+        return clean.ToString();
+    }
+
+    private string Capital(string text) => text.Length == 0 ? text : char.ToUpper(text[0], Culture) + text[1..];
+    private static string Cut(string text, Match match) => Cut(text, match.Index, match.Length);
+    private static string Cut(string text, int index, int length) => text.Remove(index, length).Insert(index, $" {Mark} ");
+
+    // m = pagi, s = siang, a = sore, n = malam
+    private static char PartOf(Match m) => m.Groups["mo"].Success ? 'm' : m.Groups["no"].Success ? 's' : m.Groups["af"].Success ? 'a' : m.Groups["ni"].Success ? 'n' : ' ';
+    private static int HourOf(char part) => part switch { 'm' => 8, 's' => 13, 'a' => 16, _ => 19 };
+    private static int Number(Match m, string prefix, int count) => Enumerable.Range(1, count).FirstOrDefault(i => m.Groups[prefix + i].Success);
+
+    private static DateTime At(DateTime day, int h, int m, char half, char part, bool vague)
+    {
+        if (half != ' ') h = h % 12 + (half == 'p' ? 12 : 0);
+        else if (part == 'n') h = h == 12 ? 24 : h is >= 5 and < 12 ? h + 12 : h;
+        else if ((part == 's' && h is >= 1 and <= 4) || (part == 'a' && h < 12)) h += 12;
+        else if (vague && h is >= 1 and <= 5) h += 12; // "jam 3" tanpa keterangan hampir selalu berarti sore
+        return day.Date.AddHours(h).AddMinutes(m);
+    }
+
+    private DateTime? ReadDate(Match match, DateTime now)
+    {
+        int Read(string name) => int.Parse(match.Groups[name].Value);
+        int day, month = now.Month, year = now.Year;
+        bool named = Number(match, "m", 12) is > 0 and var number, dated = match.Groups["y"].Success;
+        if (named) (day, month) = (Read("d"), Number(match, "m", 12));
+        else if (match.Groups["a"].Success)
+        {
+            (day, month) = _monthFirst ? (Read("b"), Read("a")) : (Read("a"), Read("b"));
+            if (month > 12 && day <= 12) (day, month) = (month, day);
+        }
+        else (day, month) = (Read("d"), match.Groups["b"].Success ? Read("b") : month);
+        if (dated) year = Read("y") is var y && y < 100 ? 2000 + y : y;
         if (month is < 1 or > 12 || year is < 1 or > 9998 || day < 1 || day > DateTime.DaysInMonth(year, month)) return null;
         var date = new DateTime(year, month, day);
-        if (match.Groups["y"].Success || date >= now.Date) return date;
+        if (dated || date >= now.Date) return date;
         // Tanpa tahun: tanggal yang sudah lewat berarti yang berikutnya.
-        return name.Length > 0 ? date.AddYears(1) : date.AddMonths(1);
+        return named || match.Groups["b"].Success ? date.AddYears(1) : date.AddMonths(1);
     }
 }

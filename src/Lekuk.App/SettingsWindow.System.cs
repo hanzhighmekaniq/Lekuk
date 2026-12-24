@@ -74,7 +74,7 @@ public partial class SettingsWindow
 
     private void BuildHotkeys()
     {
-        Header("Pintasan");
+        Header("Pintasan keyboard");
         Note("Berlaku di semua aplikasi. Klik kombinasinya lalu tekan tombol yang baru, atau Backspace untuk mengosongkan.");
         var keys = _settings.Current.Hotkeys;
         foreach (var key in keys)
@@ -169,7 +169,7 @@ public partial class SettingsWindow
             if (!wanted) _settings.Update(x => x.WindowsNotifications = false);
             else if (!await _app.Notices.EnableAsync())
             {
-                MessageBox.Show(this, T("Windows belum memberi izin. Aktifkan akses notifikasi untuk aplikasi desktop di Pengaturan Windows."), "Lekuk", MessageBoxButton.OK, MessageBoxImage.Information);
+                Direction.Ask(this, T("Windows belum memberi izin. Aktifkan akses notifikasi untuk aplikasi desktop di Pengaturan Windows."), image: MessageBoxImage.Information);
             }
             Build();
         });

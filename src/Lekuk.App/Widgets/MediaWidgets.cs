@@ -24,7 +24,7 @@ public sealed class MusicWidget : WidgetView
     protected override void Build()
     {
         double size = IsSmall ? 62 : 132;
-        var picture = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(12), Background = _cover };
+        var picture = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(12), Background = _cover }.Drawn();
         var empty = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(12), Child = Make.Glyph("\uE8D6", 22) };
         empty.SetResourceReference(Border.BackgroundProperty, "Soft");
         var art = new Grid();
@@ -78,7 +78,7 @@ public sealed class GalleryWidget : WidgetView
     private static readonly string[] Types = [".jpg", ".jpeg", ".png", ".bmp", ".webp", ".heic", ".tif", ".tiff"];
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(30);
 
-    private readonly Border _back = new() { CornerRadius = new CornerRadius(22) }, _front = new() { CornerRadius = new CornerRadius(22) };
+    private readonly Border _back = new Border { CornerRadius = new CornerRadius(22) }.Drawn(), _front = new Border { CornerRadius = new CornerRadius(22) }.Drawn();
     private readonly TextBlock _hint = Hint("");
     private string[]? _files;
     private int _index = -1;

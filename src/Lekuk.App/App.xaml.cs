@@ -54,7 +54,7 @@ public partial class App : Application
         _showWait = ThreadPool.RegisterWaitForSingleObject(_showSignal, (_, _) => Dispatcher.BeginInvoke(Reveal), null, Timeout.Infinite, false);
         string data = Program.CustomFolder ?? AppServices.DefaultFolder;
         new ErrorLog(data).Watch(this, () => { if (!_stopping) Restart(null); });
-        _services = CreateServices(data);
+        _services = CreateServices(data, e.Args is [Program.InLanguage, var code] ? code : null);
         // Pemasangan baru: bahasa dan tampilan dipilih dulu, baru notch-nya muncul.
         if (_services.Settings.IsNew && e.Args is not [Program.StartedByWindows]) ShowIntro(true, () => Begin(e.Args, true));
         else Begin(e.Args, false);
@@ -132,9 +132,16 @@ public partial class App : Application
         Quit();
     }
 
-    public static AppServices CreateServices(string folder)
+    /// <param name="language">Kode bahasa untuk pemasangan baru; pilihan yang sudah tersimpan tidak diubah.</param>
+    public static AppServices CreateServices(string folder, string? language = null)
     {
         var services = new AppServices(folder);
+        if (services.Settings.IsNew)
+            services.Settings.Update(s =>
+            {
+                HomeCountry.Apply(s, Lekuk.Windows.WindowsUser.Country());
+                if (L.All.FirstOrDefault(l => l.Code == language) is { } chosen) s.Language = chosen.Id;
+            });
         L.Use(services.Settings.Current.Language, CultureInfo.CurrentUICulture, CultureInfo.CurrentCulture);
         ApplyClock();
         services.Settings.Changed += ApplyClock; // bahasa baru berlaku setelah Lekuk dimulai ulang, format jam langsung

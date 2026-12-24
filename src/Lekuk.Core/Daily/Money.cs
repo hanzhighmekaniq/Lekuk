@@ -49,8 +49,12 @@ public sealed class MoneyBook(Store store)
     private List<MoneyEntry> Read(string where, params (string, object?)[] values) =>
         store.Read($"SELECT id, at, cents, category, note FROM money {where}", r => new MoneyEntry(r.GetInt64(0), Store.Time(r, 1), r.GetInt64(2) / 100m, r.GetString(3), r.GetString(4)), values);
 
-    public static string Format(decimal amount, string symbol) =>
-        $"{(amount < 0 ? "-" : "")}{symbol}{(symbol.Length > 1 ? " " : "")}{Math.Abs(amount).ToString(amount % 1 == 0 ? "N0" : "N2", Culture)}";
+    /// <summary>"Rp 25.000", "$25", atau "25 zł": letak simbolnya mengikuti kebiasaan bahasanya.</summary>
+    public static string Format(decimal amount, string symbol)
+    {
+        string sign = amount < 0 ? "-" : "", number = Math.Abs(amount).ToString(amount % 1 == 0 ? "N0" : "N2", Culture);
+        return Culture.NumberFormat.CurrencyPositivePattern is 1 or 3 ? $"{sign}{number}\u00A0{symbol}" : $"{sign}{symbol}{(symbol.Length > 1 ? " " : "")}{number}";
+    }
 
     /// <summary>Bentuk pendek untuk ruang sempit: "1,2 jt", "350 rb".</summary>
     public static string Short(decimal amount)

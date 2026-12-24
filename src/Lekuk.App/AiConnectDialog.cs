@@ -28,8 +28,6 @@ public static class AiConnectDialog
             Show(T("Tidak ada yang diubah.") + "\n" + ex.Message, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
-        MessageBoxResult Show(string text, MessageBoxButton buttons, MessageBoxImage image) => owner is null
-            ? MessageBox.Show(text, "Lekuk", buttons, image)
-            : MessageBox.Show(owner, text, "Lekuk", buttons, image);
+        MessageBoxResult Show(string text, MessageBoxButton buttons, MessageBoxImage image) => Ui.Direction.Ask(owner, text, buttons, image);
     }
 }

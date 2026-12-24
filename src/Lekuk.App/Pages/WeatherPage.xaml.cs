@@ -65,7 +65,7 @@ public partial class WeatherPage : PageView
         Days.Children.Clear();
         foreach (var d in r.Days.Where(d => d.Date >= r.LocalNow(now).Date))
         {
-            var cell = Cell(d.Date == r.LocalNow(now).Date ? T("Hari ini") : d.Date.ToString("ddd d", Culture), d.Sky, true, $"{OpenMeteo.Degrees(d.Max, f)}  {OpenMeteo.Degrees(d.Min, f)}", Rain(d.Rain), OpenMeteo.Describe(d.Sky, true));
+            var cell = Cell(d.Date == r.LocalNow(now).Date ? T("Hari ini") : $"{Capital(ShortDay(d.Date))} {d.Date.Day}", d.Sky, true, $"{OpenMeteo.Degrees(d.Max, f)}  {OpenMeteo.Degrees(d.Min, f)}", Rain(d.Rain), OpenMeteo.Describe(d.Sky, true));
             var card = new Border { Child = cell, CornerRadius = new CornerRadius(12), Margin = new Thickness(2, 0, 2, 0) };
             card.SetResourceReference(Border.BackgroundProperty, "Soft");
             Days.Children.Add(card);

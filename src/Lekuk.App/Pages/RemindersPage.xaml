@@ -24,7 +24,7 @@
             <Border Width="150" Height="150" CornerRadius="16" Background="{DynamicResource Soft}" VerticalAlignment="Center">
                 <Grid>
                     <TextBlock Text="&#xEA8F;" Style="{StaticResource Icon}" FontSize="46" Foreground="{DynamicResource AccentText}" />
-                    <Border CornerRadius="16"><Border.Background><ImageBrush x:Name="RingPicture" Stretch="UniformToFill" /></Border.Background></Border>
+                    <Border CornerRadius="16" FlowDirection="LeftToRight"><Border.Background><ImageBrush x:Name="RingPicture" Stretch="UniformToFill" /></Border.Background></Border>
                 </Grid>
             </Border>
             <StackPanel VerticalAlignment="Center" Margin="24,0,0,0">

@@ -13,7 +13,7 @@
             <Grid>
                 <TextBlock x:Name="Icon" Style="{StaticResource Icon}" FontSize="20" Foreground="{DynamicResource Accent}" />
                 <Image x:Name="AppIcon" Width="28" Height="28" />
-                <Border CornerRadius="12"><Border.Background><ImageBrush x:Name="Picture" Stretch="UniformToFill" /></Border.Background></Border>
+                <Border CornerRadius="12" FlowDirection="LeftToRight"><Border.Background><ImageBrush x:Name="Picture" Stretch="UniformToFill" /></Border.Background></Border>
             </Grid>
         </Border>
         <StackPanel Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center">

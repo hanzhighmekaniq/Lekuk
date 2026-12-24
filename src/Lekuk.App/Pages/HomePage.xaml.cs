@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Lekuk.App.Ui;
+using Lekuk.Core;
 
 namespace Lekuk.App.Pages;
 
@@ -29,7 +30,7 @@ public partial class HomePage : PageView
     {
         var now = DateTime.Now;
         Clock.SetClock(now);
-        Date.Text = now.ToString("dddd, d MMMM yyyy", Culture);
+        Date.Text = Capital(L.Date(now, "dddd, d MMMM yyyy"));
     }
 
     private void Build()

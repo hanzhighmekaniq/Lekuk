@@ -46,6 +46,7 @@ public partial class AppPicker : Window
     {
         ThemeMode = ThemeMode.System;
         InitializeComponent();
+        this.Reads();
         Search.TextChanged += (_, _) => Filter();
         List.MouseDoubleClick += (_, _) => Accept();
         AddButton.Click += (_, _) => Accept();

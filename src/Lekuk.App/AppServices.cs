@@ -152,6 +152,15 @@ public sealed class AppServices : IDisposable
 
     public void OpenSettings(string? section = null) => SettingsRequested?.Invoke(section);
 
+    /// <summary>Windows tidak mengizinkan aplikasi biasa memerintah aplikasi yang berjalan sebagai administrator; pengguna diberi tahu alasannya.</summary>
+    public bool Obeyed(bool obeyed)
+    {
+        if (!obeyed) Hud.Show(new("\uE72E", T("Aplikasi ini berjalan sebagai administrator"), Warn: true));
+        return obeyed;
+    }
+
+    public bool CloseWindows(params AppWindow[] windows) => Obeyed(windows.Aggregate(true, (all, w) => AppWindows.Close(w.Handle) && all));
+
     private void Schedule() => _timer.Interval = TimeSpan.FromMilliseconds(1005 - DateTime.Now.Millisecond);
 
     private void OnTick()

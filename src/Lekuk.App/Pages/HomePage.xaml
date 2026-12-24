@@ -26,7 +26,7 @@
             <Border Width="72" Height="72" CornerRadius="12" Background="{DynamicResource Soft}">
                 <Grid>
                     <TextBlock Text="&#xE8D6;" Style="{StaticResource Icon}" FontSize="24" Foreground="{DynamicResource FgFaint}" />
-                    <Border CornerRadius="12"><Border.Background><ImageBrush x:Name="Cover" Stretch="UniformToFill" /></Border.Background></Border>
+                    <Border CornerRadius="12" FlowDirection="LeftToRight"><Border.Background><ImageBrush x:Name="Cover" Stretch="UniformToFill" /></Border.Background></Border>
                 </Grid>
             </Border>
             <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">

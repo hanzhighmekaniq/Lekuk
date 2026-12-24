@@ -16,6 +16,8 @@ public sealed class CassetteView : FrameworkElement
     private string _label = "";
     private bool _spinning;
 
+    public CassetteView() => this.Drawn();
+
     public string Label
     {
         get => _label;

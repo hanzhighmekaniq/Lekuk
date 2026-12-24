@@ -15,8 +15,8 @@ public sealed class WeatherIcon : FrameworkElement
     private Sky _sky;
     private bool _isDay = true;
 
-    public WeatherIcon() { }
-    public WeatherIcon(Sky sky, bool isDay, double size) { Set(sky, isDay); Width = Height = size; }
+    public WeatherIcon() => this.Drawn();
+    public WeatherIcon(Sky sky, bool isDay, double size) : this() { Set(sky, isDay); Width = Height = size; }
 
     public void Set(Sky sky, bool isDay)
     {

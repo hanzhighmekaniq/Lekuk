@@ -17,7 +17,7 @@ public static class Shell
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or FileNotFoundException)
         {
-            MessageBox.Show(T("Tidak bisa membuka {0}.", target) + "\n" + ex.Message, "Lekuk", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Ui.Direction.Ask(null, T("Tidak bisa membuka {0}.", target) + "\n" + ex.Message);
             return false;
         }
     }

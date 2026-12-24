@@ -92,7 +92,7 @@ public sealed class WeatherWidget : WidgetView
             row.Children.Add(range);
             row.Children.Add(rain);
             row.Children.Add(new WeatherIcon(d.Sky, true, 20) { Margin = new Thickness(0, 0, 10, 0) });
-            row.Children.Add(new TextBlock { Text = d.Date.ToString("dddd", Culture), FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = Capital(d.Date.ToString("dddd", Culture)), FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center });
             _days.Children.Add(row);
         }
     }
@@ -309,17 +309,17 @@ public sealed class CalendarWidget : WidgetView
     public override void Refresh()
     {
         var now = DateTime.Now;
-        _head.Text = IsLarge ? T("Hari ini") : now.ToString("ddd, d MMM", Culture);
+        _head.Text = IsLarge ? T("Hari ini") : Capital(Date(now, "ddd, d MMM"));
         AgendaList.Fill(App, _agenda, IsLarge ? 3 : 2, IsLarge, now, ref _agendaBuilt);
         if (IsSmall) return;
         string key = $"{now:yyyyMMdd}|{App.Settings.Current.WeekStart}|{Theme.IsLight}|{Widget.Color}";
         if (key == _monthBuilt) return;
         _monthBuilt = key;
-        _title.Text = now.ToString("MMMM", Culture);
+        _title.Text = Capital(now.ToString("MMMM", Culture));
         _month.Children.Clear();
         var days = MonthGrid.Days(now, App.Settings.Current.WeekStart);
         double size = IsLarge ? 13 : 11;
-        foreach (var day in days.Take(7)) _month.Children.Add(Cell(day.ToString("ddd", Culture) is { Length: > 3 } name ? name[..3] : day.ToString("ddd", Culture), "FgFaint", false, size - 1));
+        foreach (var day in days.Take(7)) _month.Children.Add(Cell(Capital(ShortDay(day)), "FgFaint", false, size - 1));
         foreach (var day in days.Reverse().SkipWhile((d, i) => i < 7 && d.Month != now.Month).Reverse()) _month.Children.Add(Cell($"{day.Day}", day.Month == now.Month ? "Fg" : "FgFaint", day == now.Date, size));
 
         Grid Cell(string text, string color, bool today, double font)

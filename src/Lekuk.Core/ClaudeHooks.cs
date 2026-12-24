@@ -74,18 +74,18 @@ public static class ClaudeHooks
         if (string.IsNullOrWhiteSpace(json)) return [];
         try
         {
-            var root = JsonNode.Parse(json) as JsonObject ?? throw new FormatException("Isi settings.json bukan objek JSON.");
+            var root = JsonNode.Parse(json) as JsonObject ?? throw new FormatException(T("Isi settings.json bukan objek JSON."));
             _ = root.Count; // memaksa pemeriksaan kunci ganda
             if (root["hooks"] is { } hooks)
             {
-                if (hooks is not JsonObject map) throw new FormatException("Bagian hooks tidak dikenali.");
-                if (map.Any(p => p.Value is not JsonArray)) throw new FormatException("Bagian hooks tidak dikenali.");
+                if (hooks is not JsonObject map) throw new FormatException(T("Bagian hooks di settings.json tidak dikenali."));
+                if (map.Any(p => p.Value is not JsonArray)) throw new FormatException(T("Bagian hooks di settings.json tidak dikenali."));
             }
             return root;
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException)
         {
-            throw new FormatException("settings.json tidak bisa dibaca.", ex);
+            throw new FormatException(T("settings.json tidak bisa dibaca."), ex);
         }
     }
 

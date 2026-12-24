@@ -16,6 +16,7 @@ public sealed class IdleEyes : FrameworkElement
 
     public IdleEyes()
     {
+        this.Drawn();
         (Width, Height) = (34, 16);
         _next.Tick += (_, _) => Move();
         IsVisibleChanged += (_, _) => Run();

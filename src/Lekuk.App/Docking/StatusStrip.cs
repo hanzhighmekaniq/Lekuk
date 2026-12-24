@@ -261,7 +261,7 @@ public sealed class StatusStrip : StackPanel
         {
             var (now, s) = (DateTime.Now, _app.Settings.Current);
             string time = L.Clock(now, s.BarSeconds);
-            Text(label, s.BarDate ? now.ToString("ddd d MMM", L.Culture) + "  " + time : time);
+            Text(label, s.BarDate ? L.Capital(L.Date(now, "ddd d MMM")) + "  " + time : time);
             string tip = now.ToString("D", L.Culture);
             if (!Equals(button.ToolTip, tip)) button.ToolTip = tip;
         });
@@ -310,9 +310,6 @@ public sealed class StatusStrip : StackPanel
         return button;
     }
 
-    /// <summary>Windows tidak mengizinkan aplikasi biasa memerintah aplikasi yang berjalan sebagai administrator.</summary>
-    private void Check(bool obeyed) { if (!obeyed) _app.Hud.Show(new("\uE72E", T("Aplikasi ini berjalan sebagai administrator"), Warn: true)); }
-
     private void Fill(Flyout menu, nint window, MenuEntry parent, int position)
     {
         menu.Items.Clear();
@@ -321,7 +318,7 @@ public sealed class StatusStrip : StackPanel
         {
             if (entry.IsSeparator) { menu.Line(); continue; }
             var row = entry.Submenu != 0 ? menu.Item("\uE76C", entry.Text, () => Fill(menu, window, entry, i), true)
-                : menu.Item(entry.IsChecked ? "\uE73E" : "", entry.Text, () => { AppWindows.Activate(window); Check(AppMenus.Run(window, entry.Command)); });
+                : menu.Item(entry.IsChecked ? "\uE73E" : "", entry.Text, () => { AppWindows.Activate(window); _app.Obeyed(AppMenus.Run(window, entry.Command)); });
             row.IsEnabled = entry.IsEnabled;
             if (entry.Shortcut.Length > 0) menu.Hint(row, entry.Shortcut);
         }
@@ -355,7 +352,7 @@ public sealed class StatusStrip : StackPanel
             foreach (var w in running.Windows.Take(8)) menu.Item(w.Handle == active ? "\uE73E" : "", w.Title, () => AppWindows.Activate(w.Handle));
         }
         menu.Line();
-        menu.Item("\uE8BB", T("Tutup jendela"), () => Check(AppWindows.Close(active)));
+        menu.Item("\uE8BB", T("Tutup jendela"), () => _app.Obeyed(AppWindows.Close(active)));
         menu.OpenBeside(area, _above);
     }
 }

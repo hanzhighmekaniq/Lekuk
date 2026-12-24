@@ -221,6 +221,7 @@ public sealed class ControlPage : PageView
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
 
         var more = Make.IconButton("\uE76C", T("Pengaturan {0}", label), () => Shell.Open(settings));
+        Direction.Turn(more);
         (more.HorizontalAlignment, more.FontSize, more.Margin) = (HorizontalAlignment.Right, 11, new Thickness(0, 0, 4, 0));
         _updates.Add(() =>
         {
@@ -268,7 +269,7 @@ public sealed class ControlPage : PageView
     {
         var brush = new ImageBrush { Stretch = Stretch.UniformToFill };
         double side = Unit.H - 20;
-        var cover = new Border { Width = side, Height = side, CornerRadius = new CornerRadius(8), Background = brush, Margin = new Thickness(10, 0, 0, 0) };
+        var cover = new Border { Width = side, Height = side, CornerRadius = new CornerRadius(8), Background = brush, Margin = new Thickness(10, 0, 0, 0) }.Drawn();
         var glyph = Make.Glyph("\uE8D6", 19);
         glyph.Margin = new Thickness(16, 0, 2, 0);
         var title = Make.Text("", null, 13.5);
@@ -317,6 +318,7 @@ public sealed class ControlPage : PageView
         _power.Children.Clear();
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         var back = Make.IconButton("\uE72B", T("Kembali"), () => ShowPower(false));
+        Direction.Turn(back);
         back.Margin = new Thickness(-8, 0, 4, 0);
         head.Children.Add(back);
         head.Children.Add(Make.Text(T("Daya"), "Strong"));
@@ -344,7 +346,7 @@ public sealed class ControlPage : PageView
                     armed = Environment.TickCount64;
                     button.Background = Theme.DeepRed;
                     button.Foreground = Brushes.White;
-                    AutomationProperties.SetName(button, T("Klik lagi untuk {0}", label.ToLower(Culture)));
+                    AutomationProperties.SetName(button, T("Klik lagi untuk {0}", Inline(label)));
                     _armed.Stop();
                     _armed.Start();
                     return;

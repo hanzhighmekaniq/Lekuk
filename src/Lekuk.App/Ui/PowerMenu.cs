@@ -42,7 +42,7 @@ public static class PowerMenu
             {
                 armed.Stop();
                 if (on) armed.Start();
-                menu.Rename(row, on ? T("Klik lagi untuk {0}", label.ToLower(L.Culture)) : label);
+                menu.Rename(row, on ? T("Klik lagi untuk {0}", L.Inline(label)) : label);
                 if (on) row.Background = Theme.DeepRed; else row.Background = Brushes.Transparent;
                 if (on) row.Foreground = Brushes.White; else row.ClearValue(Control.ForegroundProperty);
             }

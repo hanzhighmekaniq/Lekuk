@@ -94,10 +94,10 @@ public sealed class DockMenus(AppServices app, DockHost host)
             menu.Item(DockText.Icon(DockKind.Group), T("Masukkan ke grup"), () => Groups(menu, pin), true);
         }
         else menu.Item("\uE718", T("Sematkan di Dock"), () => host.Actions.Pin(tile.Running!.App));
-        if (windows.Length > 0) menu.Item("\uE8BB", windows.Length > 1 ? T("Tutup semua jendela") : T("Tutup jendela"), () => { foreach (var w in windows) AppWindows.Close(w.Handle); });
+        if (windows.Length > 0) menu.Item("\uE8BB", windows.Length > 1 ? T("Tutup semua jendela") : T("Tutup jendela"), () => app.CloseWindows(windows));
     }
 
-    private static Grid WindowRow(Flyout menu, AppWindow window)
+    private Grid WindowRow(Flyout menu, AppWindow window)
     {
         var row = new Grid();
         var line = new DockPanel { Height = 32 };
@@ -108,7 +108,7 @@ public sealed class DockMenus(AppServices app, DockHost host)
         var open = Make.Clickable(line, () => { menu.Close(); AppWindows.Activate(window.Handle); }, "RowButton");
         open.Padding = new Thickness(4, 0, 4, 0);
         AutomationProperties.SetName(open, window.Title);
-        var close = Make.IconButton("\uE8BB", T("Tutup jendela ini"), () => { AppWindows.Close(window.Handle); row.Visibility = Visibility.Collapsed; }, true);
+        var close = Make.IconButton("\uE8BB", T("Tutup jendela ini"), () => { if (app.CloseWindows(window)) row.Visibility = Visibility.Collapsed; }, true);
         (close.HorizontalAlignment, close.Margin) = (HorizontalAlignment.Right, new Thickness(0, 0, 4, 0));
         row.Children.Add(open);
         row.Children.Add(close);
@@ -277,6 +277,6 @@ public sealed class DockMenus(AppServices app, DockHost host)
         { TotalMinutes: < 60 } gap => T("{0} mnt", (int)gap.TotalMinutes),
         { TotalHours: < 24 } gap => T("{0} jam", (int)gap.TotalHours),
         { TotalDays: < 7 } gap => T("{0} hari", (int)gap.TotalDays),
-        _ => at.ToString("d MMM", L.Culture),
+        _ => L.Date(at, "d MMM"),
     };
 }

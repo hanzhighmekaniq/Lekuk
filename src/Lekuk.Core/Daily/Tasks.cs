@@ -123,22 +123,24 @@ public static class TaskText
     public static string Clock(DateTime time) => L.Clock(time);
     private static string Typed(DateTime time) => L.TypedClock(TimeOnly.FromDateTime(time));
 
-    public static string Day(DateTime date, DateTime now) => (date.Date - now.Date).Days switch
+    public static string Day(DateTime date, DateTime now) => Capital(DayInline(date, now));
+
+    /// <summary>Untuk di tengah kalimat: "besok", tetapi nama hari mengikuti aturan bahasanya.</summary>
+    public static string DayInline(DateTime date, DateTime now) => (date.Date - now.Date).Days switch
     {
-        0 => T("Hari ini"),
-        1 => T("Besok"),
-        -1 => T("Kemarin"),
-        _ => date.ToString(date.Year == now.Year ? "ddd, d MMM" : "ddd, d MMM yyyy", Culture),
+        0 => Inline(T("Hari ini")),
+        1 => Inline(T("Besok")),
+        -1 => Inline(T("Kemarin")),
+        _ => Date(date, date.Year == now.Year ? "ddd, d MMM" : "ddd, d MMM yyyy"),
     };
 
     /// <summary>Bentuk yang bisa diketik ulang, untuk mengubah tugas.</summary>
     public static string Editable(TaskItem t)
     {
         if (t.When is not { } first) return t.Title;
-        // Nama bulan hanya dikenali dalam bahasa Indonesia dan Inggris.
-        string text = $"{t.Title} {first.ToString(Current.Code is "id" or "en" ? "d MMM yyyy" : "yyyy-MM-dd", Culture)}";
+        string text = $"{t.Title} {Date(first, "d MMM yyyy")}";
         if (t.AllDay) return text;
         if (t.Start is not null && t.Due is { } end) return $"{text} {Typed(first)}-{Typed(end)}";
-        return $"{text} {(t.Start is not null ? (Current.Code == "id" ? "mulai" : "from") + " " : "")}{Typed(first)}";
+        return $"{text} {(t.Start is not null ? QuickText.StartWord + " " : "")}{Typed(first)}";
     }
 }

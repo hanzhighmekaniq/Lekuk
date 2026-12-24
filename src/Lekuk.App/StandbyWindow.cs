@@ -119,7 +119,7 @@ public sealed class StandbyWindow : Window
         _sky.VerticalAlignment = VerticalAlignment.Center;
         _weatherPart = Part(_sky, Stack(_degrees), Stack(_condition, _place));
         _prayerPart = Part(Stack(_prayerTime), Stack(_prayer, _prayerLeft));
-        _musicPart = Part(new Border { Width = 76, Height = 76, CornerRadius = new CornerRadius(14), Background = _cover }, Stack(_track, _artist));
+        _musicPart = Part(new Border { Width = 76, Height = 76, CornerRadius = new CornerRadius(14), Background = _cover }.Drawn(), Stack(_track, _artist));
         if (main) Compose();
         Refresh();
     }
@@ -136,6 +136,7 @@ public sealed class StandbyWindow : Window
         _content.Children.Add(clock);
         _content.Children.Add(bottom);
         (_content.Width, _content.Height) = (1600, 900);
+        _content.Reads();
         // Ukurannya mengikuti layar, dari laptop kecil sampai monitor besar.
         var view = new Viewbox { Child = _content, Stretch = Stretch.Uniform };
         Content = view;
@@ -147,7 +148,7 @@ public sealed class StandbyWindow : Window
         var s = _app.Settings.Current;
         var now = DateTime.Now;
         _clock.SetClock(now);
-        _date.Text = now.ToString("dddd, d MMMM yyyy", Culture);
+        _date.Text = Capital(Date(now, "dddd, d MMMM yyyy"));
 
         var weather = s.StandbyWeather ? _app.Weather.Report : null;
         if (s.StandbyWeather) _app.Weather.Ensure();

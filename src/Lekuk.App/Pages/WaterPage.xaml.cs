@@ -62,8 +62,8 @@ public partial class WaterPage : PageView
         if (!ring) for (int i = 0; i < count; i++) Glasses.Children.Add(Glass(i < full, s.WaterGlass));
 
         var days = App.Water.Week;
-        Chart.Child = Charts.Columns([.. days.Select((d, i) => new Column(i == days.Count - 1 ? T("Hari ini") : d.Day.ToString("ddd", Culture), d.Ml,
-            $"{d.Day.ToString("dddd, d MMM", Culture)}: {WaterBook.Volume(d.Ml)}"))], s.WaterGoal, WaterBook.Volume(s.WaterGoal), 74);
+        Chart.Child = Charts.Columns([.. days.Select((d, i) => new Column(i == days.Count - 1 ? T("Hari ini") : Capital(ShortDay(d.Day)), d.Ml,
+            $"{Capital(Date(d.Day, "dddd, d MMM"))}: {WaterBook.Volume(d.Ml)}"))], s.WaterGoal, WaterBook.Volume(s.WaterGoal), 74);
     }
 
     private Button Glass(bool full, int ml)

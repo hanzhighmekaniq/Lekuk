@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using Lekuk.App.Ui;
 using Lekuk.Core;
 using Lekuk.Core.Desk;
 using Microsoft.Win32;
@@ -18,7 +19,7 @@ public partial class SettingsWindow
         Header("Wallpaper");
         const int width = 560, height = 350;
         var picture = new ImageBrush { Stretch = Stretch.UniformToFill };
-        var stage = new Border { Width = width * 0.75, Height = height * 0.75, CornerRadius = new CornerRadius(12), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 10), Background = picture };
+        var stage = new Border { Width = width * 0.75, Height = height * 0.75, CornerRadius = new CornerRadius(12), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 10), Background = picture }.Drawn();
         var missing = new TextBlock { Text = "", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.72, TextWrapping = TextWrapping.Wrap, MaxWidth = 300, TextAlignment = TextAlignment.Center };
         var frame = new Grid { Width = stage.Width, HorizontalAlignment = HorizontalAlignment.Left };
         frame.Children.Add(new Border { CornerRadius = new CornerRadius(12), Margin = stage.Margin, Background = (Brush)FindResource("SubtleFillColorSecondaryBrush") });
@@ -186,7 +187,7 @@ public partial class SettingsWindow
         Toggle("Hitung mundur 3 detik sebelum mulai", s.PrompterCountdown, (x, v) => x.PrompterCountdown = v);
         Entry("Judul saat naskah kosong", T("Prompter"), s.PrompterTitle, (x, v) => x.PrompterTitle = v, _ => true);
         Entry("Petunjuk saat naskah kosong", T("Kosongkan untuk memakai bawaan"), s.PrompterHint, (x, v) => x.PrompterHint = v, _ => true);
-        Note("Selama naskah berjalan, peringatan hanya dicatat dan tidak dimunculkan. Mulai dan jeda bisa diberi pintasan di bagian Pintasan.");
+        Note("Selama naskah berjalan, peringatan hanya dicatat dan tidak dimunculkan. Mulai dan jeda bisa diberi pintasan di bagian Pintasan keyboard.");
 
         Header("Pratinjau berkas");
         Toggle("Tekan Spasi di File Explorer atau desktop", s.SpacePreview, (x, v) => x.SpacePreview = v);

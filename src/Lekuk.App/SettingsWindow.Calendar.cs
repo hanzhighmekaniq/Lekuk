@@ -2,7 +2,9 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Shapes;
+using Lekuk.Core;
 using Lekuk.Core.Daily;
+using Lekuk.Windows;
 using Microsoft.Win32;
 
 namespace Lekuk.App;
@@ -48,7 +50,8 @@ public partial class SettingsWindow
             if (dialog.ShowDialog(this) != true) return;
             if (_app.Calendar.Import(dialog.FileName) is { } error) result.Text = error; else Build();
         });
-        Action("Hari libur Indonesia, dari Google", "Tambah", () => Subscribe(CalendarService.IndonesianHolidays, T("Hari libur Indonesia")));
+        string country = WindowsUser.Country(), name = HomeCountry.Name(country);
+        if (HomeCountry.Holidays(country) is { } holidays) Action(T("Hari libur {0}, dari Google", name), "Tambah", () => Subscribe(holidays, T("Hari libur {0}", name)));
 
         Header("Google Calendar dan Outlook");
         Note("Google: buka calendar.google.com, Setelan, pilih kalendernya, lalu salin \"Alamat rahasia dalam format iCal\".");

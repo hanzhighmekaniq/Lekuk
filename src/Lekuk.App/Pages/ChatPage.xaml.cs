@@ -33,7 +33,7 @@ public partial class ChatPage : PageView
         App.Chat.Changed += Invalidate;
         App.Chat.Grew += OnGrew;
         App.Shelf.History.Changed += () => { if (!HasTalk) Invalidate(); };
-        foreach (string idea in new[] { "Ringkas", "Jelaskan", "Perbaiki tulisannya", "Terjemahkan ke bahasa Inggris" })
+        foreach (string idea in new[] { "Buat ringkasan", "Jelaskan", "Perbaiki tulisannya", "Terjemahkan ke bahasa Inggris" })
         {
             var button = Make.Button(T(idea), () => UseClip(T(idea)));
             button.Margin = new Thickness(0, 0, 8, 6);

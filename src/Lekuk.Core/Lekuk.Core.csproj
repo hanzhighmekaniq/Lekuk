@@ -8,7 +8,7 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Bahasa\*.json" LogicalName="Lekuk.Core.Bahasa.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Bahasa\*.json" LogicalName="Lekuk.Core.Bahasa.%(Filename)%(Extension)" WithCulture="false" />
     <Using Static="true" Include="Lekuk.Core.L" />
   </ItemGroup>
 </Project>

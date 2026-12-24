@@ -49,7 +49,7 @@ public sealed class AppSettings
     public static readonly string[] CardColors = ["", "#FFD666", "#FFB37A", "#FF9BAE", "#D3A6FF", "#8FC4FF", "#8FE0B0"];
     public const int MaxWidgets = 24;
 
-    public AppLanguage Language { get; set; } = AppLanguage.Indonesian;
+    public AppLanguage Language { get; set; } = AppLanguage.Windows;
     public ClockStyle Clock { get; set; } = ClockStyle.Auto;
 
     public NotchTheme Theme { get; set; } = NotchTheme.Dark;

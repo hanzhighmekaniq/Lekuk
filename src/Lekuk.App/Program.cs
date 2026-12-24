@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using Lekuk.Core;
 using Lekuk.Windows;
 
 namespace Lekuk.App;
@@ -23,6 +25,9 @@ public static class Program
     /// <summary>Diikuti nomor proses lama yang ditunggu sampai selesai, dan bagian pengaturan yang dibuka lagi.</summary>
     public const string Restarted = "--lanjut";
 
+    /// <summary>Diikuti kode bahasa yang dipilih di pemasang.</summary>
+    public const string InLanguage = "--bahasa";
+
     /// <summary>LEKUK_DATA memindahkan folder data, misalnya untuk pengujian, dan membuat instance terpisah.</summary>
     public static string? CustomFolder { get; } = Environment.GetEnvironmentVariable("LEKUK_DATA") is { Length: > 0 } folder
         && Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) is var full && !full.Equals(DefaultFolder, StringComparison.OrdinalIgnoreCase) ? full : null;
@@ -35,6 +40,8 @@ public static class Program
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static int Run()
     {
+        // Tanggal yang ditulis tanpa budaya, misalnya kunci di basis data, harus selalu tanggal Masehi.
+        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = L.Gregorian(CultureInfo.CurrentCulture);
         var app = new App();
         app.InitializeComponent();
         return app.Run();

@@ -18,7 +18,7 @@ public static class AiText
     {
         AiState.Working when IsQuiet(s, now) => T("Tidak ada kabar lebih dari 30 menit"),
         AiState.Working => s.Tool is null ? T("Berpikir") : ToolLabel(s.Tool),
-        AiState.NeedsPermission => s.Tool is null ? T("Perlu izin") : T("Perlu izin: {0}", ToolLabel(s.Tool).ToLowerInvariant()),
+        AiState.NeedsPermission => s.Tool is null ? T("Perlu izin") : T("Perlu izin: {0}", Inline(ToolLabel(s.Tool))),
         AiState.NeedsReply => T("Menunggu balasan Anda"),
         AiState.Done when s.BackgroundTasks > 0 => T("Selesai, {0} tugas latar berjalan", s.BackgroundTasks),
         AiState.Failed => ErrorLabel(s.Error),

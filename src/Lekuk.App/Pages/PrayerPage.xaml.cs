@@ -102,10 +102,10 @@ public partial class PrayerPage : PageView
         PrayerMethod.Kemenag => T("Kemenag RI"),
         PrayerMethod.Jakim => "JAKIM Malaysia",
         PrayerMethod.Muis => T("MUIS Singapura"),
-        PrayerMethod.MuslimWorldLeague => "Muslim World League",
+        PrayerMethod.MuslimWorldLeague => T("Muslim World League"),
         PrayerMethod.Egypt => T("Otoritas Survei Mesir"),
         PrayerMethod.Karachi => T("Universitas Karachi"),
-        PrayerMethod.UmmAlQura => "Umm al-Qura",
+        PrayerMethod.UmmAlQura => T("Umm al-Qura"),
         PrayerMethod.NorthAmerica => "ISNA",
         _ => T("Diyanet Turki"),
     };

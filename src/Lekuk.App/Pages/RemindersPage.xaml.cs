@@ -71,7 +71,7 @@ public partial class RemindersPage : PageView
         var next = item.Next();
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 6) };
         text.Children.Add(new TextBlock { Text = item.Text, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(Make.Text(item.Enabled ? T("{0}, berikutnya {1}", ReminderBook.Interval(item), next.Date == DateTime.Today ? TaskText.Clock(next) : $"{TaskText.Day(next, DateTime.Now).ToLower(Culture)} {TaskText.Clock(next)}")
+        text.Children.Add(Make.Text(item.Enabled ? T("{0}, berikutnya {1}", ReminderBook.Interval(item), next.Date == DateTime.Today ? TaskText.Clock(next) : $"{TaskText.DayInline(next, DateTime.Now)} {TaskText.Clock(next)}")
             : T("{0}, mati", ReminderBook.Interval(item)), "Dim", 12.5));
         if (!item.Enabled) text.Opacity = 0.6;
         var main = new DockPanel();

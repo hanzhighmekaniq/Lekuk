@@ -22,7 +22,7 @@ public partial class SettingsWindow : Window
         "Umum",
         "Tampilan", "Bilah tertutup", "Halaman", "Beranda", "Interaksi",
         "Dock", "Bar atas", "Menu Mulai", "Stage Manager", "Widget", "Wallpaper", "Layar siaga",
-        "Pusat Kontrol", "Indikator", "Pintasan", "Tangkapan dan pencarian", "Notifikasi", "Peringatan",
+        "Pusat Kontrol", "Indikator", "Pintasan keyboard", "Tangkapan dan pencarian", "Notifikasi", "Peringatan",
         "Waktu", "Harian", "Kalender", "Ibadah", "Lokasi dan cuaca",
         "Rak dan clipboard", "Musik dan lirik", "Alat", "Tanya AI", "AI coding", "Tentang",
     ];
@@ -46,6 +46,7 @@ public partial class SettingsWindow : Window
         _settings = app.Settings;
         ThemeMode = ThemeMode.System;
         InitializeComponent();
+        this.Reads();
 
         Action[] build =
         [
@@ -314,7 +315,7 @@ public partial class SettingsWindow : Window
     {
         var s = _settings.Current;
         Header("Beranda");
-        Choice("Lebar", [("Biasa", false), ("Melebar", true)], s.HomeWide, (x, v) => x.HomeWide = v);
+        Choice("Lebar halaman", [("Biasa", false), ("Melebar", true)], s.HomeWide, (x, v) => x.HomeWide = v);
         Note("Mode melebar menambahkan teks yang terakhir disalin dan baris pintasan di bawah jam.");
         Header("Pintasan");
         ItemList(x => x.Shortcuts, x => T(x.Name), (x, v) => x.Shortcuts = v);

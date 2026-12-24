@@ -47,7 +47,7 @@ public sealed class TaskService(SettingsService settings, AlertService alerts, S
     {
         string schedule = TaskText.Schedule(task, now);
         bool starting = task.Start is { } start && (task.Due is null || Math.Abs((now - start).TotalMinutes) < Math.Abs((now - task.Due.Value).TotalMinutes));
-        string body = task.AllDay ? T("Jadwalnya {0}", schedule.ToLower(Culture)) : starting ? T("Mulai sekarang. {0}", schedule) : T("Tenggatnya {0}", schedule);
+        string body = task.AllDay ? T("Jadwalnya {0}", TaskText.DayInline(task.When ?? now, now)) : starting ? T("Mulai sekarang. {0}", schedule) : T("Tenggatnya {0}", schedule);
         return new(task.Title, body, "\uE9D5")
         {
             Persistent = true,

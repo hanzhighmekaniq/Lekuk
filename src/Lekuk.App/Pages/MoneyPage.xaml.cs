@@ -17,6 +17,7 @@ public partial class MoneyPage : PageView
     public MoneyPage(AppServices app) : base(app)
     {
         InitializeComponent();
+        Direction.Turn(Before, After);
         Before.Click += (_, _) => { _month = _month.AddMonths(-1); Build(); };
         After.Click += (_, _) => { _month = _month.AddMonths(1); Build(); };
         Export.Click += (_, _) => Save();
@@ -48,7 +49,7 @@ public partial class MoneyPage : PageView
     {
         _stale = false;
         var month = App.Money.Book.Month(_month);
-        MonthName.Text = _month.ToString("MMMM yyyy", Culture);
+        MonthName.Text = Capital(Date(_month, "MMMM yyyy"));
         After.IsEnabled = new DateTime(_month.Year, _month.Month, 1) < new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         Totals.Children.Clear();
         foreach (var (label, value) in new[] { (T("Masuk"), month.In), (T("Keluar"), month.Out), (T("Selisih"), month.Balance) })
@@ -74,9 +75,9 @@ public partial class MoneyPage : PageView
     {
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 0, 4) };
         text.Children.Add(new TextBlock { Text = entry.Note.Length > 0 ? entry.Note : T(entry.Category), FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
-        text.Children.Add(Make.Text($"{T(entry.Category)}, {TaskText.Day(entry.At, DateTime.Now).ToLower(Culture)}", "Dim", 12));
+        text.Children.Add(Make.Text($"{T(entry.Category)}, {TaskText.DayInline(entry.At, DateTime.Now)}", "Dim", 12));
         var amount = new TextBlock { Text = (entry.Amount > 0 ? "+" : "") + MoneyBook.Format(entry.Amount, Currency), FontSize = 14, FontWeight = entry.Amount > 0 ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
-        var delete = Make.IconButton("\uE74D", T("Hapus catatan"), () =>
+        var delete = Make.IconButton("\uE74D", T("Hapus transaksi"), () =>
         {
             App.Money.Change(b => b.Delete(entry.Id));
             Undo.Show(T("Dihapus: {0}", entry.Note.Length > 0 ? entry.Note : T(entry.Category)), () => App.Money.Change(b => b.Restore(entry)));
@@ -94,6 +95,6 @@ public partial class MoneyPage : PageView
         var dialog = new SaveFileDialog { FileName = T("Keuangan Lekuk") + ".csv", Filter = "CSV|*.csv" };
         if (dialog.ShowDialog() != true) return;
         try { File.WriteAllText(dialog.FileName, App.Money.Book.Csv(), new UTF8Encoding(true)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(T("Berkas tidak bisa disimpan.") + "\n" + ex.Message, "Lekuk"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Direction.Ask(null, T("Berkas tidak bisa disimpan.") + "\n" + ex.Message); }
     }
 }

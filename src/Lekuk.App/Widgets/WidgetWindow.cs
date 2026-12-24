@@ -184,6 +184,7 @@ public sealed class WidgetCard : Border
     {
         _app = app;
         CornerRadius = new CornerRadius(22);
+        this.Reads();
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Lekuk;component/Ui/Implicit.xaml", UriKind.Relative) });
         SetResourceReference(TextBlock.ForegroundProperty, "Fg");
         SetResourceReference(TextBlock.FontFamilyProperty, "TextFont");

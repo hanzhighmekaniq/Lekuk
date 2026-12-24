@@ -17,7 +17,6 @@ namespace Lekuk.App;
 public sealed class CalendarService
 {
     public const int MaxSources = 8;
-    public const string IndonesianHolidays = "https://calendar.google.com/calendar/ical/id.indonesian%23holiday%40group.v.calendar.google.com/public/basic.ics";
 
     private const int MaxBytes = 20 * 1024 * 1024;
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromMinutes(30);

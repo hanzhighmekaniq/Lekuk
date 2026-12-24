@@ -86,17 +86,25 @@ public static class DisplayInfo
     }
 
     private static bool Covers(nint hwnd, MonitorBounds m) => GetWindowRect(hwnd, out RECT r)
-        && r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Left + m.Width && r.Bottom >= m.Top + m.Height && !IsMaximizedWithCaption(hwnd);
+        && r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Left + m.Width && r.Bottom >= m.Top + m.Height && !IsMaximized(hwnd, m);
 
     private static bool Touches(nint hwnd, MonitorBounds m) => GetWindowRect(hwnd, out RECT r)
         && r.Left < m.Left + m.Width && r.Right > m.Left && r.Top < m.Top + m.Height && r.Bottom > m.Top && r.Right > r.Left && r.Bottom > r.Top;
 
-    // Jendela maksimal biasa bisa menutupi monitor saat taskbar auto-hide.
-    private static bool IsMaximizedWithCaption(nint hwnd)
+    // Jendela maksimal biasa juga menutupi monitor saat taskbar bersembunyi. Aplikasi yang menggambar bingkainya sendiri tidak punya judul Windows,
+    // jadi bedanya dengan layar penuh hanya terlihat bila area kerjanya lebih kecil dari monitornya.
+    private static bool IsMaximized(nint hwnd, MonitorBounds m)
     {
-        const long WS_CAPTION = 0x00C00000, WS_MAXIMIZE = 0x01000000;
+        const long Caption = 0x00C00000, Sizable = 0x00040000, Maximized = 0x01000000;
         long style = GetWindowLongPtr(hwnd, -16);
-        return (style & WS_MAXIMIZE) != 0 && (style & WS_CAPTION) == WS_CAPTION;
+        return (style & Maximized) != 0 && ((style & Caption) == Caption || (style & Sizable) != 0 && IsAllWorkArea(m));
+    }
+
+    private static bool IsAllWorkArea(MonitorBounds m)
+    {
+        var info = new MONITORINFOEX { cbSize = Marshal.SizeOf<MONITORINFOEX>(), szDevice = "" };
+        return GetMonitorInfo(MonitorFromPoint(new POINT { X = m.Left + 1, Y = m.Top + 1 }, 2), ref info)
+            && (info.rcWork.Left, info.rcWork.Top, info.rcWork.Right, info.rcWork.Bottom) == (info.rcMonitor.Left, info.rcMonitor.Top, info.rcMonitor.Right, info.rcMonitor.Bottom);
     }
 
     private static MonitorBounds Read(nint monitor)
