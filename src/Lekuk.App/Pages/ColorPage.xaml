@@ -30,13 +30,15 @@
                 <StackPanel VerticalAlignment="Center">
                     <Border x:Name="Swatch" Height="54" CornerRadius="12" Margin="0,0,0,12" BorderThickness="1" BorderBrush="{DynamicResource Track}" />
                     <TextBlock x:Name="Shade" Style="{StaticResource Title}" FontSize="19" AutomationProperties.LiveSetting="Polite" />
-                    <TextBlock x:Name="Codes" Style="{StaticResource Dim}" Margin="0,2,0,0" />
+                    <StackPanel x:Name="CodeLine" Orientation="Horizontal" MinHeight="26">
+                        <TextBlock x:Name="Codes" Style="{StaticResource Dim}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    </StackPanel>
                 </StackPanel>
                 <WrapPanel x:Name="Buttons" Grid.Row="1" />
             </Grid>
         </Grid>
         <StackPanel x:Name="Intro" VerticalAlignment="Center" HorizontalAlignment="Center">
-            <TextBlock Text="{ui:T 'Kamera Warna'}" Style="{StaticResource Title}" HorizontalAlignment="Center" />
+            <TextBlock Text="{ui:T 'Kamera warna'}" Style="{StaticResource Title}" HorizontalAlignment="Center" />
             <TextBlock x:Name="About" Style="{StaticResource Dim}" Margin="0,4,0,16" TextWrapping="Wrap" MaxWidth="440" TextAlignment="Center" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <Button x:Name="Start" Style="{StaticResource PrimaryButton}" Content="{ui:T 'Nyalakan kamera'}" />

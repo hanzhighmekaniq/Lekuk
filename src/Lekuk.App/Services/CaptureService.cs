@@ -93,7 +93,7 @@ public sealed class CaptureService(SettingsService settings, AlertService alerts
             try { file = await Painter.Run(() => Save(picture, path)); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException) { error = ex.Message; }
         }
-        string size = $"{area.Width} × {area.Height}";
+        string size = L.Fixed($"{area.Width} × {area.Height}");
         alerts.Show(new(error is not null && !copied ? T("Tangkapan layar gagal disimpan") : copied && file is not null ? T("Tangkapan layar disalin dan disimpan") : copied ? T("Tangkapan layar disalin") : T("Tangkapan layar disimpan"),
             error ?? size, "\uE722")
         {

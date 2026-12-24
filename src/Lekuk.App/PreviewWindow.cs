@@ -222,7 +222,7 @@ public sealed class PreviewWindow : Window
         });
         if (found.Image is null) return null;
         var view = new Image { Source = found.Image, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(0) };
-        return (view, found.Size.Width * found.Fit / scale, found.Size.Height * found.Fit / scale, $"{found.Size.Width} × {found.Size.Height}  ·  {Previews.Size(info.Length)}");
+        return (view, found.Size.Width * found.Fit / scale, found.Size.Height * found.Fit / scale, $"{L.Fixed($"{found.Size.Width} × {found.Size.Height}")}  ·  {Previews.Size(info.Length)}");
     }
 
     private async Task<(FrameworkElement, double, double, string)> TextAsync(string path, FileInfo info)
@@ -236,7 +236,7 @@ public sealed class PreviewWindow : Window
     private async Task<(FrameworkElement, double, double, string)> DocumentAsync(string path, FileInfo info)
     {
         string text = await Task.Run(() => { using var stream = Open(path); return ScriptReader.Read(path, stream); });
-        return (Lines(text, true), 700, MaxH, $"{T("{0} kata", ScriptReader.Words(text).ToString("N0", Culture))}  ·  {Previews.Size(info.Length)}");
+        return (Lines(text, true), 700, MaxH, $"{T("{0} kata", new Counted(ScriptReader.Words(text)))}  ·  {Previews.Size(info.Length)}");
     }
 
     private static TextBox Lines(string text, bool prose)
@@ -247,7 +247,8 @@ public sealed class PreviewWindow : Window
             TextWrapping = prose ? TextWrapping.Wrap : TextWrapping.NoWrap, VerticalContentAlignment = VerticalAlignment.Top,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = prose ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto,
         };
-        if (!prose) box.FontFamily = Mono;
+        if (prose) box.FlowDirection = Direction.Of(text);
+        else box.Drawn().FontFamily = Mono;
         return box;
     }
 
@@ -340,7 +341,7 @@ public sealed class PreviewWindow : Window
             {
                 double fit = Math.Min(1, Math.Min(MaxW / media.NaturalVideoWidth, (MaxH - 52) / media.NaturalVideoHeight));
                 Place(media.NaturalVideoWidth * fit, media.NaturalVideoHeight * fit + 52);
-                _detail.Text = $"{media.NaturalVideoWidth} × {media.NaturalVideoHeight}  ·  {size}";
+                _detail.Text = $"{L.Fixed($"{media.NaturalVideoWidth} × {media.NaturalVideoHeight}")}  ·  {size}";
             }
         };
         media.MediaEnded += (_, _) => { playing = false; ShowToggle(); };
@@ -405,7 +406,7 @@ public sealed class PreviewWindow : Window
             }
             return (Directory.EnumerateFileSystemEntries(path).Take(100_000).Count(), total, complete);
         });
-        return await CardAsync(path, T("{0} item", items.ToString("N0", Culture)), all ? Previews.Size(bytes) : T("lebih dari {0}", Previews.Size(bytes)));
+        return await CardAsync(path, T("{0} item", new Counted(items)), all ? Previews.Size(bytes) : T("lebih dari {0}", Previews.Size(bytes)));
     }
 
     /// <summary>Ikon besar dan keterangan, untuk berkas yang isinya tidak bisa ditampilkan.</summary>

@@ -23,7 +23,7 @@ public partial class SettingsWindow
         Toggle("Kecerahan layar", s.HudBrightness, (x, v) => x.HudBrightness = v);
         Toggle("Pengisi daya dan baterai lemah", s.HudPower, (x, v) => x.HudPower = v);
         Toggle("Jaringan tersambung atau terputus", s.HudNetwork, (x, v) => x.HudNetwork = v);
-        Toggle("Headset dipasang atau dilepas", s.HudHeadset, (x, v) => x.HudHeadset = v);
+        Toggle("Headset terhubung atau dilepas", s.HudHeadset, (x, v) => x.HudHeadset = v);
         Toggle("Jeda musik saat headset dilepas", s.HeadsetPausesMusic, (x, v) => x.HeadsetPausesMusic = v);
         Toggle("Caps Lock", s.HudCapsLock, (x, v) => x.HudCapsLock = v);
         Note("Untuk Caps Lock, Windows mengirim setiap ketukan tombol ke Lekuk. Hanya Caps Lock yang diperiksa, yang lain langsung diabaikan dan tidak dicatat.");
@@ -93,7 +93,7 @@ public partial class SettingsWindow
                 : _app.Input.IsTaken(key.Action) ? T("Kombinasi ini sedang dipakai aplikasi lain, jadi belum berfungsi.") : null;
             if (problem is not null) Rows.Children.Add(new TextBlock { Text = problem, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -6, 0, 8), Foreground = Ui.Theme.Orange });
         }
-        Action("Semua pintasan", "Kembalikan bawaan", () => { _settings.Update(s => s.Hotkeys = Hotkey.Defaults); Build(); });
+        Action("Semua pintasan", "Pulihkan bawaan", () => { _settings.Update(s => s.Hotkeys = Hotkey.Defaults); Build(); });
 
         static string Display(Hotkey key) => KeyCombo.Parse(key.Keys)?.Display ?? T("Belum diatur");
         void Save(Hotkey changed)
@@ -174,10 +174,10 @@ public partial class SettingsWindow
             Build();
         });
         Row("Teruskan ke notch", on, on);
-        Note("Dibaca hanya di komputer ini dan tidak disimpan. Supaya pesan bawaan Windows tidak muncul dobel, nyalakan \"Jangan ganggu\" di Windows; notifikasinya tetap masuk ke notch.");
+        Note("Dibaca hanya di komputer ini dan tidak disimpan. Supaya notifikasi tidak muncul dobel, nyalakan \"Jangan ganggu\" di Windows; notifikasinya tetap masuk ke notch.");
         if (!s.WindowsNotifications) return;
-        Toggle("Munculkan sebagai pesan", s.NotificationPopups, (x, v) => x.NotificationPopups = v);
-        Toggle("Tampilkan isi pesan", s.NotificationPreview, (x, v) => x.NotificationPreview = v);
+        Toggle("Munculkan sebagai peringatan", s.NotificationPopups, (x, v) => x.NotificationPopups = v);
+        Toggle("Tampilkan isi notifikasi", s.NotificationPreview, (x, v) => x.NotificationPreview = v);
         Action("Jangan ganggu di Windows", "Buka", () => Shell.Open("ms-settings:notifications"));
         var apps = _app.Notices.Today.Select(n => n.App).Concat(s.MutedApps).Where(a => a.Length > 0).Distinct().Order().ToList();
         if (apps.Count == 0) return;

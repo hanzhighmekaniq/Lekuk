@@ -10,8 +10,6 @@ public sealed class SkyView : FrameworkElement
     private double[] _marks = [];
     private double _next = -1;
 
-    public SkyView() => this.Drawn();
-
     /// <summary>Semua dalam jam, 0 sampai 24.</summary>
     public void Set(double now, double sunrise, double sunset, double[] marks, double next)
     {

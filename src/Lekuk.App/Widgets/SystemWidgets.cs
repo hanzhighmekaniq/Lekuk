@@ -132,8 +132,8 @@ public sealed class SystemWidget : WidgetView
         var s = App.Stats;
         s.WantDetails();
         Set(0, s.Cpu, "");
-        Set(1, s.Memory?.Percent, s.Memory is { } m ? string.Create(Culture, $"{m.UsedGB:0.0}/{m.TotalGB:0} GB") : "");
-        Set(2, s.Disk is { } d ? (int)Math.Round(d.UsedGB / d.TotalGB * 100) : null, s.Disk is { } disk ? $"{disk.UsedGB:0}/{disk.TotalGB:0} GB" : "");
+        Set(1, s.Memory?.Percent, s.Memory is { } m ? L.Fixed(string.Create(Culture, $"{m.UsedGB:0.0}/{m.TotalGB:0} {T("GB")}")) : "");
+        Set(2, s.Disk is { } d ? (int)Math.Round(d.UsedGB / d.TotalGB * 100) : null, s.Disk is { } disk ? L.Fixed($"{disk.UsedGB:0}/{disk.TotalGB:0} {T("GB")}") : "");
         _down.Text = Speed(s.Network?.Down);
         _up.Text = Speed(s.Network?.Up);
 

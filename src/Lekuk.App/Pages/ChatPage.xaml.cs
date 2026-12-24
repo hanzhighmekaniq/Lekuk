@@ -140,7 +140,7 @@ public partial class ChatPage : PageView
 
     private void Add(ChatEntry entry)
     {
-        var question = new TextBlock { Text = entry.Question, FontSize = 14, LineHeight = 20, TextWrapping = TextWrapping.Wrap, MaxHeight = 200, TextTrimming = TextTrimming.CharacterEllipsis };
+        var question = new TextBlock { FlowDirection = Direction.Of(entry.Question), Text = entry.Question, FontSize = 14, LineHeight = 20, TextWrapping = TextWrapping.Wrap, MaxHeight = 200, TextTrimming = TextTrimming.CharacterEllipsis };
         var bubble = new Border { Child = question, CornerRadius = new CornerRadius(14), Padding = new Thickness(13, 8, 13, 9), MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Right };
         bubble.SetResourceReference(Border.BackgroundProperty, "Soft");
         bubble.Margin = new Thickness(0, List.Children.Count == 0 ? 0 : 16, 0, 12);

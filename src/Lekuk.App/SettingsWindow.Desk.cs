@@ -181,7 +181,7 @@ public partial class SettingsWindow
     {
         var s = _settings.Current;
         Header("Prompter");
-        Action("Naskah, tulisan, dan tombol mulai", "Buka prompter", () => _app.OpenPage(NotchPage.Prompter));
+        Action("Pilih naskah dan mulai di halaman Prompter", "Buka prompter", () => _app.OpenPage(NotchPage.Prompter));
         Range("Kecepatan", 40, 300, 10, T(" kata/mnt"), s.PrompterSpeed, (x, v) => x.PrompterSpeed = v, 96);
         Range("Ukuran huruf", 18, 48, 2, " px", s.PrompterFont, (x, v) => x.PrompterFont = v);
         Toggle("Hitung mundur 3 detik sebelum mulai", s.PrompterCountdown, (x, v) => x.PrompterCountdown = v);
@@ -193,7 +193,7 @@ public partial class SettingsWindow
         Toggle("Tekan Spasi di File Explorer atau desktop", s.SpacePreview, (x, v) => x.SpacePreview = v);
         Note("Tekan Spasi pada berkas yang dipilih untuk melihat isinya, dan tekan lagi untuk menutup. Panah berpindah ke berkas lain.");
 
-        Header("Kamera Warna");
+        Header("Kamera warna");
         Toggle("Ucapkan nama warna otomatis", s.ColorVoice, (x, v) => x.ColorVoice = v);
         if (!Lekuk.Windows.Speech.Has(Culture.TwoLetterISOLanguageName)) Note("Suara untuk bahasa ini belum terpasang di Windows, jadi dipakai suara bahasa lain. Tambahkan di Pengaturan Windows, bagian Ucapan.");
     }

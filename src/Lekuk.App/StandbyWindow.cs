@@ -97,7 +97,7 @@ public sealed class StandbyWindow : Window
     private readonly TextBlock _degrees = Text(54, 0xF2), _condition = Text(22, 0xF2), _place = Text(19, 0x98);
     private readonly TextBlock _prayer = Text(22, 0xF2), _prayerTime = Text(54, 0xF2), _prayerLeft = Text(19, 0x98);
     private readonly ImageBrush _cover = new() { Stretch = Stretch.UniformToFill };
-    private readonly TextBlock _track = Text(22, 0xF2), _artist = Text(19, 0x98);
+    private readonly TextBlock _track = Text(22, 0xF2).Own(), _artist = Text(19, 0x98).Own();
     private readonly FrameworkElement _weatherPart, _prayerPart, _musicPart;
     private readonly StackPanel _day = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 40, 0, 0) };
     private string _dayLook = "";

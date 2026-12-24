@@ -30,8 +30,8 @@
                 </Grid>
             </Border>
             <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                <TextBlock x:Name="Track" Style="{StaticResource Strong}" />
-                <TextBlock x:Name="Artist" Style="{StaticResource Dim}" />
+                <TextBlock x:Name="Track" Style="{StaticResource Strong}" ui:Direction.Own="True" />
+                <TextBlock x:Name="Artist" Style="{StaticResource Dim}" ui:Direction.Own="True" />
                 <StackPanel Orientation="Horizontal" Margin="-9,3,0,0">
                     <Button x:Name="Previous" Style="{StaticResource IconButton}" Content="&#xE892;" ToolTip="{ui:T 'Lagu sebelumnya'}" AutomationProperties.Name="{ui:T 'Lagu sebelumnya'}" />
                     <Button x:Name="Play" Style="{StaticResource IconButton}" />

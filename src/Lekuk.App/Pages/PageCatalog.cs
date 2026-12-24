@@ -25,7 +25,7 @@ public static class PageCatalog
         new(NotchPage.Notifications, "Notifikasi", "\uE91C", a => new NotificationsPage(a)),
         new(NotchPage.Money, "Keuangan", "\uE8C7", a => new MoneyPage(a)),
         new(NotchPage.Prompter, "Prompter", "\uE8E4", a => new PrompterPage(a)),
-        new(NotchPage.Color, "Kamera Warna", "\uE790", a => new ColorPage(a)),
+        new(NotchPage.Color, "Kamera warna", "\uE790", a => new ColorPage(a)),
         new(NotchPage.Ai, "AI coding", "\uE943", a => new AiPage(a)),
         new(NotchPage.System, "Sistem", "\uE9D9", a => new SystemPage(a)),
     ];

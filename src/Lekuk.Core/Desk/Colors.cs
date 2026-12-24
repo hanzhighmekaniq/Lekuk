@@ -26,7 +26,7 @@ public readonly record struct Lab(double L, double A, double B)
     private static double Linear(byte v) => v / 255.0 is var x && x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
 }
 
-/// <summary>Nama warna sehari-hari untuk Kamera Warna.</summary>
+/// <summary>Nama warna sehari-hari untuk Kamera warna.</summary>
 public static class ColorNames
 {
     private static readonly (string Name, Lab Color)[] Known =

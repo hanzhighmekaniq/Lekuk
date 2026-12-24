@@ -17,8 +17,8 @@
             </Grid>
         </Border>
         <StackPanel Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center">
-            <TextBlock x:Name="Title" Style="{StaticResource Strong}" />
-            <TextBlock x:Name="Body" Style="{StaticResource Dim}" TextWrapping="Wrap" MaxHeight="36" Margin="0,2,0,0" />
+            <TextBlock x:Name="Title" Style="{StaticResource Strong}" ui:Direction.Own="True" />
+            <TextBlock x:Name="Body" ui:Direction.Own="True" Style="{StaticResource Dim}" TextWrapping="Wrap" MaxHeight="36" Margin="0,2,0,0" />
             <StackPanel x:Name="Actions" Orientation="Horizontal" Margin="0,10,0,0" />
         </StackPanel>
         <Button x:Name="Dismiss" Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE711;" FontSize="12" VerticalAlignment="Top"

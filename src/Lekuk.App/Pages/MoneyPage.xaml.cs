@@ -74,9 +74,9 @@ public partial class MoneyPage : PageView
     private FrameworkElement Row(MoneyEntry entry)
     {
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 0, 4) };
-        text.Children.Add(new TextBlock { Text = entry.Note.Length > 0 ? entry.Note : T(entry.Category), FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = entry.Note.Length > 0 ? entry.Note : T(entry.Category), FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis }.Own());
         text.Children.Add(Make.Text($"{T(entry.Category)}, {TaskText.DayInline(entry.At, DateTime.Now)}", "Dim", 12));
-        var amount = new TextBlock { Text = (entry.Amount > 0 ? "+" : "") + MoneyBook.Format(entry.Amount, Currency), FontSize = 14, FontWeight = entry.Amount > 0 ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+        var amount = new TextBlock { Text = MoneyBook.Format(entry.Amount, Currency, true), FontSize = 14, FontWeight = entry.Amount > 0 ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         var delete = Make.IconButton("\uE74D", T("Hapus transaksi"), () =>
         {
             App.Money.Change(b => b.Delete(entry.Id));

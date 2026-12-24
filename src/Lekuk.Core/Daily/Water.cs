@@ -40,5 +40,5 @@ public sealed class WaterBook(Store store)
     }
 
     /// <summary>"250 ml", "1,25 L".</summary>
-    public static string Volume(int ml) => ml < 1000 ? $"{ml} ml" : $"{(ml / 1000m).ToString("0.##", Culture)} L";
+    public static string Volume(int ml) => Fixed(ml < 1000 ? T("{0} ml", ml) : T("{0} L", (ml / 1000m).ToString("0.##", Culture)));
 }

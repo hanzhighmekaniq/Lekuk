@@ -36,18 +36,18 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock x:Name="Track" Style="{StaticResource Title}" />
-                        <TextBlock x:Name="Artist" Style="{StaticResource Dim}" Margin="0,1,0,0" />
+                        <TextBlock x:Name="Track" Style="{StaticResource Title}" ui:Direction.Own="True" />
+                        <TextBlock x:Name="Artist" Style="{StaticResource Dim}" Margin="0,1,0,0" ui:Direction.Own="True" />
                     </StackPanel>
                     <TextBlock x:Name="Source" Grid.Column="1" Style="{StaticResource Dim}" FontSize="12" Foreground="{DynamicResource FgFaint}" Margin="12,4,0,0" />
                 </Grid>
 
                 <ScrollViewer x:Name="Words" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="True" Margin="0,8,0,6" AutomationProperties.Name="{ui:T 'Lirik'}">
-                    <TextBlock x:Name="AllWords" FontSize="14" LineHeight="21" TextWrapping="Wrap" Margin="0,0,12,0" />
+                    <TextBlock x:Name="AllWords" FontSize="14" LineHeight="21" TextWrapping="Wrap" Margin="0,0,12,0" ui:Direction.Own="True" />
                 </ScrollViewer>
                 <StackPanel x:Name="Singing" Grid.Row="1" VerticalAlignment="Center" Margin="0,4,0,4">
-                    <TextBlock x:Name="LineNow" Style="{StaticResource Strong}" TextWrapping="Wrap" MaxHeight="42" />
-                    <TextBlock x:Name="LineNext" Style="{StaticResource Dim}" Margin="0,3,0,0" />
+                    <TextBlock x:Name="LineNow" Style="{StaticResource Strong}" TextWrapping="Wrap" MaxHeight="42" ui:Direction.Own="True" />
+                    <TextBlock x:Name="LineNext" Style="{StaticResource Dim}" Margin="0,3,0,0" ui:Direction.Own="True" />
                     <Button x:Name="Retry" Style="{StaticResource SoftButton}" Content="{ui:T 'Coba lagi'}" Padding="10,4" Margin="0,6,0,0" HorizontalAlignment="Left" />
                 </StackPanel>
 
@@ -68,7 +68,8 @@
                 </Grid>
             </Grid>
 
-            <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,10,0,0">
+            <!-- Lagu selalu maju ke kanan, juga dalam bahasa Arab, sama seperti tombol sebelumnya dan berikutnya. -->
+            <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,10,0,0" FlowDirection="LeftToRight">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="44" />
                     <ColumnDefinition />

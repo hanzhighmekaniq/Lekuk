@@ -123,7 +123,7 @@ public sealed class ControlPage : PageView
             ControlModule.Hotspot => Toggle("\uE88A", T("Hotspot"), () => system.Hotspot, system.SetHotspotAsync, T("Membagikan internet komputer ini")),
             ControlModule.Airplane => Toggle("\uE709", T("Mode pesawat"), () => system.Radios is { Wifi: null, Bluetooth: null } ? null : system.IsAirplane, system.SetAirplaneAsync, T("Mematikan Wi-Fi dan Bluetooth sekaligus")),
             ControlModule.Mute => Toggle("\uE74F", T("Senyap"), () => system.Audio.Volume is null ? null : system.Audio.Muted, Now(system.SetMuted)),
-            ControlModule.Quiet => Toggle("\uE708", T("Mode tenang"), () => App.Settings.Current.QuietMode, Now(on => App.Settings.Update(s => s.QuietMode = on)), T("Pesan dan suara dari Lekuk dimatikan")),
+            ControlModule.Quiet => Toggle("\uE708", T("Mode tenang"), () => App.Settings.Current.QuietMode, Now(on => App.Settings.Update(s => s.QuietMode = on)), T("Mematikan peringatan dan suara dari Lekuk")),
             ControlModule.DarkMode => Toggle("\uE793", T("Mode gelap"), () => !system.IsLight, Now(on => system.SetLight(!on)), T("Tema gelap untuk Windows dan aplikasi")),
             ControlModule.Lock => Command("\uE72E", T("Kunci"), PowerActions.Lock, T("Mengunci Windows")),
             ControlModule.Capture => Command("\uE722", T("Tangkap layar"), () => { App.CloseNotch(); _ = App.Capture.AreaAsync(); }, T("Pilih area, jendela, atau seluruh layar")),
@@ -272,10 +272,10 @@ public sealed class ControlPage : PageView
         var cover = new Border { Width = side, Height = side, CornerRadius = new CornerRadius(8), Background = brush, Margin = new Thickness(10, 0, 0, 0) }.Drawn();
         var glyph = Make.Glyph("\uE8D6", 19);
         glyph.Margin = new Thickness(16, 0, 2, 0);
-        var title = Make.Text("", null, 13.5);
+        var title = Make.Text("", null, 13.5).Own();
         title.FontWeight = FontWeights.SemiBold;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
-        var artist = Make.Text("", "Dim", 12);
+        var artist = Make.Text("", "Dim", 12).Own();
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 6, 0) };
         text.Children.Add(title);
         text.Children.Add(artist);

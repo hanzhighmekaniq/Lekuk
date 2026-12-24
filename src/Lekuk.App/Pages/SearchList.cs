@@ -88,7 +88,7 @@ public sealed class SearchList : StackPanel
         else icon = Make.Glyph(result.Glyph, 17);
         icon.Width = 24;
         icon.Margin = new Thickness(4, 0, 14, 0);
-        var title = new TextBlock { Text = result.Title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
+        var title = new TextBlock { Text = result.Title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis }.Own();
         var detail = Make.Text(result.Detail, "Dim", 12);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(title);

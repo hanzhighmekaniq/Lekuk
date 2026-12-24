@@ -121,7 +121,7 @@ internal static class AgendaList
         if (items.Count == 0) { panel.Children.Add(new TextBlock { Text = T("Tidak ada acara lagi hari ini"), FontSize = 13, TextWrapping = TextWrapping.Wrap }); ((TextBlock)panel.Children[0]).Tint("FgDim"); return; }
         foreach (var (_, title, time) in items.Take(count))
         {
-            var name = new TextBlock { Text = title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
+            var name = new TextBlock { Text = title, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis }.Own();
             if (oneLine)
             {
                 var at = Make.Text(time, "Dim", 13);

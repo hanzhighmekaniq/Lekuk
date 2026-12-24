@@ -40,7 +40,7 @@ public partial class WeatherPage : PageView
             {
                 WeatherState.NoPlace => (T("Cuaca di mana?"), T("Pilih kota, lalu prakiraannya muncul di sini.")),
                 WeatherState.Loading => (T("Mengambil cuaca"), T("Sebentar.")),
-                _ => (T("Cuaca belum bisa diambil"), T("Periksa sambungan internet, lalu coba lagi.")),
+                _ => (T("Cuaca belum bisa diambil"), T("Periksa koneksi internet, lalu coba lagi.")),
             };
             Choose.Content = state == WeatherState.Offline ? T("Coba lagi") : T("Pilih kota");
             Choose.Show(state != WeatherState.Loading);

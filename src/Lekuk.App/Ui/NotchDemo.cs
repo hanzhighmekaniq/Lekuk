@@ -32,7 +32,7 @@ public sealed class NotchDemo : Grid
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Lekuk;component/Ui/Implicit.xaml", UriKind.Relative) });
         SetResourceReference(TextElement.ForegroundProperty, "Fg");
         SetResourceReference(TextElement.FontFamilyProperty, "TextFont");
-        _page = new HomePage(app) { Margin = new Thickness(0, 36, 0, 0) };
+        _page = new HomePage(app) { Margin = new Thickness(0, 36, 0, 0) }.Reads();
         _closed.Children.Add(_idle);
         _open.Children.Add(_page);
         (_closed.Clip, _open.Clip) = (_closedClip, _openClip);

@@ -18,7 +18,7 @@
                     <StackPanel x:Name="Tools" DockPanel.Dock="Right" Orientation="Horizontal" />
                     <TextBlock x:Name="Edited" Style="{StaticResource Dim}" FontSize="12.5" />
                 </DockPanel>
-                <TextBox x:Name="Editor" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MaxLength="20000"
+                <TextBox x:Name="Editor" ui:Direction.Own="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MaxLength="20000"
                          Tag="{ui:T 'Tulis catatan'}" AutomationProperties.Name="{ui:T 'Isi catatan'}" />
             </DockPanel>
         </Grid>

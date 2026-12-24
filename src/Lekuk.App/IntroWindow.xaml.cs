@@ -133,7 +133,7 @@ public partial class IntroWindow : Window
         if (_preset is null) _base = _app.Settings.Current.Clone();
         var note = new TextBlock { FontSize = 13, Opacity = 0.78, TextWrapping = TextWrapping.Wrap, MinHeight = 36, Margin = new Thickness(2, 6, 8, 0) };
         var grid = new UniformGrid { Columns = 3 };
-        string keep = _first ? "Biasa" : "Seperti sekarang", keepNote = _first ? "Notch lengkap saja. Dock dan bar atas bisa dinyalakan kapan saja." : "Tidak ada yang diubah.";
+        string keep = _first ? "Biasa" : "Seperti sekarang", keepNote = _first ? "Notch lengkap saja. Dock dan bar atas bisa dinyalakan kapan saja." : "Semua pengaturan tetap seperti sekarang.";
         Add(keep, keepNote, null);
         foreach (var preset in SettingsPreset.All) Add(preset.Name, preset.Note, preset.Apply);
         Choices.Children.Add(grid);

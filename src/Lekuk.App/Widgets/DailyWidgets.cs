@@ -243,7 +243,7 @@ public sealed class TasksWidget : WidgetView
         _list.Children.Clear();
         if (IsSmall)
         {
-            foreach (var task in open.Take(3)) _list.Children.Add(Inset(new TextBlock { Text = task.Title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis }, 0, 3));
+            foreach (var task in open.Take(3)) _list.Children.Add(Inset(new TextBlock { Text = task.Title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis }.Own(), 0, 3));
             return;
         }
         var head = new DockPanel { Margin = new Thickness(0, 0, 4, 4) };
@@ -265,7 +265,7 @@ public sealed class TasksWidget : WidgetView
             DockPanel.SetDock(schedule, Dock.Right);
             row.Children.Add(check);
             row.Children.Add(schedule);
-            row.Children.Add(new TextBlock { Text = task.Title, FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            row.Children.Add(new TextBlock { Text = task.Title, FontSize = 13.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }.Own());
             _list.Children.Add(row);
         }
     }

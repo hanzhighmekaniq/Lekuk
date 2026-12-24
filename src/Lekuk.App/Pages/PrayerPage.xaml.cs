@@ -104,7 +104,7 @@ public partial class PrayerPage : PageView
         PrayerMethod.Muis => T("MUIS Singapura"),
         PrayerMethod.MuslimWorldLeague => T("Muslim World League"),
         PrayerMethod.Egypt => T("Otoritas Survei Mesir"),
-        PrayerMethod.Karachi => T("Universitas Karachi"),
+        PrayerMethod.Karachi => T("Karachi, Pakistan"),
         PrayerMethod.UmmAlQura => T("Umm al-Qura"),
         PrayerMethod.NorthAmerica => "ISNA",
         _ => T("Diyanet Turki"),

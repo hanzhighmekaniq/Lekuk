@@ -15,7 +15,7 @@ namespace Lekuk.App.Widgets;
 public sealed class MusicWidget : WidgetView
 {
     private readonly ImageBrush _cover = new() { Stretch = Stretch.UniformToFill };
-    private readonly TextBlock _title = Bold(15), _artist = Dim("", 13), _hint = Hint(T("Tidak ada lagu yang diputar"));
+    private readonly TextBlock _title = Bold(15).Own(), _artist = Dim("", 13).Own(), _hint = Hint(T("Tidak ada lagu yang diputar"));
     private readonly Grid _body = new();
     private Button _previous = null!, _play = null!, _next = null!;
 

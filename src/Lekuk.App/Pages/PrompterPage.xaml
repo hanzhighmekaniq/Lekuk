@@ -12,7 +12,7 @@
             <!-- Bagian atas paling dekat dengan kamera, jadi di situlah baris yang dibaca. -->
             <Border x:Name="Viewport" Background="Transparent" ClipToBounds="True" Margin="8,0">
                 <Canvas>
-                    <TextBlock x:Name="Script" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Fg}" TextOptions.TextHintingMode="Animated">
+                    <TextBlock x:Name="Script" ui:Direction.Own="True" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Fg}" TextOptions.TextHintingMode="Animated">
                         <TextBlock.RenderTransform><TranslateTransform x:Name="Shift" /></TextBlock.RenderTransform>
                     </TextBlock>
                 </Canvas>

@@ -32,11 +32,12 @@ public static class Previews
 
     public static string Size(long bytes)
     {
-        string[] units = ["byte", "KB", "MB", "GB", "TB"];
-        double value = bytes;
+        if (bytes < 1024) return Fixed(T("{0} byte", bytes));
+        string[] units = [T("KB"), T("MB"), T("GB"), T("TB")];
+        double value = bytes / 1024.0;
         int unit = 0;
         while (value >= 1024 && unit < units.Length - 1) { value /= 1024; unit++; }
-        return $"{value.ToString(unit == 0 || value >= 100 ? "0" : "0.#", Culture)} {units[unit]}";
+        return Fixed($"{value.ToString(value >= 100 ? "0" : "0.#", Culture)} {units[unit]}");
     }
 
     private static HashSet<string> Set(string types) => new(types.Split(' '), StringComparer.OrdinalIgnoreCase);

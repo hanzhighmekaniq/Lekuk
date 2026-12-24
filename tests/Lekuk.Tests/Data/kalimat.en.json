@@ -29,6 +29,7 @@
   { "type": "reminder", "text": "take medicine" },
   { "type": "money", "text": "coffee $4.50", "amount": -4.5, "category": "Makan", "note": "Coffee" },
   { "type": "money", "text": "+3,200 salary", "amount": 3200, "category": "Gaji", "note": "Salary" },
+  { "type": "money", "text": "+3200 salary", "amount": 3200, "category": "Gaji", "note": "Salary" },
   { "type": "money", "text": "$1,250.50 rent", "amount": -1250.5, "category": "Tagihan", "note": "Rent" },
   { "type": "money", "text": "25 for lunch", "amount": -25, "category": "Makan", "note": "Lunch" },
   { "type": "money", "text": "2 books 18.99 #gifts", "amount": -18.99, "category": "Gifts", "note": "2 books" },

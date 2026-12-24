@@ -8,8 +8,8 @@
     <Border x:Name="Box" Background="{DynamicResource Surface}" CornerRadius="20" Padding="26,13" Cursor="SizeAll"
             HorizontalAlignment="Center" VerticalAlignment="Bottom">
         <StackPanel>
-            <TextBlock x:Name="Now" FontSize="22" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" MaxHeight="60" TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="Next" Style="{StaticResource Dim}" FontSize="14" TextAlignment="Center" Margin="0,3,0,0" />
+            <TextBlock x:Name="Now" ui:Direction.Own="True" FontSize="22" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" MaxHeight="60" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="Next" ui:Direction.Own="True" Style="{StaticResource Dim}" FontSize="14" TextAlignment="Center" Margin="0,3,0,0" />
         </StackPanel>
     </Border>
 </Window>

@@ -34,8 +34,8 @@ public static class AiText
     private static string ToolLabel(string tool) => tool switch
     {
         "Bash" or "PowerShell" => T("Menjalankan perintah"),
-        "Read" => T("Membaca file"),
-        "Edit" or "Write" or "NotebookEdit" => T("Mengubah file"),
+        "Read" => T("Membaca berkas"),
+        "Edit" or "Write" or "NotebookEdit" => T("Mengubah berkas"),
         "Grep" or "Glob" => T("Mencari di proyek"),
         "WebSearch" or "WebFetch" => T("Mencari di web"),
         "Agent" or "Task" => T("Menjalankan agen"),

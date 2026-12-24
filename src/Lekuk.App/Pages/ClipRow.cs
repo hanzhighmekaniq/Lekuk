@@ -17,7 +17,7 @@ public static class ClipRow
             Text = ClipboardHistory.Preview(item.Text), FontSize = 13, LineHeight = 17, LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
             TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = compact ? TextWrapping.NoWrap : TextWrapping.Wrap,
             MaxHeight = compact ? 18 : 36, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 5, 0, 5),
-        };
+        }.Own();
         bool copied = app.Shelf.JustCopied == item.Text;
         var state = Make.Text(copied ? T("Disalin") : L.Clock(item.At.ToLocalTime().DateTime), "Dim", 12);
         state.Margin = new Thickness(10, 0, 0, 0);

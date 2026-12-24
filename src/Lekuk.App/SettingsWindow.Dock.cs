@@ -52,7 +52,7 @@ public partial class SettingsWindow
         Toggle("Tampilkan aplikasi yang sedang berjalan", s.DockRunning, (x, v) => x.DockRunning = v);
         Toggle("Nama selalu tampil", s.DockLabels, (x, v) => x.DockLabels = v);
         Toggle("Jendela mengecil ke ikonnya di Dock", s.DockMinimize, (x, v) => x.DockMinimize = v);
-        Toggle("Profil peramban di menu klik kanan", s.DockProfiles, (x, v) => x.DockProfiles = v);
+        Toggle("Profil browser di menu klik kanan", s.DockProfiles, (x, v) => x.DockProfiles = v);
 
         Header("Tampilan");
         Range("Ukuran ikon", 28, 80, 2, " px", s.DockSize, (x, v) => x.DockSize = v);
@@ -62,7 +62,7 @@ public partial class SettingsWindow
         Choice("Bahan", [("Kaca", DockMaterial.Glass), ("Polos", DockMaterial.Flat)], s.DockMaterial, (x, v) => x.DockMaterial = v);
         Range("Keburaman kaca", 0, 100, 5, "%", s.DockBlur, (x, v) => x.DockBlur = v);
         Range("Kepekatan warna", 0, 100, 5, "%", s.DockOpacity, (x, v) => x.DockOpacity = v);
-        Range("Opasitas alas", 20, 100, 5, "%", s.DockFade, (x, v) => x.DockFade = v);
+        Range("Kepekatan latar", 20, 100, 5, "%", s.DockFade, (x, v) => x.DockFade = v);
         Range("Lengkung sudut", 0, 40, 1, " px", s.DockCorner, (x, v) => x.DockCorner = v);
         Toggle("Garis tepi", s.DockBorder, (x, v) => x.DockBorder = v);
         IconPack();

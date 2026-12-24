@@ -233,7 +233,7 @@ public partial class SettingsWindow : Window
         Header("Tampilan");
         Choice("Tema", [("Ikuti Windows", NotchTheme.Windows), ("Gelap", NotchTheme.Dark), ("Terang", NotchTheme.Light), ("Warna sendiri", NotchTheme.Custom)], s.Theme, (x, v) => { x.Theme = v; Dispatcher.BeginInvoke(Build); });
         if (s.Theme == NotchTheme.Custom) ColorRow("Warna latar", s.SurfaceColor, (x, v) => x.SurfaceColor = v);
-        Choice("Isian latar", [("Polos", SurfaceFill.Plain), ("Gradien lembut", SurfaceFill.Soft), ("Gradien penuh", SurfaceFill.Full)], s.SurfaceFill, (x, v) => { x.SurfaceFill = v; Dispatcher.BeginInvoke(Build); });
+        Choice("Isian latar", [("Polos", SurfaceFill.Plain), ("Gradasi lembut", SurfaceFill.Soft), ("Gradasi penuh", SurfaceFill.Full)], s.SurfaceFill, (x, v) => { x.SurfaceFill = v; Dispatcher.BeginInvoke(Build); });
         if (s.SurfaceFill == SurfaceFill.Full) ColorRow("Warna kedua", s.SurfaceColor2, (x, v) => x.SurfaceColor2 = v);
         Range("Butiran", 0, 100, 5, "%", s.SurfaceGrain, (x, v) => x.SurfaceGrain = v);
         Range("Kepekatan latar", 40, 100, 5, "%", s.OpacityPercent, (x, v) => x.OpacityPercent = v);
@@ -249,7 +249,7 @@ public partial class SettingsWindow : Window
 
         Header("Letak dan ukuran");
         var main = DisplayInfo.Primary();
-        List<(string, string)> screens = [("Layar utama", ""), .. DisplayInfo.All().Where(m => m != main).Select((m, i) => (T("Layar {0}, {1} x {2}", i + 2, m.Width, m.Height), m.Device))];
+        List<(string, string)> screens = [("Layar utama", ""), .. DisplayInfo.All().Where(m => m != main).Select((m, i) => (T("Layar {0}, {1}", i + 2, L.Fixed($"{m.Width} × {m.Height}")), m.Device))];
         if (screens.All(x => x.Item2 != s.NotchMonitor)) screens.Add(("Layar yang sedang dilepas", s.NotchMonitor));
         Choice("Layar", [.. screens], s.NotchMonitor, (x, v) => x.NotchMonitor = v);
         Choice("Ukuran", [.. AppSettings.ScaleChoices.Select(v => (v == 0 ? "Otomatis" : $"{v}%", v))], s.ScalePercent, (x, v) => x.ScalePercent = v);
@@ -260,7 +260,7 @@ public partial class SettingsWindow : Window
 
         Header("Animasi");
         Choice("FPS animasi", [("Otomatis", (int?)null), .. AppSettings.FpsChoices.Select(v => ($"{v}", (int?)v))], s.Fps, (x, v) => x.Fps = v);
-        Note("Otomatis mengikuti kecepatan layar, dan turun ke 60 saat penghemat baterai menyala.");
+        Note("Otomatis mengikuti kecepatan refresh layar, dan turun ke 60 saat penghemat energi Windows menyala.");
         Toggle("Animasi lebih singkat", s.FastAnimation, (x, v) => x.FastAnimation = v);
     }
 
@@ -418,7 +418,7 @@ public partial class SettingsWindow : Window
 
         Header("Layar penuh dan layar terbagi");
         Choice("Saat aplikasi memakai layar penuh", [("Sembunyikan notch", FullscreenMode.Hide), ("Notch tipis", FullscreenMode.Thin), ("Tetap tampil", FullscreenMode.Keep)], s.Fullscreen, (x, v) => x.Fullscreen = v);
-        Toggle("Berlaku juga untuk video di peramban", s.FullscreenBrowsers, (x, v) => x.FullscreenBrowsers = v);
+        Toggle("Berlaku juga untuk video di browser", s.FullscreenBrowsers, (x, v) => x.FullscreenBrowsers = v);
         Toggle("Notch tipis saat dua jendela berbagi layar", s.ThinOnSplit, (x, v) => x.ThinOnSplit = v);
         Choice("Info sekilas di notch tipis", Every(), s.GlanceMinutes, (x, v) => x.GlanceMinutes = v);
         Note("Notch tipis hanya garis kecil di tepi atas. Arahkan mouse ke sana untuk membukanya seperti biasa.");
@@ -429,13 +429,13 @@ public partial class SettingsWindow : Window
         var s = _settings.Current;
         Header("Peringatan");
         Toggle("Mode tenang", s.QuietMode, (x, v) => x.QuietMode = v);
-        Note("Suara dan pesan dimatikan. Timer dan pengingat tetap berjalan dan tercatat di aktivitas hari ini.");
-        Choice("Bentuk pesan", [("Kartu", AlertStyle.Card), ("Satu baris", AlertStyle.Line)], s.AlertStyle, (x, v) => x.AlertStyle = v);
+        Note("Suara dan peringatan dimatikan. Timer dan pengingat tetap berjalan dan tercatat di aktivitas hari ini.");
+        Choice("Bentuk peringatan", [("Kartu", AlertStyle.Card), ("Satu baris", AlertStyle.Line)], s.AlertStyle, (x, v) => x.AlertStyle = v);
         Choice("Lama tampil", [("Singkat", AlertDuration.Short), ("Normal", AlertDuration.Normal), ("Lama", AlertDuration.Long)], s.AlertDuration, (x, v) => x.AlertDuration = v);
         Choice("Nada", [("Lonceng", AlertSound.Bell), ("Lembut", AlertSound.Soft), ("Naik", AlertSound.Rise), ("Tanpa suara", AlertSound.None)], s.AlertSound,
             (x, v) => { x.AlertSound = v; _app.Alerts.Play(v); });
         Range("Volume nada", 0, 100, 5, "%", s.AlertVolume, (x, v) => x.AlertVolume = v);
-        Action("Contoh pesan", "Coba", () => _app.Alerts.Show(new(T("Contoh pesan"), T("Begini tampilan peringatan dari Lekuk."))));
+        Action("Contoh peringatan", "Coba", () => _app.Alerts.Show(new(T("Contoh peringatan"), T("Begini tampilan peringatan dari Lekuk."))));
     }
 
     private void BuildTime()
@@ -446,7 +446,7 @@ public partial class SettingsWindow : Window
         Range("Lama fokus", 5, 120, 5, T(" mnt"), s.PomodoroFocus, (x, v) => x.PomodoroFocus = v, 62);
         Range("Jeda pendek", 1, 60, 1, T(" mnt"), s.PomodoroShort, (x, v) => x.PomodoroShort = v, 62);
         Range("Jeda panjang", 5, 90, 5, T(" mnt"), s.PomodoroLong, (x, v) => x.PomodoroLong = v, 62);
-        Range("Jeda panjang setelah", 2, 8, 1, T(" sesi"), s.PomodoroLongEvery, (x, v) => x.PomodoroLongEvery = v, 62);
+        Range("Jeda panjang setelah", 2, 8, 1, v => T("{0} sesi", v), s.PomodoroLongEvery, (x, v) => x.PomodoroLongEvery = v, 62);
         Toggle("Lanjut ke sesi berikutnya otomatis", s.PomodoroAutoNext, (x, v) => x.PomodoroAutoNext = v);
         Header("Saat waktunya habis");
         Toggle("Bunyikan nada setelah sesi pomodoro", s.PomodoroSound, (x, v) => x.PomodoroSound = v);
@@ -477,7 +477,7 @@ public partial class SettingsWindow : Window
         Header("Lirik");
         Toggle("Cari lirik di internet", s.LyricsOnline, (x, v) => x.LyricsOnline = v);
         Note("Judul, artis, album, dan durasi lagu dikirim ke lrclib.net, hanya untuk yang tampak seperti lagu. Lirik yang ditemukan disimpan di komputer ini.");
-        Range("Koreksi waktu lirik", -5000, 5000, 100, " ms", s.LyricsOffsetMs, (x, v) => x.LyricsOffsetMs = v, 74);
+        Range("Koreksi waktu lirik", -5000, 5000, 100, T(" ms"), s.LyricsOffsetMs, (x, v) => x.LyricsOffsetMs = v, 74);
         Toggle("Tampilkan lirik melayang", s.FloatingLyrics, (x, v) => x.FloatingLyrics = v);
         Toggle("Kunci lirik melayang (klik tembus)", s.FloatingLyricsLocked, (x, v) => x.FloatingLyricsLocked = v);
     }
@@ -525,7 +525,7 @@ public partial class SettingsWindow : Window
     private static string Hour(int hour) => L.Clock(DateTime.Today.AddHours(hour));
 
     private FrameworkElement Range(string label, int min, int max, int step, string unit, int current, Action<AppSettings, int> set, double valueWidth = 50) =>
-        Range(label, min, max, step, v => v + unit, current, set, valueWidth);
+        Range(label, min, max, step, v => L.Fixed(v + unit), current, set, valueWidth);
 
     private FrameworkElement Range(string label, int min, int max, int step, Func<int, string> text, int current, Action<AppSettings, int> set, double valueWidth = 64)
     {

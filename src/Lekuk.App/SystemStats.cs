@@ -23,8 +23,8 @@ public sealed class SystemStats
     public static string SpeedText(double? bytes) => bytes switch
     {
         null => "…",
-        >= 1e6 => string.Create(L.Culture, $"{bytes / 1e6:0.0} MB/s"),
-        _ => $"{Math.Round(bytes.Value / 1e3)} KB/s",
+        >= 1e6 => L.Fixed(string.Create(L.Culture, $"{bytes / 1e6:0.0} {L.T("MB/s")}")),
+        _ => L.Fixed($"{Math.Round(bytes.Value / 1e3)} {L.T("KB/s")}"),
     };
 
     public void Sample()

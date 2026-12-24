@@ -42,9 +42,9 @@ public partial class SettingsWindow
         foreach (var preset in SettingsPreset.All) PresetRow(preset);
 
         Header("Pindahkan tata letak");
-        Action("Simpan tampilan ini ke berkas", "Ekspor", Export);
-        Action("Pakai tampilan dari berkas", "Impor", Import);
-        Note("Berkasnya tidak memuat kalender, lokasi, catatan, kunci API, atau data pribadi lain.");
+        Action("Simpan tata letak ini ke berkas", "Ekspor", Export);
+        Action("Pakai tata letak dari berkas", "Impor", Import);
+        Note("Berkasnya tidak memuat kalender, lokasi, catatan, API key, atau data pribadi lain.");
 
         Header("Pengenalan");
         Action("Pilihan awal, langkah demi langkah", "Ulangi", () => _app.ShowIntro());

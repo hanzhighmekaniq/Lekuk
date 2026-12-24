@@ -88,8 +88,8 @@ public partial class NotificationsPage : PageView
     {
         icon.Margin = new Thickness(0, 0, 12, 0);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 8, 6) };
-        text.Children.Add(new TextBlock { Text = title, FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis });
-        if (detail.Length > 0) text.Children.Add(Make.Text(detail, "Dim", 12.5));
+        text.Children.Add(new TextBlock { Text = title, FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis }.Own());
+        if (detail.Length > 0) text.Children.Add(Make.Text(detail, "Dim", 12.5).Own());
         var main = new DockPanel();
         main.Children.Add(icon);
         main.Children.Add(text);

@@ -116,7 +116,7 @@ public partial class NotesPage : PageView
         List.Children.Clear();
         foreach (var note in items)
         {
-            var title = new TextBlock { Text = Short(note), FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            var title = new TextBlock { Text = Short(note), FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis }.Own();
             if (note.Id == _current) title.FontWeight = FontWeights.SemiBold;
             var text = new StackPanel { Margin = new Thickness(0, 6, 0, 7) };
             text.Children.Add(title);

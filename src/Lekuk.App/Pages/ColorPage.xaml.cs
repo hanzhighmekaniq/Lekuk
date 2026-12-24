@@ -38,7 +38,7 @@ public partial class ColorPage : PageView
         Buttons.Children.Add(_keep);
         Buttons.Children.Add(_voice);
         Buttons.Children.Add(off);
-        Buttons.Children.Add(Make.CopyButton(() => App.Shelf.Copy(Hex)));
+        CodeLine.Children.Add(Make.CopyButton(() => App.Shelf.Copy(Hex)));
         foreach (FrameworkElement button in Buttons.Children) button.Margin = new Thickness(0, 6, 6, 0);
         ShowState();
     }
@@ -92,7 +92,7 @@ public partial class ColorPage : PageView
         ShowButtons();
     }
 
-    private void ShowButtons() => _keep.Content = _kept ? T("Lanjutkan") : T("Tahan");
+    private void ShowButtons() => _keep.Content = _kept ? T("Lanjutkan") : T("Bekukan");
 
     // Datang dari thread kamera; bila tampilan belum sempat memakai gambar sebelumnya, gambar ini dilewati.
     private void OnFrame(CameraFrame frame)
@@ -125,7 +125,7 @@ public partial class ColorPage : PageView
         string name = ColorNames.Find(_color.R, _color.G, _color.B);
         Swatch.Background = new SolidColorBrush(Color.FromRgb(_color.R, _color.G, _color.B));
         if (Shade.Text != T(name)) Shade.Text = T(name);
-        Codes.Text = $"{Hex}   RGB {_color.R}, {_color.G}, {_color.B}";
+        Codes.Text = Fixed($"{Hex}   RGB {_color.R}, {_color.G}, {_color.B}");
 
         if (name != _candidate) (_candidate, _since) = (name, DateTime.Now);
         if (App.Settings.Current.ColorVoice && name != _spoken && DateTime.Now - _since > TimeSpan.FromSeconds(1.2)) Say(name);

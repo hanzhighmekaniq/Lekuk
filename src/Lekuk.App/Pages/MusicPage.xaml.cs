@@ -81,7 +81,7 @@ public partial class MusicPage : PageView
         Total.Text = media.Duration > TimeSpan.Zero ? Format(media.Duration) : "";
         Floating.IsChecked = settings.FloatingLyrics;
         Floating.SetResourceReference(ForegroundProperty, settings.FloatingLyrics ? "Accent" : "Fg");
-        Offset.Text = settings.LyricsOffsetMs == 0 ? T("Lirik pas") : string.Create(Culture, $"{settings.LyricsOffsetMs / 1000.0:+0.0;-0.0} {T("dtk")}");
+        Offset.Text = settings.LyricsOffsetMs == 0 ? T("Lirik pas") : $"{L.Fixed((settings.LyricsOffsetMs / 1000.0).ToString("+0.0;-0.0", Culture))} {T("dtk")}";
         OffsetPanel.Visibility = App.Media.Lyrics is { IsSynced: true } ? Visibility.Visible : Visibility.Collapsed;
         ShowPosition();
     }

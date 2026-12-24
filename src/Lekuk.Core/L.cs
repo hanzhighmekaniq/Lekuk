@@ -11,6 +11,12 @@ public enum ClockStyle { Auto, Hours24, Hours12 }
 /// <param name="Name">Nama bahasa dalam bahasanya sendiri, supaya tetap terbaca bila bahasa tampilannya salah pilih.</param>
 public sealed record LanguageInfo(AppLanguage Id, string Code, string Culture, string Name);
 
+/// <summary>Angka dengan pemisah ribuan yang tetap menentukan bentuk jamaknya.</summary>
+public readonly record struct Counted(long Value) : IFormattable
+{
+    public string ToString(string? format, IFormatProvider? provider) => Value.ToString("N0", provider);
+}
+
 /// <summary>Terjemahan dengan teks Indonesia sebagai kunci. Teks tanpa terjemahan tampil apa adanya.</summary>
 public static class L
 {
@@ -29,6 +35,18 @@ public static class L
     public static LanguageInfo Current { get; private set; } = All[0];
     public static CultureInfo Culture { get; private set; } = CultureInfo.GetCultureInfo("id-ID");
     public static bool IsRightToLeft => Current.Id == AppLanguage.Arabic;
+    public const string LeftMark = "\u200E", RightMark = "\u200F";
+
+    /// <summary>Arah baca menurut huruf pertamanya, seperti aturan Unicode; null bila tidak ada huruf, misalnya hanya angka.</summary>
+    public static bool? ReadsRightToLeft(string text)
+    {
+        foreach (var rune in text.EnumerateRunes())
+            if (System.Text.Rune.IsLetter(rune)) return rune.Value is >= 0x0590 and <= 0x08FF or >= 0xFB1D and <= 0xFDFF or >= 0xFE70 and <= 0xFEFF or >= 0x10800 and <= 0x10FFF or >= 0x1E800 and <= 0x1EFFF;
+        return null;
+    }
+
+    /// <summary>Menjaga urutan angka dan satuan Latin, misalnya "8 px" atau "400 × 250", di tampilan dari kanan ke kiri.</summary>
+    public static string Fixed(string text) => IsRightToLeft && ReadsRightToLeft(text) != true ? LeftMark + text + LeftMark : text;
     public static bool Is24Hour { get; private set; } = true;
 
     /// <summary>Mencatat setiap teks yang diminta, untuk mencari yang belum diterjemahkan.</summary>
@@ -44,6 +62,7 @@ public static class L
     {
         Current = Resolve(language, windows);
         Culture = Gregorian(region?.TwoLetterISOLanguageName == Current.Code ? region : CultureInfo.GetCultureInfo(Current.Culture));
+        if (IsRightToLeft) Culture = LatinDigits(Culture);
         _map = Current.Code == "id" ? new Dictionary<string, string>() : Load(Current.Code);
     }
 
@@ -53,6 +72,17 @@ public static class L
         if (culture.DateTimeFormat.Calendar is GregorianCalendar) return culture;
         var copy = (CultureInfo)culture.Clone();
         copy.DateTimeFormat.Calendar = copy.OptionalCalendars.OfType<GregorianCalendar>().FirstOrDefault() ?? new GregorianCalendar();
+        return copy;
+    }
+
+    // Lekuk menulis angka Latin dalam semua bahasa, jadi pemisahnya ikut Latin. Tanpa penanda arah, tanda minusnya pindah ke belakang angka.
+    private static CultureInfo LatinDigits(CultureInfo culture)
+    {
+        var copy = (CultureInfo)culture.Clone();
+        var number = copy.NumberFormat;
+        (number.NegativeSign, number.PercentSymbol) = (LeftMark + "-", "%");
+        if (number.NumberDecimalSeparator == "٫") number.NumberDecimalSeparator = number.PercentDecimalSeparator = number.CurrencyDecimalSeparator = ".";
+        if (number.NumberGroupSeparator == "٬") number.NumberGroupSeparator = number.PercentGroupSeparator = number.CurrencyGroupSeparator = ",";
         return copy;
     }
 
@@ -72,14 +102,16 @@ public static class L
         if (text.Contains(Plurals))
         {
             string[] forms = text.Split(Plurals);
-            long count = values.Select(v => v switch { int i => i, long l => l, _ => (long?)null }).FirstOrDefault(n => n is not null) ?? 0;
+            double count = values.Select(v => v switch { int i => i, long l => l, double d => d, Counted c => c.Value, _ => (double?)null }).FirstOrDefault(n => n is not null) ?? 0;
             text = forms[Math.Min(PluralForm(Current.Code, Math.Abs(count)), forms.Length - 1)];
         }
         return string.Format(Culture, text, values);
     }
 
     /// <summary>Urutan bentuk jamak untuk jumlah ini, menurut aturan CLDR.</summary>
-    public static int PluralForm(string code, long n) => code switch
+    public static int PluralForm(string code, double count) => PluralForms(code) == 1 ? 0 : count != Math.Floor(count) ? code switch { "pt" => count < 2 ? 0 : 1, "ar" => 5, _ => 1 } : PluralForm(code, (long)count);
+
+    private static int PluralForm(string code, long n) => code switch
     {
         "en" or "es" => n == 1 ? 0 : 1,
         "pt" => n is 0 or 1 ? 0 : 1,

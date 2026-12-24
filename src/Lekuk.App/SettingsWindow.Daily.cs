@@ -17,8 +17,8 @@ public partial class SettingsWindow
         Range("Pengingat tugas seharian", 4, 20, 1, Hour, s.TaskMorningHour, (x, v) => x.TaskMorningHour = v);
         Header("Air minum");
         Choice("Tampilan", [("Cincin", WaterStyle.Ring), ("Klasik, gelas", WaterStyle.Classic)], s.WaterStyle, (x, v) => x.WaterStyle = v);
-        Range("Target harian", 500, 6000, 250, " ml", s.WaterGoal, (x, v) => x.WaterGoal = v, 66);
-        Range("Sekali minum", 50, 1000, 50, " ml", s.WaterGlass, (x, v) => x.WaterGlass = v, 66);
+        Range("Target harian", 500, 6000, 250, WaterBook.Volume, s.WaterGoal, (x, v) => x.WaterGoal = v, 66);
+        Range("Sekali minum", 50, 1000, 50, WaterBook.Volume, s.WaterGlass, (x, v) => x.WaterGlass = v, 66);
         Toggle("Ingatkan minum", s.WaterRemind, (x, v) => x.WaterRemind = v);
         Range("Jarak pengingat", 15, 240, 15, T(" mnt"), s.WaterInterval, (x, v) => x.WaterInterval = v, 66);
         Range("Aktif mulai pukul", 0, 22, 1, Hour, s.WaterFrom, (x, v) => x.WaterFrom = v);
@@ -27,7 +27,7 @@ public partial class SettingsWindow
         Toggle("Kirim juga sebagai notifikasi Windows", s.WaterDesktop, (x, v) => x.WaterDesktop = v);
         Action("Catatan air hari ini", "Kosongkan", _app.Water.Clear);
         Header("Keuangan");
-        Entry("Simbol mata uang", "Rp", s.Currency, (x, v) => x.Currency = v, v => v.Length is > 0 and <= 5);
+        Entry("Simbol mata uang", Culture.NumberFormat.CurrencySymbol, s.Currency, (x, v) => x.Currency = v, v => v.Length is > 0 and <= 5);
         Note("Catatan keuangan hanya tersimpan di komputer ini dan tidak terhubung ke akun mana pun.");
     }
 
@@ -57,7 +57,7 @@ public partial class SettingsWindow
             PlaceRow();
             Choice("Metode perhitungan", [.. Enum.GetValues<PrayerMethod>().Select(m => (PrayerPage.MethodName(m), m))], s.PrayerMethod, (x, v) => x.PrayerMethod = v);
             Choice("Asar", [("Syafii, Maliki, Hanbali", false), ("Hanafi", true)], s.HanafiAsr, (x, v) => x.HanafiAsr = v);
-            Range("Koreksi tanggal Hijriah", -2, 2, 1, T(" hari"), s.HijriCorrection, (x, v) => x.HijriCorrection = v, 58);
+            Range("Koreksi tanggal Hijriah", -2, 2, 1, v => T("{0} hari", v), s.HijriCorrection, (x, v) => x.HijriCorrection = v, 58);
         }
         Header("Pengingat");
         Toggle("Ingatkan saat waktunya tiba", s.PrayerAlerts, (x, v) => x.PrayerAlerts = v);
@@ -129,8 +129,9 @@ public partial class SettingsWindow
     private static CustomTime[] ReadTimes(string text) =>
     [
         .. text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Select(line => System.Text.RegularExpressions.Regex.Match(line, @"^(?<n>.+?)\s+(?<h>\d{1,2})[.:](?<m>\d{2})$"))
+            .Select(line => System.Text.RegularExpressions.Regex.Match(line, @"^(?<n>.+?)\s+(?<h>\d{1,2})[.:](?<m>\d{2})(?:\s*(?:(?<am>am|ص)|(?<pm>pm|م)))?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             .Where(m => m.Success && int.Parse(m.Groups["h"].Value) < 24 && int.Parse(m.Groups["m"].Value) < 60)
-            .Select(m => new CustomTime(m.Groups["n"].Value.TrimEnd(',', '-', ':', ' '), new TimeOnly(int.Parse(m.Groups["h"].Value), int.Parse(m.Groups["m"].Value)))),
+            .Select(m => (Name: m.Groups["n"].Value.TrimEnd(',', '-', ':', ' '), Hour: int.Parse(m.Groups["h"].Value), Minute: int.Parse(m.Groups["m"].Value), Am: m.Groups["am"].Success, Pm: m.Groups["pm"].Success))
+            .Select(t => new CustomTime(t.Name, new TimeOnly(t.Pm && t.Hour < 12 ? t.Hour + 12 : t.Am && t.Hour == 12 ? 0 : t.Hour, t.Minute))),
     ];
 }

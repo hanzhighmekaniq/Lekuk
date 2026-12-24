@@ -29,7 +29,7 @@ public sealed class HudService
     public static HudMessage Volume(AudioState audio)
     {
         double level = audio.Volume ?? 0;
-        return audio.Muted ? new("\uE74F", "", 0, T("Senyap")) : new(VolumeIcon(level), "", level, $"{Math.Round(level * 100)}%");
+        return audio.Muted ? new("\uE74F", "", 0, T("Disenyapkan")) : new(VolumeIcon(level), "", level, $"{Math.Round(level * 100)}%");
     }
 
     public static string VolumeIcon(double level) => level switch { <= 0 => "\uE992", < 0.34 => "\uE993", < 0.67 => "\uE994", _ => "\uE995" };

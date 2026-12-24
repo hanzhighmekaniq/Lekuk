@@ -178,7 +178,7 @@ public partial class CalendarPage : PageView
         var source = Source(item.SourceId);
         string time = item.AllDay ? T("Seharian") : item.End.Date == item.Start.Date ? $"{TaskText.Clock(item.Start)} - {TaskText.Clock(item.End)}" : T("Mulai {0}", TaskText.Schedule(new QuickTask("", null, item.Start), DateTime.Now));
         var text = new StackPanel { Margin = new Thickness(0, 5, 0, 5), VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = item.Title, FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(new TextBlock { Text = item.Title, FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis }.Own());
         text.Children.Add(Make.Text(item.Location.Length > 0 ? $"{time}, {item.Location}" : time, "Dim", 12));
         var main = new DockPanel();
         main.Children.Add(Dot(source is null ? Theme.Gray : CalendarService.Color(source), 8, 10));
@@ -194,9 +194,9 @@ public partial class CalendarPage : PageView
         bool done = task.Done is not null;
         var check = new CheckBox { IsChecked = done, Margin = new Thickness(-6, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
         check.SetResourceReference(StyleProperty, "RoundCheck");
-        AutomationProperties.SetName(check, done ? T("Belum selesai: {0}", task.Title) : T("Selesaikan: {0}", task.Title));
+        AutomationProperties.SetName(check, done ? T("Tandai belum selesai: {0}", task.Title) : T("Selesaikan: {0}", task.Title));
         check.WhenToggled(_ => App.Tasks.Change((b, now) => b.SetDone(task.Id, !done, now)));
-        var title = new TextBlock { Text = task.Title, FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = task.Title, FontSize = 13.5, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }.Own();
         if (done) { title.TextDecorations = TextDecorations.Strikethrough; title.Tint("FgFaint"); }
         var main = new DockPanel();
         main.Children.Add(check);

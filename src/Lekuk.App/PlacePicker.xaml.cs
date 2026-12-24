@@ -62,7 +62,7 @@ public partial class PlacePicker : Window
             Status.Text = found.Count > 0 || Search.Text.Trim().Length < 2 ? "" : T("Kota tidak ditemukan. Coba ejaan lain.");
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException) { Status.Text = T("Tidak bisa mencari. Periksa sambungan internet."); }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException) { Status.Text = T("Tidak bisa mencari. Periksa koneksi internet."); }
     }
 
     private void Finish(Place? place)

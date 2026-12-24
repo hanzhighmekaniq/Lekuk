@@ -15,7 +15,7 @@ public partial class SettingsWindow
     {
         var s = _settings.Current;
         Header("Kalender");
-        Choice("Awal minggu", [("Senin", DayOfWeek.Monday), ("Minggu", DayOfWeek.Sunday)], s.WeekStart, (x, v) => x.WeekStart = v);
+        Choice("Hari pertama pekan", [("Senin", DayOfWeek.Monday), ("Minggu", DayOfWeek.Sunday)], s.WeekStart, (x, v) => x.WeekStart = v);
         Range("Ingatkan acara lebih awal", 0, 60, 5, T(" mnt"), s.EventAlertMinutes, (x, v) => x.EventAlertMinutes = v, 58);
         Header("Kalender yang ditampilkan");
         if (s.Calendars.Length == 0) Note("Belum ada. Tugas berjadwal selalu tampil di kalender.");

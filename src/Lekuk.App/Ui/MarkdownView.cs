@@ -15,6 +15,7 @@ public sealed class MarkdownView(Func<string, bool> copy) : StackPanel
     public void Update(string text)
     {
         var next = Markdown.Parse(text);
+        FlowDirection = Direction.Of(text);
         int same = 0;
         while (same < next.Count && same < _blocks.Count && next[same] == _blocks[same]) same++;
         Children.RemoveRange(same, Children.Count - same);
@@ -91,7 +92,7 @@ public sealed class MarkdownView(Func<string, bool> copy) : StackPanel
         var panel = new StackPanel();
         panel.Children.Add(head);
         panel.Children.Add(text);
-        var box = new Border { CornerRadius = new CornerRadius(10), Child = panel };
+        var box = new Border { CornerRadius = new CornerRadius(10), Child = panel }.Drawn();
         box.SetResourceReference(Border.BackgroundProperty, "Soft");
         return box;
     }
