@@ -55,6 +55,8 @@ public sealed class CaptureService(SettingsService settings, AlertService alerts
         // Tangkapan layar lebih berguna tanpa notch, seperti pada laptop yang notch-nya memang fisik.
         var own = settings.Current.CaptureShowsNotch ? [] : Application.Current.Windows.Cast<Window>()
             .Where(w => w is NotchWindow or FloatingLyrics && w.IsVisible).Select(w => new WindowInteropHelper(w).Handle).ToList();
+        // Panel Pusat Kontrol yang sedang masuk lagi setelah ubin tangkapannya diklik.
+        own.AddRange(Application.Current.Windows.OfType<Docking.ShadeWindow>().Where(w => w is { IsVisible: true, IsOpen: false }).Select(w => new WindowInteropHelper(w).Handle));
         try
         {
             foreach (nint window in own) ScreenCapture.SetHidden(window, true);

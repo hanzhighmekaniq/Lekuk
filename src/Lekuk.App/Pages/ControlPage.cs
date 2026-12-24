@@ -13,9 +13,15 @@ namespace Lekuk.App.Pages;
 /// <summary>Pusat Kontrol: sakelar perangkat, penggeser, musik, dan menu daya.</summary>
 public sealed class ControlPage : PageView
 {
-    private const double Gap = 8, Side = 24;
-    private const ushort Win = 0x5B, K = 0x4B, P = 0x50;
+    private const double Gap = 8;
+    private const ushort Win = 0x5B, K = 0x4B;
 
+    private readonly int _columns;
+    private readonly double _side;
+    private readonly Action _leave;
+    private readonly Action<Control> _focus;
+    private readonly Grid _root;
+    private ControlList? _list;
     private readonly WrapPanel _tiles = new();
     private readonly StackPanel _power = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _empty = Make.Text(T("Semua modul disembunyikan. Pilih yang ingin ditampilkan di Pengaturan, bagian Pusat Kontrol."));
@@ -27,9 +33,13 @@ public sealed class ControlPage : PageView
     private int _ticks;
     private bool _updating;
 
-    public ControlPage(AppServices app) : base(app)
+    /// <param name="columns">6 di notch, 4 untuk panel ramping di pojok layar.</param>
+    /// <param name="leave">Menutup tempat halaman ini berada; bawaannya notch.</param>
+    /// <param name="focus">Memberi fokus ke kolom ketik di dalam daftarnya.</param>
+    public ControlPage(AppServices app, int columns = 6, Action? leave = null, Action<Control>? focus = null) : base(app)
     {
-        var root = new Grid { Margin = new Thickness(Side, 4, Side - Gap, 0) };
+        (_columns, _side, _leave, _focus) = (columns, columns == 6 ? 24 : 16, leave ?? (() => App.CloseNotch()), focus ?? (box => App.FocusField(box)));
+        var root = _root = new Grid { Margin = new Thickness(_side, 4, _side - Gap, 0) };
         _tiles.VerticalAlignment = _empty.VerticalAlignment = VerticalAlignment.Top;
         _empty.TextWrapping = TextWrapping.Wrap;
         root.Children.Add(_tiles);
@@ -47,28 +57,48 @@ public sealed class ControlPage : PageView
     }
 
     private (double W, double H) Unit => _size switch { ControlSize.Small => (88, 54), ControlSize.Large => (112, 76), _ => (100, 64) };
-    public override Size PageSize => new(6 * Unit.W + 5 * Gap + 2 * Side, _power.IsVisible || _power.Visibility == Visibility.Visible ? 190 : _height);
+    public override Size PageSize => new(_columns * Unit.W + (_columns - 1) * Gap + 2 * _side, _list is { } list ? 50 + 4 + list.Tall + 10 : _power.IsVisible || _power.Visibility == Visibility.Visible ? 190 : _height);
 
     public override void Refresh()
     {
         // Hotspot dan radio bisa diubah dari tempat lain tanpa pemberitahuan.
         if (IsShown && _ticks++ % 3 == 0) _ = App.System.RefreshAsync();
+        _list?.Tick();
         Update();
     }
 
     protected override void OnShown() => _ticks = 0;
-    protected override void OnHidden() => ShowPower(false);
+    protected override void OnHidden() => ShowList(null);
 
     public override bool OnEscape()
     {
-        if (_power.Visibility != Visibility.Visible) return false;
-        ShowPower(false);
+        if (_power.Visibility != Visibility.Visible && _list is null) return false;
+        ShowList(null);
         return true;
+    }
+
+    /// <summary>Daftar yang sedang menggantikan ubin; null bila ubinnya yang tampil.</summary>
+    public ControlModule? Shown { get; private set; }
+
+    /// <summary>Mengganti ubin dengan daftar Wi-Fi, Bluetooth, perangkat suara, atau proyeksi; null mengembalikan ubinnya.</summary>
+    public void ShowList(ControlModule? module)
+    {
+        ShowPower(false);
+        if (module is not { } wanted) return;
+        Action back = () => ShowList(null);
+        _list = wanted switch { ControlModule.Wifi => new WifiList(App, back, _focus), ControlModule.Bluetooth => new BluetoothList(App, back), ControlModule.Sound => new SoundList(App, back), _ => new ProjectList(App, back) };
+        Shown = wanted;
+        _tiles.Show(false);
+        _empty.Show(false);
+        _root.Children.Add(_list);
+        _list.Start();
+        RequestResize();
     }
 
     public void ShowPower(bool show)
     {
         _armed.Stop();
+        if (_list is not null) { _list.Stop(); _root.Children.Remove(_list); (_list, Shown) = (null, null); }
         if (show) BuildPower();
         _power.Show(show);
         _tiles.Show(!show);
@@ -97,8 +127,8 @@ public sealed class ControlPage : PageView
         _updates.Clear();
         _tiles.Children.Clear();
         foreach (var module in _modules) _tiles.Children.Add(Tile(module));
-        _empty.Show(_modules.Length == 0);
-        _tiles.Measure(new Size(6 * Unit.W + 6 * Gap, double.PositiveInfinity));
+        _empty.Show(_modules.Length == 0 && _list is null);
+        _tiles.Measure(new Size(_columns * (Unit.W + Gap), double.PositiveInfinity));
         _height = 50 + 4 + Math.Max(_tiles.DesiredSize.Height, 60) + 10;
         Update();
         RequestResize();
@@ -118,21 +148,21 @@ public sealed class ControlPage : PageView
         return module switch
         {
             ControlModule.Wifi => Wide("\uE701", "Wi-Fi", () => system.Radios.Wifi, system.SetWifiAsync,
-                () => system.Network is { IsWifi: true } n ? n.Name : T("Tidak tersambung"), "ms-settings:network-wifi"),
-            ControlModule.Bluetooth => Wide("\uE702", "Bluetooth", () => system.Radios.Bluetooth, system.SetBluetoothAsync, () => T("Aktif"), "ms-settings:bluetooth"),
+                () => system.Network is { IsWifi: true } n ? n.Name : T("Tidak tersambung"), module),
+            ControlModule.Bluetooth => Wide("\uE702", "Bluetooth", () => system.Radios.Bluetooth, system.SetBluetoothAsync, () => T("Aktif"), module),
             ControlModule.Hotspot => Toggle("\uE88A", T("Hotspot"), () => system.Hotspot, system.SetHotspotAsync, T("Membagikan internet komputer ini")),
             ControlModule.Airplane => Toggle("\uE709", T("Mode pesawat"), () => system.Radios is { Wifi: null, Bluetooth: null } ? null : system.IsAirplane, system.SetAirplaneAsync, T("Mematikan Wi-Fi dan Bluetooth sekaligus")),
             ControlModule.Mute => Toggle("\uE74F", T("Senyap"), () => system.Audio.Volume is null ? null : system.Audio.Muted, Now(system.SetMuted)),
             ControlModule.Quiet => Toggle("\uE708", T("Mode tenang"), () => App.Settings.Current.QuietMode, Now(on => App.Settings.Update(s => s.QuietMode = on)), T("Mematikan peringatan dan suara dari Lekuk")),
             ControlModule.DarkMode => Toggle("\uE793", T("Mode gelap"), () => !system.IsLight, Now(on => system.SetLight(!on)), T("Tema gelap untuk Windows dan aplikasi")),
             ControlModule.Lock => Command("\uE72E", T("Kunci"), PowerActions.Lock, T("Mengunci Windows")),
-            ControlModule.Capture => Command("\uE722", T("Tangkap layar"), () => { App.CloseNotch(); _ = App.Capture.AreaAsync(); }, T("Pilih area, jendela, atau seluruh layar")),
+            ControlModule.Capture => Command("\uE722", T("Tangkap layar"), () => { _leave(); _ = App.Capture.AreaAsync(); }, T("Pilih area, jendela, atau seluruh layar")),
             ControlModule.Power => Command("\uE7E8", T("Daya"), () => ShowPower(true), T("Tidur, mulai ulang, atau matikan")),
             ControlModule.Cast => Command("\uEC15", T("Cast"), () => InputSender.Press(Win, K), T("Menampilkan layar ini di perangkat lain")),
-            ControlModule.Project => Command("\uEBC6", T("Proyeksi"), () => InputSender.Press(Win, P), T("Memilih tampilan saat memakai monitor kedua")),
+            ControlModule.Project => Command("\uEBC6", T("Proyeksi"), () => ShowList(module), T("Memilih tampilan saat memakai monitor kedua")),
             ControlModule.Display => Slider(T("Kecerahan layar"), () => system.Brightness, v => system.SetBrightness((int)v), () => ("\uE706", T("Kecerahan layar")), () => Shell.Open("ms-settings:display")),
             ControlModule.Sound => Slider(T("Volume"), () => system.Audio.Volume is float v ? Math.Round(v * 100) : null, v => system.SetVolume((float)v / 100),
-                () => (system.Audio.Muted ? "\uE74F" : HudService.VolumeIcon(system.Audio.Volume ?? 0), system.Audio.Muted ? T("Bunyikan") : T("Senyapkan")), () => system.SetMuted(!system.Audio.Muted)),
+                () => (system.Audio.Muted ? "\uE74F" : HudService.VolumeIcon(system.Audio.Volume ?? 0), system.Audio.Muted ? T("Bunyikan") : T("Senyapkan")), () => system.SetMuted(!system.Audio.Muted), module),
             _ => Music(),
         };
     }
@@ -202,7 +232,7 @@ public sealed class ControlPage : PageView
         return button;
     }
 
-    private Grid Wide(string icon, string label, Func<bool?> state, Func<bool, Task<bool>> set, Func<string> detail, string settings)
+    private Grid Wide(string icon, string label, Func<bool?> state, Func<bool, Task<bool>> set, Func<string> detail, ControlModule list)
     {
         var glyph = Make.Glyph(icon, _size == ControlSize.Large ? 22 : 19);
         glyph.Margin = new Thickness(16, 0, 12, 0);
@@ -220,7 +250,7 @@ public sealed class ControlPage : PageView
         var button = Switch(face, label, state, set, null);
         button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
 
-        var more = Make.IconButton("\uE76C", T("Pengaturan {0}", label), () => Shell.Open(settings));
+        var more = Make.IconButton("\uE76C", T("Pilih {0}", label), () => ShowList(list));
         Direction.Turn(more);
         (more.HorizontalAlignment, more.FontSize, more.Margin) = (HorizontalAlignment.Right, 11, new Thickness(0, 0, 4, 0));
         _updates.Add(() =>
@@ -234,7 +264,7 @@ public sealed class ControlPage : PageView
         return Sized(grid, 2);
     }
 
-    private Border Slider(string label, Func<double?> value, Action<double> set, Func<(string Icon, string Label)> button, Action click)
+    private Border Slider(string label, Func<double?> value, Action<double> set, Func<(string Icon, string Label)> button, Action click, ControlModule? list = null)
     {
         var icon = Make.IconButton("", label, click);
         icon.Margin = new Thickness(6, 0, 4, 0);
@@ -260,9 +290,17 @@ public sealed class ControlPage : PageView
         var panel = new DockPanel();
         DockPanel.SetDock(number, Dock.Right);
         panel.Children.Add(icon);
+        if (list is { } choices)
+        {
+            var more = Make.IconButton("\uE76C", T("Pilih perangkat suara"), () => ShowList(choices));
+            Direction.Turn(more);
+            (more.FontSize, more.Margin) = (11, new Thickness(-8, 0, 4, 0));
+            DockPanel.SetDock(more, Dock.Right);
+            panel.Children.Add(more);
+        }
         panel.Children.Add(number);
         panel.Children.Add(slider);
-        return Sized(Card(panel), 3);
+        return Sized(Card(panel), _columns == 6 ? 3 : _columns);
     }
 
     private Border Music()
@@ -352,7 +390,7 @@ public sealed class ControlPage : PageView
                     return;
                 }
                 ShowPower(false);
-                App.CloseNotch();
+                _leave();
                 run();
             }, "SoftButton");
             (button.Height, button.Padding, button.Margin) = (68, new Thickness(0), new Thickness(0, 0, Gap, 0));

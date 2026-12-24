@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Lekuk.App.Pages;
 using Lekuk.App.Ui;
 using Lekuk.Core;
@@ -13,15 +14,26 @@ namespace Lekuk.App;
 /// <summary>Isi notch saat tertutup: tiga slot, dengan kegiatan yang sedang berlangsung di tengah.</summary>
 public partial class IdleBar : UserControl
 {
-    private const double MinWidthClosed = 204, ThinWidth = 116;
+    private const double MinWidthClosed = 204, ThinWidth = 116, LyricWidth = 240, LyricLeast = 150;
+    /// <summary>Batas lebar selama lirik tampil, yang juga disisakan bar atas; hanya terlewati bila slot sampingnya sangat penuh.</summary>
+    public const double LyricMost = 480;
     private static readonly TimeSpan FinishedVisible = TimeSpan.FromSeconds(10);
 
-    private sealed record Activity(string Text, Brush? Dot = null, ImageSource? Picture = null, string? Glyph = null);
+    private sealed record Activity(string Text, Brush? Dot = null, ImageSource? Picture = null, string? Glyph = null, bool Sings = false);
 
     private string _measured = "";
     private double _width = MinWidthClosed;
+    private readonly DispatcherTimer _nextLine = new();
+    private readonly TranslateTransform _roll = new();
+    private AppServices? _app;
+    private string _line = "";
 
-    public IdleBar() => InitializeComponent();
+    public IdleBar()
+    {
+        InitializeComponent();
+        Lyric.RenderTransform = _roll;
+        _nextLine.Tick += (_, _) => Sing();
+    }
 
     public bool IsGreeting => Hello.Visibility == Visibility.Visible;
 
@@ -46,6 +58,8 @@ public partial class IdleBar : UserControl
     public double Update(AppServices app, ClosedLook look = ClosedLook.Full, bool open = false)
     {
         var s = app.Settings.Current;
+        _app = app;
+        _nextLine.Stop();
         bool full = look == ClosedLook.Full && !IsGreeting;
         Show(LeftPart, full);
         Show(RightPart, full);
@@ -65,9 +79,16 @@ public partial class IdleBar : UserControl
         var system = app.Stats.Snapshot with { Tasks = app.Tasks.LeftToday, Water = (int)(app.Water.Progress * 100) };
 
         Write(Left, s.LeftSlot, IdleText.Format(s.LeftSlot, now, system), power);
-        if (full && activity is null) Write(Center, s.CenterSlot, IdleText.Format(s.CenterSlot, now, system), power);
+        string chosen = full ? IdleText.Format(s.CenterSlot, now, system) : "";
+        if (full && activity is null) Write(Center, s.CenterSlot, chosen, power);
         else Write(Center, IdleSlot.Empty, activity?.Text ?? L.Clock(now), power);
-        Show(Center, Center.Text.Length > 0);
+        bool sings = activity is { Sings: true };
+        Show(Center, Center.Text.Length > 0 && !sings);
+        Show(LyricBox, sings);
+        // Kegiatan seperti status AI bisa berlangsung berjam-jam, jadi isi pilihan pengguna tampil di sebelahnya.
+        bool beside = activity is not null && chosen.Length > 0;
+        Write(Extra, beside ? s.CenterSlot : IdleSlot.Empty, beside ? chosen : "", power);
+        Show(Extra, beside);
         Show(Logo, !full && s.ThinLogo);
         (Logo.Width, Logo.Margin) = (15, new Thickness(0, 0, 8, 0));
         // Matanya menempati bagian tengah selama tidak ada yang perlu ditampilkan di sana.
@@ -99,13 +120,53 @@ public partial class IdleBar : UserControl
         RingText.Text = $"{Math.Round((ring ?? 0) * 100)}%";
 
         // Mengukur ulang hanya bila isinya berubah.
-        string signature = $"{look}|{eyes}|{Logo.Visibility}|{Left.Text}|{Center.Text}|{Right.Text}|{activity?.Glyph}|{activity?.Dot is null}|{activity?.Picture is null}|{Ring.Visibility}{(s.RingPercent ? RingText.Text : "")}|{power.PluggedIn}";
-        if (signature == _measured) return _width;
+        string signature = $"{look}|{eyes}|{Logo.Visibility}|{Left.Text}|{Center.Text}|{Extra.Text}|{Right.Text}|{activity?.Glyph}|{activity?.Dot is null}|{activity?.Picture is null}|{sings}|{Ring.Visibility}{(s.RingPercent ? RingText.Text : "")}|{power.PluggedIn}";
+        if (signature == _measured)
+        {
+            if (sings && !open) Sing();
+            return _width;
+        }
         _measured = signature;
+        LyricBox.Width = LyricWidth;
         if (!full) return _width = Math.Ceiling(Math.Max(84, Need(CenterPart)));
         double side = Math.Max(Need(LeftPart), Need(RightPart));
-        _width = Math.Ceiling(Math.Max(MinWidthClosed, 2 * side + Need(CenterPart) + (CenterPart.Visibility == Visibility.Visible ? 0 : 24)));
+        double middle = Need(CenterPart), over = sings ? Math.Clamp(2 * side + middle - LyricMost, 0, LyricWidth - LyricLeast) : 0;
+        if (over > 0) LyricBox.Width = Math.Floor(LyricWidth - over);
+        _width = Math.Ceiling(Math.Max(MinWidthClosed, 2 * side + middle - over + (CenterPart.Visibility == Visibility.Visible ? 0 : 24)));
+        _line = "";
+        if (sings && !open) Sing();
         return _width;
+    }
+
+    /// <summary>Menampilkan baris yang sedang dinyanyikan, lalu bangun lagi tepat saat baris berikutnya.</summary>
+    private void Sing()
+    {
+        _nextLine.Stop();
+        if (_app?.Media is not { Current: { IsPlaying: true } media, Lyrics: { IsSynced: true } lyrics }) return;
+        var position = _app.Media.LyricPosition;
+        int index = lyrics.IndexAt(position);
+        var wait = lyrics.UntilNext(position);
+        if (wait is { } soon)
+        {
+            _nextLine.Interval = TimeSpan.FromMilliseconds(Math.Clamp(soon.TotalMilliseconds + 5, 15, 10_000));
+            _nextLine.Start();
+        }
+        // Sebelum baris pertama, judulnya memperkenalkan lagunya.
+        string text = index < 0 ? media.Title : lyrics.Lines[index].Text is { Length: > 0 } words ? words : "♪", line = $"{media.TrackKey}|{index}|{text}";
+        if (line == _line) return;
+        _line = line;
+        Lyric.Text = text;
+        double room = LyricBox.Width, over = Need(Lyric) - room;
+        Canvas.SetLeft(Lyric, Math.Max(0, -over / 2));
+        Lyric.Play(OpacityProperty, 1, 180, from: 0);
+        _roll.Play(TranslateTransform.YProperty, 0, 220, new CubicEase(), from: 7);
+        _roll.BeginAnimation(TranslateTransform.XProperty, null);
+        // Baris yang tidak muat berjalan ke samping sampai ujungnya terbaca sebelum baris berikutnya.
+        Lyric.TextTrimming = over > 0 && !Motion.IsOn ? TextTrimming.CharacterEllipsis : TextTrimming.None;
+        Lyric.MaxWidth = over > 0 && !Motion.IsOn ? room : double.PositiveInfinity;
+        if (over <= 0 || !Motion.IsOn) return;
+        double span = Math.Clamp(wait?.TotalMilliseconds ?? 5000, 900, 9000);
+        _roll.Play(TranslateTransform.XProperty, new DoubleAnimation(0, -over - 2, TimeSpan.FromMilliseconds(span * 0.55)) { BeginTime = TimeSpan.FromMilliseconds(span * 0.2) });
     }
 
     private static bool IsLow(PowerState power) => power is { Percent: <= 20, PluggedIn: false };
@@ -135,11 +196,10 @@ public partial class IdleBar : UserControl
         if (!urgent && s.ShowTimerInBar && app.Timers.RunningText(now) is { } time) return new(time, Glyph: "\uE916");
         if (!urgent && s.PrayerInBar && app.Prayer.IsReady && app.Prayer.Next(now) is { } prayer && prayer.At - now < TimeSpan.FromMinutes(15))
             return new($"{prayer.Name} {PrayerService.Left(prayer.At - now)}", Glyph: "\uE823");
-        if (session is not null) return new(AiText.Short(session, now), Dot: AiPage.StateColor(session.State));
-
-        if (s.ShowMusicInBar && app.Media.Current is { IsPlaying: true } media)
-            return new(media.Title, Picture: app.Media.Cover, Glyph: app.Media.Cover is null ? "\uE8D6" : null);
-        return null;
+        // Selama lagu diputar, status AI yang tidak mendesak cukup berupa titik di sebelahnya.
+        if (!urgent && s.ShowMusicInBar && app.Media.Current is { IsPlaying: true } media)
+            return new(media.Title, session is null ? null : AiPage.StateColor(session.State), app.Media.Cover, app.Media.Cover is null ? "\uE8D6" : null, s.LyricsInBar && app.Media.Lyrics is { IsSynced: true });
+        return session is null ? null : new(AiText.Short(session, now), Dot: AiPage.StateColor(session.State));
     }
 
     private static double Need(UIElement part)

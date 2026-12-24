@@ -268,6 +268,21 @@ public sealed class DockWindow : Window
 
     public Rect PlateArea => _plateArea;
 
+    /// <summary>Letak di layar untuk panel seukuran ini, tepat di atas ikonnya dan tidak keluar dari layar.</summary>
+    public (int Left, int Top) Above(DockTile tile, double width, double height, double gap)
+    {
+        var rest = RestOf(tile);
+        double plate = _height - _bottom - _plateHeight, top = Math.Min(plate, plate + _pad - _size * (_largest - 1));
+        double left = Math.Clamp(rest.X + rest.Width / 2 - width / 2, gap, Math.Max(gap, Wide - width - gap));
+        var (x, y) = OverlayWindow.Position(_hwnd);
+        return (x + (int)Math.Round(left * _dpi), y + (int)Math.Round((top - gap - height) * _dpi));
+    }
+
+    /// <summary>Menyembunyikan nama ikon yang ditunjuk, karena panelnya muncul di tempat yang sama.</summary>
+    public void HideName() => _bubble.Play(OpacityProperty, 0, 60);
+
+    private void ClosePeek() { if (_host.Peek.IsOpenOn(this)) _host.Peek.Close(); }
+
     /// <summary>Titik tengah ikon ini dari kiri layar, 0 sampai 1.</summary>
     public double CenterOf(DockTile tile) => RestOf(tile) is var r ? (r.X + r.Width / 2) / Wide : 0.5;
 
@@ -277,7 +292,7 @@ public sealed class DockWindow : Window
         if (_hwnd == 0 || Fixed is not null) return;
         var s = Settings;
         bool full = _app.IsFullscreenOn(_monitor);
-        if (full != _full) { _full = full; if (full) Hide(); else { Show(); Locate(); } }
+        if (full != _full) { _full = full; if (full) { Hide(); ClosePeek(); } else { Show(); Locate(); } }
         CheckDesktop();
         bool hide = s.DockHiding switch
         {
@@ -359,6 +374,7 @@ public sealed class DockWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        ClosePeek();
         CompositionTarget.Rendering -= OnFrame;
         _bar?.Release();
         _hwnd = 0;
@@ -388,7 +404,7 @@ public sealed class DockWindow : Window
         double target = _inside && _dragged is null ? 1 : 0;
         _strength = Near(_strength, target, dt, 0.055);
         _pull = _strength < 0.02 ? _mouse : Near(_pull, _mouse, dt, 0.022, 0.05);
-        double hidden = _hide && !_inside && _dragged is null && !_host.Menus.IsOpenOn(this) && _status.Current?.IsOpen != true ? 1 : 0;
+        double hidden = _hide && !_inside && _dragged is null && !_host.Menus.IsOpenOn(this) && !_host.Peek.IsOpenOn(this) && _status.Current?.IsOpen != true ? 1 : 0;
         _hidden = Near(_hidden, hidden, dt, 0.07);
         foreach (var tile in _tiles.ToList())
         {
@@ -488,7 +504,9 @@ public sealed class DockWindow : Window
         if (tile != _under)
         {
             _under = tile;
-            if (tile is not null && !Settings.DockLabels) { _name.Text = tile.Title; _bubble.Play(OpacityProperty, 1, 90); }
+            _host.Peek.Hover(this, tile);
+            // Pilihan jendela sudah memuat judulnya.
+            if (tile is not null && !Settings.DockLabels && !(_host.Peek.IsOpen && tile is { Kind: DockKind.App, Running: not null })) { _name.Text = tile.Title; _bubble.Play(OpacityProperty, 1, 90); }
             else _bubble.Play(OpacityProperty, 0, 110);
         }
         if (tile is null) return;
@@ -556,7 +574,11 @@ public sealed class DockWindow : Window
     /// <summary>Ikon di titik ini. Celah antar ikon dan tepi layar di bawahnya milik ikon yang sedang disorot.</summary>
     private DockTile? TileAt(object source) => Find<DockTile>(source) ?? (Find<StatusStrip>(source) is null ? _under : null);
 
-    internal void PointerDown(DockTile? tile, Point at) => (_pressed, _pressAt) = (tile, at);
+    internal void PointerDown(DockTile? tile, Point at)
+    {
+        (_pressed, _pressAt) = (tile, at);
+        _host.Peek.Close();
+    }
 
     internal void PointerUp(DockTile? tile, ModifierKeys keys)
     {

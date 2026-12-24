@@ -10,12 +10,9 @@ namespace Lekuk.App.Docking;
 /// <summary>Stage Manager: aplikasi yang baru dipakai berjajar di tepi layar dengan gambar jendelanya.</summary>
 public sealed class StageHost : IDisposable
 {
-    private const int PictureWidth = 480;
     private readonly AppServices _app;
     private readonly DockHost _dock;
     private readonly Dictionary<string, StageWindow> _windows = [];
-    private readonly Dictionary<nint, ImageSource> _pictures = [];
-    private readonly HashSet<nint> _taking = [];
     private readonly Recency<string> _order = new();
     private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private bool _on, _waiting;
@@ -28,13 +25,14 @@ public sealed class StageHost : IDisposable
         app.Settings.Changed += Sync;
         app.ThemeChanged += Refresh;
         dock.Running.Changed += OnRunning;
+        dock.Pictures.Changed += OnPicture;
         _watch.Tick += (_, _) => { foreach (var w in _windows.Values) w.CheckSpace(); };
         SystemEvents.DisplaySettingsChanged += OnDisplay;
         SystemEvents.UserPreferenceChanged += OnWorkArea; // Dock dan bar memesan atau melepas tempatnya
         Sync();
     }
 
-    public ImageSource? Picture(nint window) => _pictures.GetValueOrDefault(window);
+    public ImageSource? Picture(nint window) => _dock.Pictures.Of(window);
 
     /// <summary>Aplikasi untuk layar ini, yang terbaru lebih dulu, tanpa yang sedang dipakai.</summary>
     public IReadOnlyList<RunningApp> For(string device)
@@ -53,7 +51,7 @@ public sealed class StageHost : IDisposable
             _on = s.StageOn;
             _dock.Running.Use(_on);
             _watch.IsEnabled = _on;
-            if (!_on) _pictures.Clear(); else OnRunning(); // pemantaunya bisa sudah berjalan untuk Dock, jadi tidak ada kabar baru
+            if (_on) OnRunning(); else if (!s.DockOn) _dock.Pictures.Clear(); // pemantaunya bisa sudah berjalan untuk Dock, jadi tidak ada kabar baru
         }
         Arrange();
         Refresh();
@@ -84,13 +82,12 @@ public sealed class StageHost : IDisposable
         if (!_on) return;
         var running = _dock.Running;
         _order.Keep([.. running.Apps.Select(a => a.App.Target)]);
-        foreach (nint gone in _pictures.Keys.Where(h => running.Of(h) is null).ToList()) _pictures.Remove(gone);
         if (running.Active != _active)
         {
             nint left = _active;
             _active = running.Active;
             _waiting = true;
-            if (left != 0) _picture = Take(left); // jendela yang baru ditinggalkan masih utuh di layar
+            if (left != 0) _picture = _dock.Pictures.Take(left); // jendela yang baru ditinggalkan masih utuh di layar
         }
         // Jendela yang baru dibuka sudah aktif sebelum masuk daftar.
         if (_waiting && running.Of(_active) is { } now)
@@ -114,23 +111,15 @@ public sealed class StageHost : IDisposable
     }
 
     /// <summary>Memotret ulang jendela yang masih terlihat, saat jajarannya dibuka.</summary>
-    public void Renew(string device) { foreach (var window in For(device).SelectMany(a => a.Windows.Take(2))) _ = Take(window.Handle); }
+    public void Renew(string device) { foreach (var window in For(device).SelectMany(a => a.Windows.Take(2))) _ = _dock.Pictures.Take(window.Handle); }
 
-    private async Task Take(nint window)
-    {
-        if (!_taking.Add(window)) return;
-        var picture = IconLoader.ToImage(await Task.Run(() => WindowPicture.Read(window, PictureWidth)));
-        _taking.Remove(window);
-        if (picture is null || !_on || _dock.Running.Of(window) is null) return;
-        _pictures[window] = picture;
-        Refresh();
-    }
+    private void OnPicture(nint window) { if (_on) Refresh(); }
 
     /// <summary>Contoh untuk pemeriksa tampilan.</summary>
     internal void Show(IEnumerable<string> order, IEnumerable<(nint, ImageSource)> pictures)
     {
         foreach (string target in order.Reverse()) _order.Touch(target);
-        foreach (var (window, picture) in pictures) _pictures[window] = picture;
+        foreach (var (window, picture) in pictures) _dock.Pictures.Put(window, picture);
     }
 
     public void Dispose()
@@ -141,6 +130,6 @@ public sealed class StageHost : IDisposable
         _watch.Stop();
         foreach (var w in _windows.Values) w.Close();
         _windows.Clear();
-        _pictures.Clear();
+        _dock.Pictures.Changed -= OnPicture;
     }
 }

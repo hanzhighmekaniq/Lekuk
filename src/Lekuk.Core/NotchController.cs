@@ -39,7 +39,7 @@ public sealed class NotchController
             Schedule(false, now + CloseDelay);
     }
 
-    /// <summary>Klik membuka notch; pada mode hover klik juga menyematkan atau melepasnya.</summary>
+    /// <summary>Klik membuka notch, dan pada mode klik juga menutupnya. Menyematkan hanya lewat <see cref="TogglePin"/>.</summary>
     public void Clicked(TimeSpan now)
     {
         _due = null;
@@ -50,9 +50,8 @@ public sealed class NotchController
             SetOpen(!IsOpen);
             return;
         }
-        IsPinned = !IsPinned;
-        if (IsPinned) SetOpen(true);
-        else if (!_pointerInside) Schedule(false, now + CloseDelay);
+        SetOpen(true);
+        if (!_pointerInside && !IsPinned && !IsHeld) Schedule(false, now + CloseDelay);
     }
 
     public void TogglePin()

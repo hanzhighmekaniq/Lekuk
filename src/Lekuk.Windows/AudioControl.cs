@@ -87,7 +87,7 @@ public sealed class AudioControl : IDisposable
         _volume = null;
     }
 
-    private static AudioDevice Describe(IMMDevice device)
+    internal static AudioDevice Describe(IMMDevice device)
     {
         device.GetId(out string id);
         string name = "";
@@ -140,13 +140,13 @@ public sealed class AudioControl : IDisposable
         }
     }
 
-    [StructLayout(LayoutKind.Sequential)] private readonly struct PROPERTYKEY(Guid id, uint pid) { public readonly Guid Id = id; public readonly uint Pid = pid; }
-    [StructLayout(LayoutKind.Sequential)] private struct PROPVARIANT { public ushort Type, R1, R2, R3; public nint Pointer, Extra; }
+    [StructLayout(LayoutKind.Sequential)] internal readonly struct PROPERTYKEY(Guid id, uint pid) { public readonly Guid Id = id; public readonly uint Pid = pid; }
+    [StructLayout(LayoutKind.Sequential)] internal struct PROPVARIANT { public ushort Type, R1, R2, R3; public nint Pointer, Extra; }
 
-    [ComImport, Guid("bcde0395-e52f-467c-8e3d-c4579291692e")] private class MMDeviceEnumerator;
+    [ComImport, Guid("bcde0395-e52f-467c-8e3d-c4579291692e")] internal class MMDeviceEnumerator;
 
     [ComImport, Guid("a95664d2-9614-4f35-a746-de8db63617e6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMDeviceEnumerator
+    internal interface IMMDeviceEnumerator
     {
         [PreserveSig] int EnumAudioEndpoints(int flow, uint states, out nint devices);
         [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice? device);
@@ -156,7 +156,7 @@ public sealed class AudioControl : IDisposable
     }
 
     [ComImport, Guid("d666063f-1587-4e43-81f1-b948e807363f"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMDevice
+    internal interface IMMDevice
     {
         [PreserveSig] int Activate(in Guid id, int context, nint parameters, [MarshalAs(UnmanagedType.IUnknown)] out object? result);
         [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore? store);
@@ -165,7 +165,7 @@ public sealed class AudioControl : IDisposable
     }
 
     [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IPropertyStore
+    internal interface IPropertyStore
     {
         [PreserveSig] int GetCount(out uint count);
         [PreserveSig] int GetAt(uint index, out PROPERTYKEY key);
@@ -197,7 +197,7 @@ public sealed class AudioControl : IDisposable
     private interface IAudioEndpointVolumeCallback { [PreserveSig] int OnNotify(nint data); }
 
     [ComImport, Guid("7991eec9-7e89-4d85-8390-6c703cec60c0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IMMNotificationClient
+    internal interface IMMNotificationClient
     {
         [PreserveSig] int OnDeviceStateChanged([MarshalAs(UnmanagedType.LPWStr)] string id, uint state);
         [PreserveSig] int OnDeviceAdded([MarshalAs(UnmanagedType.LPWStr)] string id);

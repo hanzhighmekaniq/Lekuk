@@ -20,6 +20,7 @@ public partial class NotchWindow : Window
 {
     // Lebar kanvas tetap supaya jendela tidak bergeser saat halaman berganti; hanya tingginya yang mengikuti.
     private const double CanvasWidth = 820, Bounce = 28, ThinHeight = 12, HeaderHeight = 50;
+    private const int WheelSideways = 0x020E;
     private static readonly TimeSpan PeekTime = TimeSpan.FromSeconds(5);
     private static readonly IEasingFunction Smooth = new CubicEase { EasingMode = EasingMode.EaseOut };
     private static readonly IEasingFunction Springy = new BackEase { Amplitude = 0.28, EasingMode = EasingMode.EaseOut };
@@ -30,6 +31,7 @@ public partial class NotchWindow : Window
     private readonly Dictionary<NotchPage, PageView> _views = [];
     private readonly RectangleGeometry _clip = new(), _closedClip = new();
     private readonly Glancer _glancer = new();
+    private readonly SideScroll _navSlide;
     private ClosedLook _look = ClosedLook.Full;
     private bool _split, _navShown = true, _moved;
     private (int Cursor, double Offset)? _grab;
@@ -56,6 +58,9 @@ public partial class NotchWindow : Window
     public NotchController Controller { get; } = new();
     public NotchPage CurrentPage => _page;
 
+    /// <summary>Halaman saat notch dibuka: yang terakhir dipilih pengguna, bukan yang sempat tampil sendiri, misalnya karena mengintip atau pintasan.</summary>
+    private NotchPage StartPage => _app.Settings.Current is { RememberLastPage: true } s ? s.LastPage : _app.Settings.Current.Pages[0];
+
     public int EffectiveFps => FrameRatePolicy.Resolve(_app.Settings.Current.Fps, _displayHz, _app.Stats.Power.BatterySaver);
 
     public NotchWindow(AppServices app)
@@ -80,7 +85,7 @@ public partial class NotchWindow : Window
         PreviewKeyDown += OnKey;
         Deactivated += (_, _) => EndTyping(false);
         NavScroll.ScrollChanged += (_, _) => FadeNavEdges();
-        NavScroll.PreviewMouseWheel += (_, e) => { NavScroll.ScrollToHorizontalOffset(NavScroll.HorizontalOffset - e.Delta); e.Handled = true; };
+        _navSlide = new SideScroll(NavScroll);
         Root.DragEnter += OnDrag;
         Root.DragOver += OnDrag;
         Root.DragLeave += (_, _) => { Controller.PointerLeft(_time.Elapsed); ArmDelay(); };
@@ -114,7 +119,7 @@ public partial class NotchWindow : Window
         _alertTimer.Tick += (_, _) => OnAlertTimeout();
         InitializeShortcuts();
 
-        _page = app.Settings.Current.RememberLastPage ? app.Settings.Current.LastPage : app.Settings.Current.Pages[0];
+        _page = StartPage;
         ApplySettings();
         ShowPage(_page);
         UpdatePin();
@@ -126,8 +131,18 @@ public partial class NotchWindow : Window
         _hwnd = new WindowInteropHelper(this).Handle;
         OverlayWindow.MakeOverlay(_hwnd);
         Guard.Keep(this, CloseNotch);
+        HwndSource.FromHwnd(_hwnd)!.AddHook(OnMessage);
         Place();
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+    }
+
+    // Geseran dua jari ke samping di touchpad; WPF tidak meneruskannya sendiri.
+    private nint OnMessage(nint hwnd, int message, nint w, nint l, ref bool handled)
+    {
+        if (message != WheelSideways || !NavScroll.IsMouseOver) return 0;
+        _navSlide.Wheel((short)(w >> 16));
+        handled = true;
+        return 0;
     }
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -142,10 +157,11 @@ public partial class NotchWindow : Window
         base.OnClosed(e);
     }
 
-    /// <summary>Membuka dan menyematkan notch, misalnya saat aplikasi dijalankan lagi.</summary>
-    public void Reveal()
+    /// <param name="pin">Tetap terbuka; selain itu notch hanya memperlihatkan diri sebentar, misalnya saat aplikasi dijalankan lagi.</param>
+    public void Reveal(bool pin = true)
     {
-        if (!Controller.IsPinned) TogglePin();
+        if (!pin) { Controller.Peek(_time.Elapsed, PeekTime); ArmDelay(); }
+        else if (!Controller.IsPinned) TogglePin();
     }
 
     public void TogglePin()
@@ -217,7 +233,7 @@ public partial class NotchWindow : Window
         _scale = NotchRules.Scale(s.ScalePercent, _monitor.Width / DisplayInfo.ScaleOf(_monitor)) / 100.0;
         _offset = s.NotchOffset;
         Shape.Configure(floating, Theme.Surface, Theme.Grain);
-        ClosedHud.Height = s.ClosedHeight;
+        ClosedHud.Height = BarTall;
         TopRow.Cursor = s.NotchLocked ? null : Cursors.SizeWE;
         Shape.Margin = ClosedPart.Margin = OpenContent.Margin = new Thickness(0, _top, 0, 0);
         Root.LayoutTransform = new ScaleTransform(_scale, _scale);
@@ -283,10 +299,12 @@ public partial class NotchWindow : Window
         if (Controller.IsOpen) _view?.Refresh();
     }
 
+    private double BarTall => NotchRules.ClosedHeight(_app.Settings.Current, _monitor.Device == DisplayInfo.Primary().Device, _scale);
+
     private void UpdateIdle()
     {
         var look = _look == ClosedLook.Hidden ? ClosedLook.Full : _look;
-        double normal = _app.Settings.Current.ClosedHeight, width = Idle.Width = Idle.Update(_app, look, Controller.IsOpen);
+        double normal = BarTall, width = Idle.Width = Idle.Update(_app, look, Controller.IsOpen);
         double height = Idle.Height = look == ClosedLook.Thin && !Idle.IsGreeting ? ThinHeight : normal;
         if (_hudShown && ClosedHud.Visibility == Visibility.Visible) (width, height) = (_hudWidth, normal);
         int time = _closedWidth == 0 ? 0 : 260;
@@ -403,7 +421,7 @@ public partial class NotchWindow : Window
         if (open)
         {
             if (_restoreAfterAlert) ShowNormal();
-            ShowPage(_app.Settings.Current.RememberLastPage ? _page : _app.Settings.Current.Pages[0]);
+            ShowPage(StartPage);
         }
         else
         {
@@ -499,7 +517,8 @@ public partial class NotchWindow : Window
     {
         var size = HasCard || _restoreAfterAlert ? AlertCard.PageSize
             : _showAll ? new Size(560, 78 + 74 * ((_navPages.Length + 5) / 6)) : _view!.PageSize;
-        Nav.Measure(new Size(double.PositiveInfinity, 40));
+        // Lebar tab yang baru harus tuntas sebelum jendelanya berubah ukuran: jendela langsung menata isinya, dan tab yang belum selesai dihitung akan terus memakai lebar lamanya.
+        Nav.UpdateLayout();
         MoreButton.Show(_showAll || Nav.DesiredSize.Width > size.Width - 40 - 8 - 2 * 34);
         (OpenContent.Width, OpenContent.Height) = (size.Width, size.Height);
         // Selagi mulai terbuka, langsung pakai ukuran akhir agar hanya ada satu gerakan.
@@ -706,10 +725,10 @@ public partial class NotchWindow : Window
         UpdatePin();
     }
 
-    private static TextBoxBase? FindTextBox(object source)
+    private static Control? FindTextBox(object source)
     {
         for (var d = source as DependencyObject; d is Visual; d = VisualTreeHelper.GetParent(d))
-            if (d is TextBoxBase box) return box;
+            if (d is TextBoxBase or PasswordBox) return (Control)d;
         return null;
     }
 }

@@ -99,7 +99,7 @@ public partial class App : Application
     // Lekuk dibuka lagi padahal sudah berjalan.
     private void Reveal()
     {
-        if (_intro is not null) _intro.Activate(); else _notch?.Reveal();
+        if (_intro is not null) _intro.Activate(); else _notch?.Reveal(false);
     }
 
     private async void ShowTour()

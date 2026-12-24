@@ -10,6 +10,9 @@ public static class OverlayWindow
     /// <summary>Jendela tidak merebut fokus dan tidak muncul di Alt+Tab.</summary>
     public static void MakeOverlay(nint hwnd) => Change(hwnd, WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, true);
 
+    /// <summary>Jendela boleh mengambil fokus, tetapi tidak muncul di Alt+Tab.</summary>
+    public static void SetToolWindow(nint hwnd) => Change(hwnd, WS_EX_TOOLWINDOW, true);
+
     /// <summary>Diperlukan sementara saat pengguna mengetik di jendela overlay.</summary>
     public static void SetActivatable(nint hwnd, bool value) => Change(hwnd, WS_EX_NOACTIVATE, !value);
 

@@ -9,7 +9,7 @@ public static class WindowPicture
     /// <returns>Piksel BGRA; null bila jendelanya diperkecil atau tidak mengizinkan.</returns>
     public static IconPixels? Read(nint hwnd, int most)
     {
-        if (IsIconic(hwnd) || !IsWindowVisible(hwnd) || !GetWindowRect(hwnd, out var outer)) return null;
+        if (IsIconic(hwnd) || !IsWindowVisible(hwnd) || IsHungAppWindow(hwnd) || !GetWindowRect(hwnd, out var outer)) return null;
         int width = outer.Right - outer.Left, height = outer.Bottom - outer.Top;
         var seen = AppWindows.Bounds(hwnd);
         if (seen.Width < 40 || seen.Height < 40 || (long)width * height > 60_000_000) return null;
@@ -50,6 +50,7 @@ public static class WindowPicture
     [StructLayout(LayoutKind.Sequential)] private struct BITMAPINFOHEADER { public uint Size; public int Width, Height; public ushort Planes, Bits; public uint Compression, ImageSize; public int X, Y; public uint Used, Important; }
     [DllImport("user32.dll")] private static extern bool IsIconic(nint hwnd);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool IsHungAppWindow(nint hwnd);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out RECT rect);
     [DllImport("user32.dll")] private static extern bool PrintWindow(nint hwnd, nint dc, uint flags);
     [DllImport("user32.dll")] private static extern nint GetDC(nint hwnd);

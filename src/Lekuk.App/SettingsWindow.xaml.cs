@@ -242,10 +242,12 @@ public partial class SettingsWindow : Window
         Header("Bentuk");
         FrameworkElement? margin = null;
         Choice("Gaya", [("Menempel di tepi", NotchStyle.Attached), ("Melayang", NotchStyle.Floating)],
-            s.Style, (x, v) => { x.Style = v; margin!.IsEnabled = v == NotchStyle.Floating; });
+            s.Style, (x, v) => { x.Style = v; margin!.IsEnabled = v == NotchStyle.Floating; Dispatcher.BeginInvoke(Build); });
         margin = Range("Jarak dari tepi atas", 0, 24, 1, " px", s.TopMargin, (x, v) => x.TopMargin = v);
         margin.IsEnabled = s.Style == NotchStyle.Floating;
-        Range("Tinggi saat tertutup", 28, 44, 1, " px", s.ClosedHeight, (x, v) => x.ClosedHeight = v);
+        var closed = Range("Tinggi saat tertutup", 28, 44, 1, " px", s.ClosedHeight, (x, v) => x.ClosedHeight = v);
+        closed.IsEnabled = !NotchRules.FollowsBar(s);
+        if (!closed.IsEnabled) Note("Selama bar atas menyala, tinggi notch mengikuti tinggi bar itu.");
 
         Header("Letak dan ukuran");
         var main = DisplayInfo.Primary();
@@ -288,10 +290,12 @@ public partial class SettingsWindow : Window
         Toggle("Mata yang berkedip saat bagian tengah kosong", s.IdleEyes, (x, v) => x.IdleEyes = v);
 
         Header("Kegiatan di tengah");
-        Note("Kegiatan yang sedang berlangsung menggantikan slot tengah untuk sementara.");
+        Note("Kegiatan yang sedang berlangsung tampil di sebelah isi slot tengah.");
         Toggle("Status AI coding", s.ShowAiInBar, (x, v) => x.ShowAiInBar = v);
         Toggle("Timer yang berjalan", s.ShowTimerInBar, (x, v) => x.ShowTimerInBar = v);
         Toggle("Lagu yang diputar", s.ShowMusicInBar, (x, v) => x.ShowMusicInBar = v);
+        Toggle("Lirik menggantikan judul lagu", s.LyricsInBar, (x, v) => x.LyricsInBar = v);
+        Note("Selama lagu diputar, status AI cukup berupa titik, kecuali bila butuh jawabanmu.");
 
         Header("Notch minimal");
         Toggle("Hanya tampilkan jam", s.NotchMinimal, (x, v) => x.NotchMinimal = v);

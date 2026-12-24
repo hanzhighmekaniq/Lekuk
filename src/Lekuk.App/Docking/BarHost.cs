@@ -1,4 +1,5 @@
 using System.Windows.Threading;
+using Lekuk.App.Pages;
 using Lekuk.Core;
 using Lekuk.Windows;
 using Microsoft.Win32;
@@ -14,6 +15,14 @@ public sealed class BarHost : IDisposable
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private bool _on;
     private string _look = "";
+    private ShadeWindow? _shade, _finder;
+
+    /// <summary>Panel Pusat Kontrol dan panel pencarian di pojok kanan; dibuat saat pertama kali diperlukan.</summary>
+    internal ShadeWindow Shade => _shade ??= new(_app, T("Pusat Kontrol"), (leave, focus) => new ControlPage(_app, 4, leave, focus));
+    internal ShadeWindow Finder => _finder ??= new(_app, T("Cari"), (leave, focus) => new SearchPage(_app, 460, leave, focus));
+    internal bool IsShadeOpen => _shade?.IsOpen == true || _finder?.IsOpen == true;
+    /// <param name="but">Panel yang dibiarkan terbuka.</param>
+    internal void CloseShade(ShadeWindow? but = null) { foreach (var panel in new[] { _shade, _finder }) if (panel != but) panel?.Dismiss(false); }
 
     public BarHost(AppServices app, DockHost dock)
     {
@@ -32,9 +41,9 @@ public sealed class BarHost : IDisposable
     private void Sync()
     {
         var s = _app.Settings.Current;
-        if (_on != s.BarOn) { _on = s.BarOn; _dock.Running.Use(_on); }
+        if (_on != s.BarOn) { _on = s.BarOn; _dock.Running.Use(_on); if (!_on) CloseShade(); }
         Arrange();
-        string look = string.Join('|', s.Theme, s.Accent, s.StartLogo, s.StartImage, string.Join(',', s.BarLeft), string.Join(',', s.BarRight), s.BarHeight, s.BarMaterial, s.BarColor, s.BarOpacity, s.BarHideMaximized, s.BarDate, s.BarSeconds, s.BarBatteryPercent, s.Clock, s.NotchMonitor, s.NotchOffset, s.ScalePercent, s.SurfaceColor);
+        string look = string.Join('|', s.Theme, s.Accent, s.StartLogo, s.StartImage, string.Join(',', s.BarLeft), string.Join(',', s.BarRight), s.BarHeight, s.BarMaterial, s.BarColor, s.BarOpacity, s.BarHideMaximized, s.BarDate, s.BarSeconds, s.BarBatteryPercent, s.Clock, s.NotchMonitor, s.NotchOffset, s.ScalePercent, s.SurfaceColor, s.ShowMusicInBar && s.LyricsInBar);
         if (look == _look) return;
         _look = look;
         Apply();
@@ -52,7 +61,7 @@ public sealed class BarHost : IDisposable
         foreach (var monitor in monitors)
         {
             if (_windows.TryGetValue(monitor.Device, out var window)) { window.MoveTo(monitor); continue; }
-            _windows[monitor.Device] = window = new BarWindow(_app, _dock, monitor);
+            _windows[monitor.Device] = window = new BarWindow(_app, _dock, monitor) { Owns = this };
             window.Open();
         }
     }
@@ -70,5 +79,7 @@ public sealed class BarHost : IDisposable
         SystemEvents.DisplaySettingsChanged -= OnDisplay;
         foreach (var w in _windows.Values) w.Close();
         _windows.Clear();
+        _shade?.Close();
+        _finder?.Close();
     }
 }

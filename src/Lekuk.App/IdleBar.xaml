@@ -26,6 +26,12 @@
             <Path x:Name="Logo" Data="M0,0 H30 V3 H27 C25,3 24,4 24,6 V9 C24,13.5 21,16 17,16 H13 C9,16 6,13.5 6,9 V6 C6,4 5,3 3,3 H0 Z" Stretch="Uniform" Width="15" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
             <ui:IdleEyes x:Name="Eyes" VerticalAlignment="Center" Visibility="Collapsed" />
             <TextBlock x:Name="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" Typography.NumeralAlignment="Tabular" />
+            <Grid x:Name="LyricBox" Height="22" VerticalAlignment="Center" ClipToBounds="True" Visibility="Collapsed">
+                <Canvas>
+                    <TextBlock x:Name="Lyric" Canvas.Top="3" />
+                </Canvas>
+            </Grid>
+            <TextBlock x:Name="Extra" VerticalAlignment="Center" Margin="12,0,0,0" Opacity="0.75" Typography.NumeralAlignment="Tabular" />
         </StackPanel>
         <TextBlock x:Name="Hello" Grid.ColumnSpan="3" FontFamily="Segoe Script, Segoe UI Variable Display, Segoe UI" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
         <StackPanel x:Name="RightPart" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,14,0">

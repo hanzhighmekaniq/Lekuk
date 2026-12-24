@@ -23,6 +23,7 @@ public sealed class DockMenus(AppServices app, DockHost host)
     private Flyout Create(DockWindow window, double width)
     {
         _open?.Close();
+        host.Peek.Close();
         var menu = _open = new Flyout(window, width);
         menu.Closed += window.Wake; // Dock yang disembunyikan boleh turun lagi
         return menu;

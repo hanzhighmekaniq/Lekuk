@@ -6,6 +6,7 @@ using System.Windows.Media;
 using Lekuk.App.Pages;
 using Lekuk.App.Ui;
 using Lekuk.Core;
+using Lekuk.Core.Control;
 using Lekuk.Core.Docking;
 using Lekuk.Windows;
 
@@ -27,7 +28,17 @@ public sealed class StatusStrip : StackPanel
     {
         (_app, _host, _owner, _above) = (app, host, owner, above);
         Orientation = Orientation.Horizontal;
+        PreviewMouseLeftButtonDown += (_, e) => (_press, _pulled) = (e.GetPosition(_owner), PanelOf(e.OriginalSource));
+        PreviewMouseMove += OnPull;
+        PreviewMouseLeftButtonUp += (_, e) => e.Handled = EndPull(e.GetPosition(_owner).Y);
+        LostMouseCapture += (_, e) => { if (e.OriginalSource == this) EndPull(0); };
     }
+
+    /// <summary>Panel Pusat Kontrol di pojok layar; null bila barisnya tidak di bar atas, jadi dibuka di notch.</summary>
+    public ShadeAnchor? Shade { get; set; }
+    private Point? _press;
+    private bool _pulling;
+    private Func<ShadeWindow>? _pulled;
 
     /// <summary>Yang terjadi saat logonya diklik.</summary>
     public Action<Rect> LogoClicked { get; set; } = _ => { };
@@ -57,10 +68,10 @@ public sealed class StatusStrip : StackPanel
                 Put(item, logo, area => LogoClicked(area));
                 break;
             case BarItem.AppName: AddApp(); break;
-            case BarItem.Search: Icon(item, () => "\uE721", _ => _app.OpenPage(NotchPage.Search)); break;
+            case BarItem.Search: Icon(item, () => "\uE721", _ => OpenFinder()); break;
             case BarItem.Assistant: Icon(item, () => "\uE8F2", _ => _app.OpenPage(NotchPage.Chat)); break;
             case BarItem.Notifications: Icon(item, () => "\uEA8F", _ => _app.OpenPage(NotchPage.Notifications)); break;
-            case BarItem.Control: Icon(item, () => "\uE9E9", _ => _app.OpenPage(NotchPage.Control)); break;
+            case BarItem.Control: Icon(item, () => "\uE9E9", _ => OpenControl()); break;
             case BarItem.Tray: Icon(item, () => "\uE70E", area => _host.OpenTray(OnScreen(area), _above)); break;
             case BarItem.Wifi:
                 Icon(item, () => _app.System.FreshNetwork switch
@@ -68,10 +79,10 @@ public sealed class StatusStrip : StackPanel
                     { IsWifi: true, Bars: { } bars } => bars switch { <= 1 => "\uE872", 2 => "\uE873", 3 => "\uE874", _ => "\uE701" },
                     { Online: true } => "\uE839",
                     _ => "\uEB55",
-                }, _ => _app.OpenPage(NotchPage.Control), () => _app.System.Network is { Online: true } n ? n.Name : T("Tidak tersambung"), "ms-settings:network");
+                }, _ => OpenControl(ControlModule.Wifi), () => _app.System.Network is { Online: true } n ? n.Name : T("Tidak tersambung"), "ms-settings:network");
                 break;
             case BarItem.Bluetooth:
-                Icon(item, () => "\uE702", _ => _app.OpenPage(NotchPage.Control), () => _app.System.Radios.Bluetooth == true ? T("Bluetooth aktif") : T("Bluetooth mati"), "ms-settings:bluetooth",
+                Icon(item, () => "\uE702", _ => OpenControl(ControlModule.Bluetooth), () => _app.System.Radios.Bluetooth == true ? T("Bluetooth aktif") : T("Bluetooth mati"), "ms-settings:bluetooth",
                     faded: () => _app.System.Radios.Bluetooth != true, hidden: () => _app.System.Radios.Bluetooth is null);
                 break;
             case BarItem.Volume: AddVolume(); break;
@@ -92,12 +103,76 @@ public sealed class StatusStrip : StackPanel
         Button button = null!;
         button = new Button { Content = content, Height = _height - 4, Padding = new Thickness(7, 0, 7, 0), MinWidth = 30, Focusable = false, VerticalAlignment = VerticalAlignment.Center, Tag = item };
         button.SetResourceReference(StyleProperty, "BarButton");
-        button.Click += (_, e) => { e.Handled = true; click(AreaOf(button)); };
+        bool panel = item is BarItem.Control or BarItem.Wifi or BarItem.Bluetooth or BarItem.Search;
+        button.Click += (_, e) => { e.Handled = true; if (!panel) Shade?.Close(null); click(AreaOf(button)); };
+        if (panel) button.MouseWheel += (_, e) =>
+        {
+            if (Shade is not { } at) return;
+            e.Handled = true;
+            if (e.Delta > 0) { at.Close(null); return; }
+            var window = PanelOf(button)!();
+            at.Close(window);
+            window.Open(at.Monitor(), at.Top());
+        };
         button.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(button, item, settings); };
         AutomationProperties.SetName(button, NameOf(item));
         ToolTipService.SetPlacement(button, _above ? System.Windows.Controls.Primitives.PlacementMode.Top : System.Windows.Controls.Primitives.PlacementMode.Bottom);
         Children.Add(button);
         return button;
+    }
+
+    /// <param name="list">Langsung membuka daftar ini, misalnya jaringan Wi-Fi.</param>
+    private void OpenControl(ControlModule? list = null)
+    {
+        if (Shade is not { } at) { _app.OpenPage(NotchPage.Control); return; }
+        var window = at.Window();
+        at.Close(window);
+        var page = (ControlPage)window.Page;
+        // Diklik dari daftar lain: isinya saja yang berganti.
+        if (window.IsOpen && page.Shown != list) { page.ShowList(list); return; }
+        if (!window.IsOpen) page.ShowList(list);
+        window.Toggle(at.Monitor(), at.Top());
+    }
+
+    private void OpenFinder()
+    {
+        if (Shade is not { } at) { _app.OpenPage(NotchPage.Search); return; }
+        var window = at.Finder();
+        at.Close(window);
+        window.Toggle(at.Monitor(), at.Top());
+    }
+
+    /// <summary>Panel yang turun dari ikon di titik ini; selain ikon pencarian, yang turun Pusat Kontrol.</summary>
+    private Func<ShadeWindow>? PanelOf(object source)
+    {
+        for (var d = source as DependencyObject; d is Visual && d != this; d = VisualTreeHelper.GetParent(d))
+            if (d is Button { Tag: BarItem.Search }) return Shade?.Finder;
+        return Shade?.Window;
+    }
+
+    // Ikonnya ditarik ke bawah seperti di ponsel: panelnya mengikuti mouse.
+    private void OnPull(object sender, MouseEventArgs e)
+    {
+        if (Shade is not { } at || _press is not { } from || _pulled?.Invoke() is not { } window) return;
+        if (e.LeftButton != MouseButtonState.Pressed) { EndPull(0); return; }
+        var moved = e.GetPosition(_owner) - from;
+        if (!_pulling && (moved.Y < 8 || moved.Y < Math.Abs(moved.X) || window.IsOpen)) return;
+        // Tombol yang tertekan kehilangan mouse, jadi tarikan tidak ikut dihitung sebagai klik.
+        if (!_pulling) { _pulling = true; at.Close(window); CaptureMouse(); }
+        window.Pull(at.Monitor(), at.Top(), Math.Max(0, moved.Y));
+        e.Handled = true;
+    }
+
+    /// <returns>Baru saja ditarik, jadi lepasnya tombol mouse bukan klik.</returns>
+    private bool EndPull(double y)
+    {
+        double down = _press is { } from ? y - from.Y : 0;
+        bool pulled = _pulling;
+        (_press, _pulling) = (null, false);
+        if (!pulled) return false;
+        ReleaseMouseCapture();
+        _pulled?.Invoke().LetGo(down);
+        return true;
     }
 
     private Rect AreaOf(FrameworkElement element) => element.TransformToAncestor(_owner).TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
@@ -362,6 +437,12 @@ public sealed class StatusStrip : StackPanel
         menu.OpenBeside(area, _above);
     }
 }
+
+/// <summary>Tempat panel Pusat Kontrol turun: di layar yang sama dengan barnya, tepat di bawahnya.</summary>
+/// <param name="Window">Dibuat saat pertama kali diperlukan, begitu juga <paramref name="Finder"/>, panel pencariannya.</param>
+/// <param name="Top">Tinggi barnya.</param>
+/// <param name="Close">Menutup panel yang sedang terbuka, kecuali yang disebut.</param>
+public sealed record ShadeAnchor(Func<ShadeWindow> Window, Func<ShadeWindow> Finder, Func<MonitorBounds> Monitor, Func<double> Top, Action<ShadeWindow?> Close);
 
 public static class BarText
 {

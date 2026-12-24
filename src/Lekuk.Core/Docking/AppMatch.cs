@@ -11,7 +11,7 @@ public sealed class AppMatch
     private readonly Dictionary<string, KnownApp> _byId = new(StringComparer.OrdinalIgnoreCase), _byPath = new(StringComparer.OrdinalIgnoreCase);
 
     // Program yang menjalankan program lain: jendelanya bukan milik satu aplikasi tertentu.
-    private static readonly string[] Hosts = ["cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe", "rundll32.exe", "mmc.exe", "javaw.exe", "java.exe", "pythonw.exe", "python.exe", "control.exe", "msiexec.exe"];
+    private static readonly string[] Hosts = ["cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe", "rundll32.exe", "mmc.exe", "javaw.exe", "java.exe", "pythonw.exe", "python.exe", "control.exe", "msiexec.exe", "explorer.exe"];
 
     /// <summary>Identitas jendela yang punya isi Dock sendiri, misalnya profil Chrome kedua; tidak digabung ke aplikasi utamanya.</summary>
     public HashSet<string> Own { get; set => field = new(value, StringComparer.OrdinalIgnoreCase); } = [];
@@ -37,7 +37,7 @@ public sealed class AppMatch
         if (path.Length > 0 && !Own.Contains(id) && _byPath.TryGetValue(path, out app) && !IsWebApp(id)) return app;
         // Discord, GitHub Desktop, dan sejenisnya: programnya di folder tiap versi, sedangkan pintasannya menuju Update.exe di folder induknya.
         if (SquirrelRoot(path) is { } root && _byPath.TryGetValue(root + @"\Update.exe", out app)) return app;
-        if (FileName(path).Equals("explorer.exe", StringComparison.OrdinalIgnoreCase) && _byId.TryGetValue("Microsoft.Windows.Explorer", out app)) return app;
+        if (IsExplorer(path) && _byId.TryGetValue("Microsoft.Windows.Explorer", out app)) return app;
         string name = System.IO.Path.GetFileNameWithoutExtension(FileName(path));
         return new(name.Length > 0 ? char.ToUpper(name[0]) + name[1..] : id, path.Length > 0 && !IsWebApp(id) && !Own.Contains(id) ? path : Folder + id, path);
     }
@@ -46,7 +46,7 @@ public sealed class AppMatch
     /// <param name="arguments">Bila ada, pintasannya bukan aplikasi polosnya, misalnya Chrome dengan profil tertentu.</param>
     public DockItem Pin(string name, string file, string id, string target, string arguments = "")
     {
-        if (id.Length > 0 && _byId.TryGetValue(id, out var app) || arguments.Length == 0 && _byPath.TryGetValue(target, out app)) return new(DockKind.App, app.Name, app.Target);
+        if (id.Length > 0 && _byId.TryGetValue(id, out var app) || arguments.Length == 0 && (_byPath.TryGetValue(target, out app) || IsExplorer(target) && _byId.TryGetValue("Microsoft.Windows.Explorer", out app))) return new(DockKind.App, app.Name, app.Target);
         return new(DockKind.App, name, file) { Id = id, Program = arguments.Length == 0 && !Hosts.Contains(FileName(target), StringComparer.OrdinalIgnoreCase) ? target : "" };
     }
 
@@ -71,6 +71,8 @@ public sealed class AppMatch
         return folder is not null && System.IO.Path.GetFileName(folder) is { Length: > 4 } name && name.StartsWith("app-", StringComparison.OrdinalIgnoreCase) && char.IsAsciiDigit(name[4]) ? System.IO.Path.GetDirectoryName(folder) : null;
     }
 
+    // Banyak pintasan di Menu Mulai membuka foldernya lewat explorer.exe; jendelanya tetap milik File Explorer.
+    private static bool IsExplorer(string path) => FileName(path).Equals("explorer.exe", StringComparison.OrdinalIgnoreCase);
     private static bool Same(string a, string b) => a.Length > 0 && a.Equals(b, StringComparison.OrdinalIgnoreCase);
     private static string FileName(string path) => path[(path.LastIndexOfAny(['\\', '/']) + 1)..];
 }

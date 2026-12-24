@@ -15,7 +15,7 @@ namespace Lekuk.App.Docking;
 public sealed class BarWindow : Window
 {
     /// <summary>Ruang untuk notch tertutup di tengah layar utama.</summary>
-    private const double NotchSpace = 400;
+    private double NotchSpace => _app.Settings.Current is { ShowMusicInBar: true, LyricsInBar: true } s ? IdleBar.LyricMost * NotchRules.Scale(s.ScalePercent, Wide) / 100.0 : 400;
 
     private readonly AppServices _app;
     private readonly DockHost _host;
@@ -47,6 +47,8 @@ public sealed class BarWindow : Window
 
     public string Device => _monitor.Device;
     internal (int X, int Y)? Fixed { get; init; }
+    /// <summary>Panel Pusat Kontrol, dipakai bersama oleh bar di semua layar.</summary>
+    internal BarHost? Owns { get; init; }
     private AppSettings Settings => _app.Settings.Current;
     private double Wide => _monitor.Width / _dpi;
 
@@ -56,6 +58,7 @@ public sealed class BarWindow : Window
         OverlayWindow.MakeOverlay(_hwnd);
         HwndSource.FromHwnd(_hwnd)!.AddHook(OnMessage);
         Guard.Keep(this);
+        if (Owns is { } bars) _left.Shade = _right.Shade = new(() => bars.Shade, () => bars.Finder, () => _monitor, () => Settings.BarHeight, bars.CloseShade);
         _bar = new(_hwnd);
         Apply();
         Show();
@@ -119,7 +122,7 @@ public sealed class BarWindow : Window
         if (full != _full) { _full = full; if (full) Hide(); else { Show(); Locate(); Refresh(); } }
         nint active = _host.Running.Active;
         bool hide = Settings.BarHideMaximized && active != 0 && AppWindows.IsMaximized(active) && _host.Running.Of(active)?.Windows.Any(w => w.Handle == active && w.Monitor == Device) == true
-            && _left.Current?.IsOpen != true && _right.Current?.IsOpen != true;
+            && _left.Current?.IsOpen != true && _right.Current?.IsOpen != true && Owns?.IsShadeOpen != true;
         if (hide == _hide) return;
         _hide = hide;
         _slide.Play(TranslateTransform.YProperty, hide ? -Settings.BarHeight : 0, 180, new CubicEase());

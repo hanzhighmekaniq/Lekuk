@@ -89,7 +89,7 @@ public sealed class AppSettings
     public bool RingPercent { get; set; }
 
     public NotchTrigger Trigger { get; set; } = NotchTrigger.Hover;
-    public bool RememberLastPage { get; set; }
+    public bool RememberLastPage { get; set; } = true;
     public NotchPage LastPage { get; set; } = NotchPage.Home;
     public FullscreenMode Fullscreen { get; set; } = FullscreenMode.Hide;
     /// <summary>Layar penuh di peramban, misalnya video, diperlakukan sama.</summary>
@@ -113,6 +113,8 @@ public sealed class AppSettings
     public bool PeekWhenDone { get; set; } = true;
 
     public bool ShowMusicInBar { get; set; } = true;
+    /// <summary>Baris yang sedang dinyanyikan menggantikan judul lagu di notch tertutup.</summary>
+    public bool LyricsInBar { get; set; } = true;
     public MusicStyle MusicStyle { get; set; } = MusicStyle.Cover;
     public bool LyricsOnline { get; set; } = true;
     public int LyricsOffsetMs { get; set; }

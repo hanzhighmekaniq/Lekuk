@@ -68,6 +68,23 @@ public class NotchRulesTests
     }
 }
 
+public class ClosedHeightTests
+{
+    [Fact]
+    public void Notch_setinggi_bar_atas_di_layar_yang_sama()
+    {
+        var s = new AppSettings { BarOn = true, BarAllScreens = false, BarHeight = 30, ClosedHeight = 34 };
+        Assert.Equal(30, NotchRules.ClosedHeight(s, true, 1.15) * 1.15, 6);
+        Assert.Equal(34, NotchRules.ClosedHeight(s, false, 1.15)); // tidak ada bar di layar itu
+        s.BarAllScreens = true;
+        Assert.Equal(30, NotchRules.ClosedHeight(s, false, 1), 6);
+        s.Style = NotchStyle.Floating;
+        Assert.Equal(34, NotchRules.ClosedHeight(s, true, 1));
+        (s.Style, s.BarOn) = (NotchStyle.Attached, false);
+        Assert.Equal(34, NotchRules.ClosedHeight(s, true, 1));
+    }
+}
+
 public class GlancerTests
 {
     [Fact]

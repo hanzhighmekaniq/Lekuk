@@ -54,11 +54,41 @@ public class NotchControllerTests
     public void Pinned_notch_stays_open_until_unpinned()
     {
         var c = OpenedByHover();
-        c.Clicked(Ms(150));
+        c.TogglePin();
         c.PointerLeft(Ms(200));
         c.Tick(Ms(5000));
         Assert.True(c.IsOpen);
         c.TogglePin();
+        Assert.False(c.IsOpen);
+    }
+
+    [Fact]
+    public void Clicking_the_notch_never_pins_it()
+    {
+        var c = OpenedByHover();
+        c.Clicked(Ms(150));
+        c.Clicked(Ms(160));
+        Assert.True(c.IsOpen);
+        Assert.False(c.IsPinned);
+        c.PointerLeft(Ms(200));
+        c.Tick(Ms(480));
+        Assert.False(c.IsOpen);
+
+        // Klik juga tidak melepas sematan yang memang dipasang.
+        c.TogglePin();
+        c.Clicked(Ms(600));
+        Assert.True(c.IsPinned);
+    }
+
+    [Fact]
+    public void Clicking_the_closed_notch_opens_it_at_once()
+    {
+        var c = new NotchController();
+        c.PointerEntered(Ms(0));
+        c.Clicked(Ms(20));
+        Assert.True(c.IsOpen);
+        c.PointerLeft(Ms(100));
+        c.Tick(Ms(380));
         Assert.False(c.IsOpen);
     }
 
@@ -79,7 +109,7 @@ public class NotchControllerTests
     public void ForceClose_unpins_and_raises_event_once()
     {
         var c = OpenedByHover();
-        c.Clicked(Ms(150));
+        c.TogglePin();
         int events = 0;
         c.OpenChanged += _ => events++;
         c.ForceClose();

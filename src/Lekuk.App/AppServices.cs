@@ -113,7 +113,7 @@ public sealed class AppServices : IDisposable
     public Action<NotchPage> OpenPage { get; set; } = _ => { };
 
     /// <summary>Memindahkan ketikan ke kolom di halaman notch.</summary>
-    public Action<global::System.Windows.Controls.TextBox> FocusField { get; set; } = _ => { };
+    public Action<global::System.Windows.Controls.Control> FocusField { get; set; } = _ => { };
 
     /// <summary>Tepat setiap pergantian detik.</summary>
     public event Action? Tick;

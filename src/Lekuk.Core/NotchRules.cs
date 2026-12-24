@@ -38,6 +38,12 @@ public static class NotchRules
     /// <summary>Skala dalam persen; 0 memilih sendiri menurut lebar layar setelah skala Windows.</summary>
     public static int Scale(int percent, double screenWidth) => percent > 0 ? percent : screenWidth switch { >= 3000 => 150, >= 2400 => 130, >= 1900 => 115, _ => 100 };
 
+    /// <summary>Tinggi notch tertutup sebelum diperbesar. Notch yang menempel di layar yang punya bar atas setinggi bar itu, supaya tepi bawahnya rata.</summary>
+    public static double ClosedHeight(AppSettings s, bool primary, double scale) =>
+        FollowsBar(s) && (primary || s.BarAllScreens) ? s.BarHeight / scale : s.ClosedHeight;
+
+    public static bool FollowsBar(AppSettings s) => s is { BarOn: true, Style: NotchStyle.Attached };
+
     /// <summary>Geseran dari tengah layar yang masih menyisakan tempat untuk panelnya.</summary>
     public static double Offset(double wanted, double screenWidth, double scale)
     {

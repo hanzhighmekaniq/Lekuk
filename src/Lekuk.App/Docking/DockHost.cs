@@ -14,6 +14,7 @@ public sealed class DockHost : IDisposable
     private readonly Dictionary<string, DockWindow> _windows = [];
     private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private bool? _hideTaskbar;
+    private nint _active;
     private bool _on, _seeding, _checkingTrash;
     private (string Look, DockItem[] Items) _shown = ("", []);
 
@@ -22,8 +23,10 @@ public sealed class DockHost : IDisposable
         _app = app;
         _taskbar = new(app.Folder);
         Running = new(app) { IconOf = IconOf };
+        Pictures = new(Running);
         Actions = new(app, this);
         Menus = new(app, this);
+        Peek = new(app, this);
         Running.Changed += OnRunning;
         Glass.Changed += Refresh;
         // Jendela yang digeser tidak dikabarkan ke mana-mana; hanya dipantau bila Dock harus menghindarinya.
@@ -39,6 +42,8 @@ public sealed class DockHost : IDisposable
     }
 
     public RunningApps Running { get; }
+    public WindowPictures Pictures { get; }
+    public DockPeek Peek { get; }
     public Glass Glass { get; } = new();
     public DockActions Actions { get; }
     public DockMenus Menus { get; }
@@ -86,7 +91,7 @@ public sealed class DockHost : IDisposable
         {
             _on = s.DockOn;
             Running.Use(_on);
-            if (_on) CheckTrash();
+            if (_on) CheckTrash(); else { Peek.Close(); if (!s.StageOn) Pictures.Clear(); }
         }
         if (_on && !s.DockSeeded) _ = SeedAsync();
         var now = (Look(s), s.DockItems);
@@ -127,7 +132,23 @@ public sealed class DockHost : IDisposable
     }
 
     private void Refresh() { foreach (var w in _windows.Values) w.Apply(); }
-    private void OnRunning() { foreach (var w in _windows.Values) w.Sync(); }
+    private void OnRunning()
+    {
+        foreach (var w in _windows.Values) w.Sync();
+        Pictures.Prune();
+        Peek.Renew();
+        if (_on && _active != Running.Active) Photograph(_active, _active = Running.Active);
+    }
+
+    // Jendela yang diperkecil tidak bisa dipotret lagi, jadi gambarnya diambil selagi masih dipakai.
+    private async void Photograph(nint left, nint now)
+    {
+        if (_app.IsFullscreen) return;
+        if (left != 0) _ = Pictures.Take(left);
+        await Task.Delay(1500);
+        if (now != 0 && _on && now == Running.Active && !_app.IsFullscreen) _ = Pictures.Take(now);
+    }
+
     private void OnSystem() { foreach (var w in _windows.Values) w.RefreshStatus(); }
     private void OnMedia() { if (_app.Settings.Current.DockItems.Any(i => i.Kind == DockKind.Player)) OnRunning(); }
     private void OnForeground(nint hwnd) { foreach (var w in _windows.Values) w.CheckSpace(); }
@@ -190,6 +211,8 @@ public sealed class DockHost : IDisposable
         _watch.Stop();
         foreach (var w in _windows.Values) w.Close();
         _windows.Clear();
+        _on = false;
+        Peek.Dispose();
         Running.Dispose();
         Glass.Dispose();
         _taskbar.Dispose();
