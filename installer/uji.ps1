@@ -3,10 +3,11 @@
 # Berkas ini sengaja hanya memakai huruf ASCII, karena Windows PowerShell 5.1 membaca berkas tanpa BOM sebagai ANSI.
 param(
     [string]$Lama = "$PSScriptRoot\Lekuk-0.9.9-setup.exe",
-    [string]$Baru = "$PSScriptRoot\HanzDeck-1.2.1-setup.exe",
+    [string]$Baru = (Get-ChildItem "$PSScriptRoot\HanzDeck-*-setup.exe" | Sort-Object LastWriteTime | Select-Object -Last 1 -ExpandProperty FullName),
     [string]$Laporan = "$PSScriptRoot\laporan.txt"
 )
 $ErrorActionPreference = 'Stop'
+$versiBaru = [regex]::Match($Baru, '(\d+\.\d+\.\d+)-setup').Groups[1].Value
 
 $program = Join-Path $env:LOCALAPPDATA 'Programs\Lekuk'
 $exe = Join-Path $program 'Lekuk.exe'
@@ -109,7 +110,7 @@ try {
     Periksa 'Masih berjalan' ((Berjalan) -gt 0)
     Periksa 'Pengaturan tersimpan' (Tunggu 10 { Test-Path -LiteralPath (Join-Path $data 'pengaturan.json') })
 
-    Tulis "`r`n3. Perbarui ke 1.2.1 saat Lekuk sedang berjalan" 'Cyan'
+    Tulis "`r`n3. Perbarui ke $versiBaru saat Lekuk sedang berjalan" 'Cyan'
     Set-Content -LiteralPath $penanda -Value 'uji' -Encoding ASCII
     if (-not (Test-Path -LiteralPath $mulai)) { $null = New-Item -Path $mulai }
     Set-ItemProperty -LiteralPath $mulai -Name 'Lekuk' -Value "`"$exe`" --mulai" # sama seperti sakelar di Pengaturan
@@ -120,8 +121,8 @@ try {
     $exe = Join-Path $program 'HanzDeck.exe'; $pintasan = Join-Path (Split-Path $pintasan) 'HanzDeck.lnk'
     Periksa 'Pemasang selesai tanpa galat' ($kode -eq 0) "kode $kode"
     Periksa 'Program dan pintasan bernama Lekuk sudah dibuang' (-not (Test-Path -LiteralPath $lamaExe) -and -not (Test-Path -LiteralPath $lamaPintasan) -and (Test-Path -LiteralPath $pintasan))
-    Periksa 'Versi program 1.2.1' ((Versi) -eq '1.2.1') (Versi)
-    Periksa 'Versi di daftar aplikasi Windows ikut berubah' ((Terdaftar) -eq '1.2.1') (Terdaftar)
+    Periksa "Versi program $versiBaru" ((Versi) -eq $versiBaru) (Versi)
+    Periksa 'Versi di daftar aplikasi Windows ikut berubah' ((Terdaftar) -eq $versiBaru) (Terdaftar)
     Periksa 'HanzDeck terbuka lagi sendiri' (Tunggu 20 { (Berjalan) -gt 0 })
     Start-Sleep -Seconds 5
     $beda = Beda $sebelum (BacaPengaturan)

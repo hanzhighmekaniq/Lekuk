@@ -48,9 +48,10 @@ public partial class SettingsWindow
         Action("Pakai kode dari teman", "Tempel kode", () => _ = UseCodeAsync(_app.Shelf.ReadText()));
         Note("Kirim kodenya lewat obrolan, lalu teman Anda menempelnya di sini. Wallpaper, lokasi, kalender, catatan, API key, dan berkas pribadi tidak ikut.");
 
-        if (SensorService.IsOffered)
+        Header("Putaran kipas");
+        if (!SensorService.IsOffered) Note("Belum didukung di komputer ini. Untuk sekarang, putaran kipas hanya bisa dibaca di laptop Lenovo.");
+        else
         {
-            Header("Putaran kipas");
             var fans = new SettingsSwitch { IsChecked = SensorService.IsInstalled, MinWidth = 0, IsEnabled = _app.Folder == AppServices.DefaultFolder };
             fans.WhenToggled(on => _ = SetFansAsync(fans, on));
             Row("Baca putaran kipas (RPM)", fans, fans);
@@ -70,15 +71,7 @@ public partial class SettingsWindow
     private async Task SetFansAsync(SettingsSwitch fans, bool on)
     {
         fans.IsEnabled = false;
-        var result = await SensorService.SetAsync(on);
-        Say(T(result switch
-        {
-            SensorSetup.Done when on => "Putaran kipas sudah terbaca. Tambahkan Kipas di Bar atas untuk melihatnya di sana.",
-            SensorSetup.Done => "Pembaca putaran kipas sudah dihapus.",
-            SensorSetup.Refused => "Izin administrator tidak diberikan.",
-            SensorSetup.NoFans => "Laptop ini tidak menyediakan putaran kipasnya.",
-            _ => "Pembaca putaran kipas tidak bisa diubah. Coba lagi.",
-        }));
+        Say(await FanSetup.SetAsync(on));
         Build();
     }
 
@@ -166,7 +159,19 @@ public partial class SettingsWindow
     private void BuildAbout()
     {
         Header("Tentang");
-        Row(T("HanzDeck {0}", typeof(SettingsWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]), new TextBlock(), Rows);
+        var update = new Button();
+        ShowUpdate();
+        update.Loaded += (_, _) => _app.Updates.Changed += ShowUpdate;
+        update.Unloaded += (_, _) => _app.Updates.Changed -= ShowUpdate;
+        update.Click += async (_, _) =>
+        {
+            if (_app.Updates.Found is not null) { await _app.Updates.InstallAsync(); return; }
+            await _app.Updates.CheckAsync();
+            if (_app.Updates.State == UpdateState.Current) Say(T("HanzDeck sudah versi terbaru."));
+            if (_app.Updates.State == UpdateState.Failed) Say(T("Tidak bisa mengecek sekarang. Periksa internet Anda."));
+        };
+        Row(T("HanzDeck {0}", UpdateService.Version), update, update);
+        Toggle("Beri tahu bila ada versi baru", _settings.Current.UpdateCheck, (x, v) => x.UpdateCheck = v);
         Action("Pengaturan, tugas, dan catatan tersimpan di folder ini", "Buka folder", () => Shell.Open(_app.Folder));
         if (ErrorLog.FileIn(_app.Folder) is { } errors) Action("Catatan galat, hanya tersimpan di komputer ini", "Buka", () => Shell.Open(errors));
         string licenses = Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt");
@@ -180,7 +185,15 @@ public partial class SettingsWindow
             ("Lirik", "Judul, artis, album, dan durasi lagu dikirim ke lrclib.net. Bisa dimatikan di Musik dan lirik."),
             ("Kalender", "Alamat langganan yang Anda tambahkan dibaca tiap 30 menit."),
             ("Tanya AI", "Pertanyaan dikirim ke penyedia yang Anda pilih, dengan kunci Anda sendiri."),
+            ("Pembaruan", "Sekali sehari versi terbaru ditanyakan ke GitHub. Data Anda tidak ikut dikirim."),
         }) Row(name, new TextBlock(), Rows, note);
+
+        void ShowUpdate()
+        {
+            var updates = _app.Updates;
+            update.Content = T(updates.State switch { UpdateState.Checking => "Sedang mengecek", UpdateState.Downloading => "Sedang mengunduh", _ => updates.Found is null ? "Cek pembaruan" : "Perbarui" });
+            update.IsEnabled = updates.State is not (UpdateState.Checking or UpdateState.Downloading);
+        }
     }
 
     private static readonly (string Name, string Color)[] SurfaceColors =

@@ -350,6 +350,11 @@ public sealed class AppSettings
     /// <summary>Jendela lain diperkecil saat berpindah, jadi hanya satu yang tampil.</summary>
     public bool StageSingle { get; set; }
 
+    /// <summary>Menanyakan versi terbaru ke GitHub sekali sehari.</summary>
+    public bool UpdateCheck { get; set; } = true;
+    /// <summary>Ajakan mengaktifkan putaran kipas sudah pernah ditampilkan.</summary>
+    public bool FanInvited { get; set; }
+
     public bool SpacePreview { get; set; } = true;
     public bool ColorVoice { get; set; }
 

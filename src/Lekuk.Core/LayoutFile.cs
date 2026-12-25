@@ -15,7 +15,7 @@ public static class LayoutFile
         nameof(AppSettings.ChatProvider), nameof(AppSettings.ChatModels), nameof(AppSettings.ChatInstructions), nameof(AppSettings.MutedApps), nameof(AppSettings.WindowsNotifications),
         nameof(AppSettings.CaptureFolder), nameof(AppSettings.PrayerSoundFile), nameof(AppSettings.WallpaperImage), nameof(AppSettings.WallpaperOn), nameof(AppSettings.DockIconFolder),
         nameof(AppSettings.StartImage), nameof(AppSettings.PrompterTitle), nameof(AppSettings.PrompterHint), nameof(AppSettings.NotchMonitor), nameof(AppSettings.LastPage),
-        nameof(AppSettings.Language), nameof(AppSettings.HideOnFullscreen),
+        nameof(AppSettings.Language), nameof(AppSettings.HideOnFullscreen), nameof(AppSettings.FanInvited), nameof(AppSettings.UpdateCheck),
     ];
 
     /// <param name="profile">Folder pengguna; diganti tanda umum supaya nama akunnya tidak ikut tersimpan.</param>

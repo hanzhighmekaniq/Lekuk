@@ -53,6 +53,7 @@ public sealed class AppServices : IDisposable
         Prompter = new(Shelf, folder);
         Alerts.IsHeldBack = () => Prompter.IsRunning;
         Preview = new(this);
+        Updates = new(this);
         _timer.Tick += (_, _) => { Schedule(); OnTick(); };
     }
 
@@ -90,6 +91,7 @@ public sealed class AppServices : IDisposable
     public WallpaperService Wallpaper { get; }
     public PrompterService Prompter { get; }
     public PreviewService Preview { get; }
+    public UpdateService Updates { get; }
     public SystemStats Stats { get; } = new();
 
     /// <summary>Menempel clipboard ke aplikasi yang dipakai pengguna sebelum menyentuh notch.</summary>

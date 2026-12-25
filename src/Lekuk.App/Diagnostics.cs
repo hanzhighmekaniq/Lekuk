@@ -159,6 +159,17 @@ public static class Diagnostics
         Save(window, "pesan-kartu");
         window.Controller.ForceClose();
         await Task.Delay(700);
+        FanSetup.Invite(app);
+        await Task.Delay(500);
+        Save(window, "pesan-kipas");
+        window.Controller.ForceClose();
+        await Task.Delay(700);
+        app.Updates.Set(new Release(new(9, 9, 9), Release.Page, 66_400_000, ""));
+        app.Updates.Offer();
+        await Task.Delay(500);
+        Save(window, "pesan-pembaruan");
+        window.Controller.ForceClose();
+        await Task.Delay(700);
         app.Reminders.Ring(app.Reminders.Book.Items[0]);
         await Task.Delay(900);
         Save(window, "pesan-pengingat");
