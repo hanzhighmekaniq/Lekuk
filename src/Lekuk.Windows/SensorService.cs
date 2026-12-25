@@ -10,7 +10,7 @@ namespace Lekuk.Windows;
 
 public enum SensorSetup { Done, Failed, NoFans, Refused }
 
-/// <summary>Pembaca putaran kipas (Lekuk.Sensor), layanan kecil terpisah karena Lenovo hanya membuka sensornya untuk administrator.</summary>
+/// <summary>Pembaca putaran kipas (Lekuk.Sensor), layanan kecil terpisah karena firmware laptop hanya terbuka untuk administrator.</summary>
 public static class SensorService
 {
     private const string Name = "HanzDeckSensor";
@@ -20,13 +20,15 @@ public static class SensorService
         get { using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + Name); return key is not null; }
     }
 
-    /// <summary>Hanya laptop Lenovo; yang tidak punya sensornya baru ketahuan saat dipasang.</summary>
+    private static readonly string[] Makers = ["LENOVO", "Acer", "ASUS"];
+
+    /// <summary>Dilihat dari mereknya; model yang tidak punya sensornya baru ketahuan saat dipasang.</summary>
     public static bool IsOffered
     {
         get
         {
             using var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");
-            return IsInstalled || string.Equals(key?.GetValue("SystemManufacturer") as string, "LENOVO", StringComparison.OrdinalIgnoreCase);
+            return IsInstalled || key?.GetValue("SystemManufacturer") is string maker && Makers.Any(m => maker.StartsWith(m, StringComparison.OrdinalIgnoreCase));
         }
     }
 

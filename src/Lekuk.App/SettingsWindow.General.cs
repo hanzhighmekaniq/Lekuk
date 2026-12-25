@@ -49,13 +49,13 @@ public partial class SettingsWindow
         Note("Kirim kodenya lewat obrolan, lalu teman Anda menempelnya di sini. Wallpaper, lokasi, kalender, catatan, API key, dan berkas pribadi tidak ikut.");
 
         Header("Putaran kipas");
-        if (!SensorService.IsOffered) Note("Belum didukung di komputer ini. Untuk sekarang, putaran kipas hanya bisa dibaca di laptop Lenovo.");
+        if (!SensorService.IsOffered) Note("Belum didukung di komputer ini. Untuk sekarang, putaran kipas hanya bisa dibaca di sebagian laptop Lenovo, Acer, dan ASUS.");
         else
         {
             var fans = new SettingsSwitch { IsChecked = SensorService.IsInstalled, MinWidth = 0, IsEnabled = _app.Folder == AppServices.DefaultFolder };
             fans.WhenToggled(on => _ = SetFansAsync(fans, on));
             Row("Baca putaran kipas (RPM)", fans, fans);
-            Note("Lenovo hanya membuka putaran kipas untuk administrator, jadi HanzDeck memasang pembaca kecil terpisah. Pembaca ini hanya membaca, dan Windows meminta izin sekali saja.");
+            Note("Laptop hanya membuka putaran kipas untuk administrator, jadi HanzDeck memasang pembaca kecil terpisah. Pembaca ini hanya membaca, dan Windows meminta izin sekali saja.");
         }
 
         Header("Pindahkan tata letak");
@@ -167,6 +167,7 @@ public partial class SettingsWindow
         {
             if (_app.Updates.Found is not null) { await _app.Updates.InstallAsync(); return; }
             await _app.Updates.CheckAsync();
+            if (_app.Updates.Found is { } found) Say(T("HanzDeck {0} tersedia", found.Version));
             if (_app.Updates.State == UpdateState.Current) Say(T("HanzDeck sudah versi terbaru."));
             if (_app.Updates.State == UpdateState.Failed) Say(T("Tidak bisa mengecek sekarang. Periksa internet Anda."));
         };

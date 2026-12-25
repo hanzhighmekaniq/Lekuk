@@ -27,8 +27,17 @@ public class HardwareTests
         Assert.Equal(temperature, read.Temperature);
     }
 
+    [Fact]
+    public void Fan_reading_of_a_laptop_with_one_or_three_fans()
+    {
+        Assert.Equal([3100], FanReading.Parse("3100 55\n")!.Fans);
+        Assert.Equal([3100, 3200, 2800], FanReading.Parse("3100 3200 2800 0\n")!.Fans);
+    }
+
     [Theory]
     [InlineData("")]
+    [InlineData("4200")]
+    [InlineData("1 2 3 4 5 60")]
     [InlineData("4200 4500")]
     [InlineData("4200 -1 74")]
     [InlineData("65535 4500 74")]
