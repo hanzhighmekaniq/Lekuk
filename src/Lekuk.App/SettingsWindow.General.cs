@@ -5,8 +5,10 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Lekuk.App.Docking;
 using Lekuk.App.Ui;
 using Lekuk.Core;
+using Lekuk.Core.Docking;
 using Lekuk.Windows;
 using Microsoft.Win32;
 
@@ -40,6 +42,11 @@ public partial class SettingsWindow
         Header("Susunan siap pakai");
         Note("Mengubah beberapa pengaturan sekaligus. Data, lokasi, widget, dan aplikasi yang tersemat tidak berubah.");
         foreach (var preset in SettingsPreset.All) PresetRow(preset);
+
+        Header("Bagikan setelan lewat kode");
+        Action("Salin kode setelan ini", "Salin kode", () => Say(T(_app.Shelf.Copy(LayoutCode.Write(_settings.Current)) ? "Kode disalin. Tempel di obrolan untuk dikirim." : "Clipboard sedang dipakai aplikasi lain. Coba lagi.")));
+        Action("Pakai kode dari teman", "Tempel kode", () => _ = UseCodeAsync(_app.Shelf.ReadText()));
+        Note("Kirim kodenya lewat obrolan, lalu teman Anda menempelnya di sini. Wallpaper, lokasi, kalender, catatan, API key, dan berkas pribadi tidak ikut.");
 
         Header("Pindahkan tata letak");
         Action("Simpan tata letak ini ke berkas", "Ekspor", Export);
@@ -103,6 +110,33 @@ public partial class SettingsWindow
         _settings.Replace(next);
         Build();
         Offer(T("Tata letak dipakai. Aplikasi yang tidak ada di komputer ini dilewati."), before);
+    }
+
+    /// <param name="text">Pesan yang memuat kodenya; boleh ada kalimat lain di sekitarnya.</param>
+    internal async Task UseCodeAsync(string? text)
+    {
+        var apps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        DockItem[] taskbar = [];
+        try
+        {
+            foreach (var app in await _app.Apps.GetAsync()) apps.TryAdd(app.Target, app.Name);
+            // Dock yang belum pernah dinyalakan akan berisi aplikasi dari taskbar; itu juga dihitung milik penerima.
+            if (!_settings.Current.DockSeeded) taskbar = await DockHost.TaskbarAsync(_app);
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException or IOException or UnauthorizedAccessException) { } // aplikasinya dilewati, tampilannya tetap bisa dipakai
+
+        var before = _settings.Current.Clone();
+        var mine = before.Clone();
+        if (taskbar.Length > 0) mine.DockItems = [.. taskbar.Where(t => mine.DockItems.All(i => !i.Target.Equals(t.Target, StringComparison.OrdinalIgnoreCase))), .. mine.DockItems];
+        switch (LayoutCode.Read(text, mine, apps, out var next))
+        {
+            case LayoutCodeProblem.Missing: Say(T("Tidak ada kode setelan di clipboard. Salin pesannya dulu, lalu coba lagi.")); return;
+            case LayoutCodeProblem.Broken: Say(T("Kodenya tidak utuh. Minta dikirim ulang, lalu salin seluruhnya.")); return;
+            case LayoutCodeProblem.Newer: Say(T("Kode ini dibuat versi HanzDeck yang lebih baru. Perbarui dulu aplikasinya.")); return;
+        }
+        _settings.Replace(next!);
+        Build();
+        Offer(T("Setelan dari kode dipakai. Aplikasi yang tidak ada di komputer ini dilewati."), before);
     }
 
     private void BuildAbout()

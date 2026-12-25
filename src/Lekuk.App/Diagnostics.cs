@@ -302,6 +302,21 @@ public static class Diagnostics
             settings.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check("urungkan pemulihan pengaturan", app.Settings.Current.Accent == AppSettings.AccentChoices[1] && !settings.UndoButton.IsVisible);
 
+            var shared = app.Settings.Current.Clone();
+            (shared.Accent, shared.DockSize) = (AppSettings.AccentChoices[3], 61);
+            string dockBefore = string.Join('|', app.Settings.Current.DockItems.Select(i => i.Target));
+            await settings.UseCodeAsync("Nih setelanku: " + LayoutCode.Write(shared) + " coba ya");
+            settings.Select("Umum");
+            await Task.Delay(250);
+            settings.Scroll.ScrollToEnd();
+            await Task.Delay(250);
+            if (Wanted("kode-setelan")) Save(settings, "kode-setelan");
+            var used = (app.Settings.Current.Accent, app.Settings.Current.DockSize, settings.UndoButton.Visibility);
+            settings.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check("setelan dari kode dipakai dan bisa diurungkan", used == (shared.Accent, 61, Visibility.Visible) && app.Settings.Current.DockSize != 61 && dockBefore == string.Join('|', app.Settings.Current.DockItems.Select(i => i.Target)), $"{used}");
+            await settings.UseCodeAsync("halo");
+            Check("pesan tanpa kode tidak mengubah apa pun", app.Settings.Current.DockSize != 61 && settings.Status.Text == T("Tidak ada kode setelan di clipboard. Salin pesannya dulu, lalu coba lagi."));
+
             settings.Width = settings.MinWidth;
             settings.Height = 560;
             app.Settings.Update(s => (s.Theme, s.Style) = (NotchTheme.Light, NotchStyle.Floating));

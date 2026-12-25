@@ -172,6 +172,15 @@ public sealed class DockHost : IDisposable
         OnRunning();
     }
 
+    /// <summary>Aplikasi yang tersemat di taskbar Windows, sebagai isi Dock.</summary>
+    internal static async Task<DockItem[]> TaskbarAsync(AppServices app)
+    {
+        var apps = await app.Apps.GetAsync();
+        var match = new AppMatch(apps.Select(a => new KnownApp(a.Name, a.Target, a.Path)));
+        var pinned = await StaTask.Run(ShortcutFiles.Pinned);
+        return [.. pinned.Select(p => DockActions.Keep(app.Folder, p, match))];
+    }
+
     /// <summary>Saat pertama kali dinyalakan, Dock langsung berisi aplikasi yang tersemat di taskbar.</summary>
     private async Task SeedAsync()
     {
@@ -179,10 +188,7 @@ public sealed class DockHost : IDisposable
         _seeding = true;
         try
         {
-            var apps = await _app.Apps.GetAsync();
-            var match = new AppMatch(apps.Select(a => new KnownApp(a.Name, a.Target, a.Path)));
-            var pinned = await StaTask.Run(ShortcutFiles.Pinned);
-            var items = pinned.Select(p => Actions.Keep(p, match)).ToArray();
+            var items = await TaskbarAsync(_app);
             _app.Settings.Update(s =>
             {
                 s.DockSeeded = true;
