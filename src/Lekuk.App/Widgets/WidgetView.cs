@@ -14,7 +14,7 @@ public static class WidgetText
         WidgetKind.Overview => "Jam dan baterai", WidgetKind.Clock => "Jam besar", WidgetKind.Date => "Tanggal", WidgetKind.Weather => "Cuaca",
         WidgetKind.Water => "Air minum", WidgetKind.Prayer => "Waktu ibadah", WidgetKind.Music => "Musik", WidgetKind.Tasks => "Tugas",
         WidgetKind.Note => "Catatan", WidgetKind.Battery => "Baterai", WidgetKind.Gallery => "Galeri foto", WidgetKind.Calendar => "Kalender",
-        WidgetKind.Timer => "Timer", WidgetKind.System => "Sistem", WidgetKind.WorldClock => "Jam dunia", _ => "Pintasan",
+        WidgetKind.Timer => "Timer", WidgetKind.System => "Sistem", WidgetKind.WorldClock => "Jam dunia", WidgetKind.Moon => "Fase bulan", _ => "Pintasan",
     };
 
     public static string Name(WidgetSize size) => size switch
@@ -59,7 +59,7 @@ public abstract class WidgetView : Grid
             WidgetKind.Weather => new WeatherWidget(), WidgetKind.Water => new WaterWidget(), WidgetKind.Prayer => new PrayerWidget(),
             WidgetKind.Tasks => new TasksWidget(), WidgetKind.Calendar => new CalendarWidget(), WidgetKind.Note => new NoteWidget(),
             WidgetKind.Music => new MusicWidget(), WidgetKind.Gallery => new GalleryWidget(),
-            WidgetKind.Battery => new BatteryWidget(), WidgetKind.System => new SystemWidget(), _ => new ShortcutsWidget(),
+            WidgetKind.Battery => new BatteryWidget(), WidgetKind.System => new SystemWidget(), WidgetKind.Moon => new MoonWidget(), _ => new ShortcutsWidget(),
         };
         (view.App, view.Widget) = (app, widget);
         view.Margin = new Thickness(18, 16, 18, 16);

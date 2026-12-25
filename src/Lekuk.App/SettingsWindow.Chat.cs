@@ -28,6 +28,11 @@ public partial class SettingsWindow
         Rows.Children.Add(extra);
         Note("Contoh: jawab dengan santai, atau selalu beri contoh kode C#.");
 
+        Header("Terjemahan");
+        Choice("Terjemahkan ke", [("Bahasa tampilan", ""), .. Translation.Languages.Select(c => (Translation.Name(c, Culture), c))], s.TranslateTo, (x, v) => x.TranslateTo = v);
+        Toggle("Terjemahkan sendiri saat berhenti mengetik", s.TranslateLive, (x, v) => x.TranslateLive = v);
+        Note("Memakai penyedia dan model yang sama dengan Tanya AI. Bila dimatikan, tekan Enter untuk menerjemahkan.");
+
         Header("Privasi");
         Note("Pertanyaan dikirim langsung ke penyedia yang dipilih, tanpa server perantara. HanzDeck tidak menyimpan obrolan ke disk.");
         Note("OpenAI dan Gemini diminta tidak menyimpan percakapan. Claude Opus 5.6 mewajibkan penyimpanan 30 hari di Anthropic; pilih model lain bila itu tidak sesuai untuk Anda.");

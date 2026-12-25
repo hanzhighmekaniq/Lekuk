@@ -148,12 +148,28 @@ public sealed class ChatService : IDisposable
         Changed?.Invoke();
         if (_secrets.Read(Name(provider.Id)) is not { } key) { Talk.Fail(ChatError.BadKey); Changed?.Invoke(); return; }
         var request = new ChatRequest(key, model.Id, ChatText.System(DateTime.Today, _settings.Current.ChatInstructions), Talk.Turns());
+        try
+        {
+            await StreamAsync(provider.Id, request, text => { Talk.Append(text); Grew?.Invoke(); }, running.Token);
+            Talk.Finish();
+        }
+        catch (OperationCanceledException) when (running.IsCancellationRequested) { return; }
+        catch (ChatException ex) { Talk.Fail(ex.Error, ex.Detail.Replace(key, "•••")); }
+        catch (OperationCanceledException) { Talk.Fail(ChatError.Timeout); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { Talk.Fail(ChatError.Unknown); }
+        Changed?.Invoke();
+        if (!IsWatched && Talk.Last is { } last) Announce(provider, last);
+    }
+
+    /// <exception cref="ChatException" />
+    private async Task StreamAsync(ChatProvider id, ChatRequest request, Action<string> grew, CancellationToken cancel)
+    {
         var fresh = new StringBuilder();
         var work = Task.Run(async () =>
         {
-            using var silence = CancellationTokenSource.CreateLinkedTokenSource(running.Token);
+            using var silence = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             silence.CancelAfter(Silence);
-            await foreach (string text in _backends[provider.Id].AskAsync(request, silence.Token))
+            await foreach (string text in _backends[id].AskAsync(request, silence.Token))
             {
                 silence.CancelAfter(Silence);
                 lock (fresh) fresh.Append(text);
@@ -163,18 +179,32 @@ public sealed class ChatService : IDisposable
         while (true)
         {
             bool done = await Task.WhenAny(work, Task.Delay(Frame)) == work;
-            if (running.IsCancellationRequested) return;
+            cancel.ThrowIfCancellationRequested();
             string text;
             lock (fresh) { text = fresh.ToString(); fresh.Clear(); }
-            if (text.Length > 0) { Talk.Append(text); Grew?.Invoke(); }
+            if (text.Length > 0) grew(text);
             if (done) break;
         }
-        try { await work; Talk.Finish(); }
-        catch (ChatException ex) { Talk.Fail(ex.Error, ex.Detail.Replace(key, "•••")); }
-        catch (OperationCanceledException) { Talk.Fail(ChatError.Timeout); }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { Talk.Fail(ChatError.Unknown); }
-        Changed?.Invoke();
-        if (!IsWatched && Talk.Last is { } last) Announce(provider, last);
+        await work;
+    }
+
+    /// <summary>Satu permintaan di luar percakapan, misalnya terjemahan.</summary>
+    /// <param name="show">Menerima seluruh jawabannya sejauh ini, tiap kali bertambah.</param>
+    /// <returns>Null bila berhasil, atau penjelasan masalahnya.</returns>
+    /// <exception cref="OperationCanceledException" />
+    public async Task<string?> CompleteAsync(string system, string text, Action<string> show, CancellationToken cancel)
+    {
+        var (provider, model) = (Provider, Model);
+        if (_secrets.Read(Name(provider.Id)) is not { } key) return ChatText.Explain(ChatError.BadKey, provider.Name, model.Name);
+        var answer = new StringBuilder();
+        try
+        {
+            await StreamAsync(provider.Id, new(key, model.Id, system, [new(true, text)]), more => show(answer.Append(more).ToString()), cancel);
+            return answer.Length > 0 ? null : ChatText.Explain(ChatError.Unknown, provider.Name, model.Name);
+        }
+        catch (ChatException ex) { return ChatText.Explain(ex.Error, provider.Name, model.Name); }
+        catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { return ChatText.Explain(ChatError.Timeout, provider.Name, model.Name); }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or OperationCanceledException)) { return ChatText.Explain(ChatError.Unknown, provider.Name, model.Name); }
     }
 
     private void Announce(ProviderInfo provider, ChatEntry entry)

@@ -35,7 +35,9 @@ public partial class NotchWindow : Window
     private ClosedLook _look = ClosedLook.Full;
     private bool _split, _navShown = true, _moved;
     private (int Cursor, double Offset)? _grab;
-    private readonly ScaleTransform _grip = new();
+    private readonly ScaleTransform _grip = new(), _grow = new();
+    private readonly NotchBack _back;
+    internal NotchBack Glassy => _back;
     private readonly TranslateTransform _reveal = new();
     private double _panelScale = 1;
     private bool _tucked;
@@ -71,6 +73,10 @@ public partial class NotchWindow : Window
     {
         _app = app;
         InitializeComponent();
+        _back = new(app, Shape);
+        _back.Ready += UpdateGlow;
+        _app.Glass.Changed += () => { if (_app.Settings.Current.Backdrop == NotchBackdrop.Glass) { _back.Forget(); UpdateBack(); } };
+        (OpenContent.RenderTransform, OpenContent.RenderTransformOrigin) = (_grow, new Point(0.5, 0));
         // Hanya isinya yang mengikuti arah baca; bentuk dan geraknya selalu simetris.
         foreach (var part in new FrameworkElement[] { Normal, AlertCard, OpenHud, ClosedHud }) part.Reads();
         OpenContent.Clip = _clip;
@@ -121,6 +127,7 @@ public partial class NotchWindow : Window
         _app.Timers.Changed += UpdateIdle;
         _app.Tasks.Changed += UpdateIdle;
         _app.Water.Changed += UpdateIdle;
+        _app.Passwords.Changed += UpdateIdle;
         _app.Alerts.Raised += OnAlert;
         _app.PasteIntoPrevious = PasteIntoPrevious;
         _app.FocusField = box => { BeginTyping(); box.Focus(); };
@@ -247,7 +254,7 @@ public partial class NotchWindow : Window
         _monitor = _app.NotchMonitor;
         _scale = NotchRules.Scale(s.ScalePercent, _monitor.Width / DisplayInfo.ScaleOf(_monitor)) / 100.0;
         if (_grab is null) _offset = s.NotchOffset;
-        Shape.Configure(floating, Theme.Surface, Theme.Grain);
+        UpdateBack();
         UpdateGlow();
         ClosedHud.Height = BarTall;
         TopRow.Cursor = s.NotchLocked ? null : Cursors.SizeWE;
@@ -296,6 +303,13 @@ public partial class NotchWindow : Window
         double dpi = IsOffscreen ? 1 : DisplayInfo.ScaleOf(_monitor), offset = NotchRules.Offset(_offset, _monitor.Width / dpi, _scale);
         int x = IsOffscreen ? -20000 : _monitor.Left + (int)Math.Round((_monitor.Width - Width * dpi) / 2 + offset * dpi);
         OverlayWindow.MoveTopmost(_hwnd, x, _monitor.Top);
+        if (_app.Settings.Current.Backdrop == NotchBackdrop.Glass) UpdateBack();
+    }
+
+    private void UpdateBack()
+    {
+        double dpi = DisplayInfo.ScaleOf(_monitor);
+        _back.Apply(_monitor, _scale, NotchRules.Offset(_offset, _monitor.Width / dpi, _scale));
     }
 
     private void SetCanvas(double height)
@@ -343,7 +357,7 @@ public partial class NotchWindow : Window
         bool shown = Controller.IsOpen ? _page == NotchPage.Music && !HasCard && !_showAll && _app.Media.Current is not null : Idle.Sings;
         if (!s.LyricsGlow || !shown || _app.Media.CoverTone is not { } cover) { Shape.Glow(null); return; }
         var glow = Theme.Tone.Tinted(cover).Bottom;
-        Shape.Glow(Color.FromArgb((byte)Math.Round(255 * s.OpacityPercent / 100.0), glow.R, glow.G, glow.B));
+        Shape.Glow(Color.FromArgb((byte)Math.Round(255 * _back.Tint * (s.Backdrop == NotchBackdrop.Glass ? 0.85 : 1)), glow.R, glow.G, glow.B));
     }
 
     /// <summary>Sapaan singkat setelah Lekuk dimulai.</summary>
@@ -499,7 +513,10 @@ public partial class NotchWindow : Window
         _closedClip.Rect = new Rect(Math.Max(0, (CanvasWidth - Shape.Current.Width) / 2), 0, Shape.Current.Width, Shape.Current.Height);
         OpenContent.Opacity = Math.Clamp((p - 0.55) / 0.45, 0, 1);
         var size = Shape.Current;
-        double w = size.Width / _panelScale, h = size.Height / _panelScale;
+        // Isinya ikut tumbuh dari tepi atas bersama bentuknya.
+        double grown = Motion.IsOn ? 0.92 + 0.08 * Math.Clamp(p, 0, 1) : 1;
+        _grow.ScaleX = _grow.ScaleY = grown;
+        double w = size.Width / _panelScale / grown, h = size.Height / _panelScale / grown;
         _clip.Rect = new Rect((OpenContent.Width - w) / 2, 0, w, h);
     }
 

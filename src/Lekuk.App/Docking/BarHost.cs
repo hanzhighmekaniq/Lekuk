@@ -97,6 +97,7 @@ public sealed class BarHost : IDisposable
     {
         _edge.Stop();
         _app.Settings.Changed -= Sync;
+        _app.Glass.Changed -= Apply;
         _app.Tick -= OnTick;
         SystemEvents.DisplaySettingsChanged -= OnDisplay;
         foreach (var w in _windows.Values) w.Close();

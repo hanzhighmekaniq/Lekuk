@@ -13,9 +13,17 @@ public enum NotchTheme { Windows, Dark, Light, Custom }
 public enum PartTheme { Same, Dark, Light }
 public enum StartLogo { Lekuk, Windows, Grid, Image }
 public enum NotchStyle { Attached, Floating }
+/// <summary>Glass memakai wallpaper yang diburamkan.</summary>
+public enum NotchBackdrop { Plain, Glass }
+public enum EyeStyle { Glow, Classic }
+/// <summary>Latar lirik melayang; None hanya hurufnya.</summary>
+public enum LyricsBack { None, Glass, Solid }
+public enum LyricsInk { White, Accent, Cover }
+/// <summary>Kapan sampul dan tombol musik tampil di atas lirik melayang.</summary>
+public enum LyricsHeader { Hover, Always, Never }
 public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram, Tasks, Water, Temperature, Gpu, GpuTemperature }
 public enum StatusRing { None, Battery, Water, Tasks }
-public enum NotchPage { Home, Control, Search, Chat, Music, Timer, Tasks, Notes, Calendar, Water, Shelf, Prayer, Weather, Reminders, Notifications, Money, Prompter, Color, Ai, System }
+public enum NotchPage { Home, Today, Control, Search, Chat, Translate, Music, Timer, Tasks, Notes, Calendar, Water, Shelf, Prayer, Weather, Reminders, Notifications, Money, Prompter, Color, Ai, System }
 public enum MusicStyle { Cover, Cassette }
 public enum PomodoroStyle { Blocks, Wheel }
 public enum ShelfStyle { Bento, Classic }
@@ -55,6 +63,10 @@ public sealed class AppSettings
     public NotchTheme Theme { get; set; } = NotchTheme.Dark;
     public string Accent { get; set; } = AccentChoices[0];
     public NotchStyle Style { get; set; } = NotchStyle.Attached;
+    public NotchBackdrop Backdrop { get; set; } = NotchBackdrop.Plain;
+    public int GlassBlur { get; set; } = 60;
+    /// <summary>Kepekatan warna di atas kaca; dinaikkan sendiri bila teksnya jadi sulit dibaca.</summary>
+    public int GlassTint { get; set; } = 45;
     public int TopMargin { get; set; } = 8;
     public int ClosedHeight { get; set; } = 34;
     public int OpacityPercent { get; set; } = 100;
@@ -77,6 +89,10 @@ public sealed class AppSettings
     /// <summary>Logo kecil di notch tipis dan notch minimal.</summary>
     public bool ThinLogo { get; set; } = true;
     public bool IdleEyes { get; set; }
+    public EyeStyle EyeStyle { get; set; } = EyeStyle.Glow;
+    public bool EyesFollow { get; set; } = true;
+    /// <summary>Terpejam selama kolom kata sandi dipakai.</summary>
+    public bool EyesShy { get; set; } = true;
     /// <summary>Sapaan singkat di notch setelah Lekuk dimulai.</summary>
     public bool Greeting { get; set; } = true;
     /// <summary>Sematan yang bertahan setelah Lekuk dimulai ulang.</summary>
@@ -124,7 +140,21 @@ public sealed class AppSettings
     public bool FloatingLyricsLocked { get; set; }
     public double? FloatingLyricsX { get; set; }
     public double? FloatingLyricsY { get; set; }
+    public LyricsBack LyricsBack { get; set; } = LyricsBack.None;
+    public int LyricsBackOpacity { get; set; } = 70;
+    public LyricsInk LyricsInk { get; set; } = LyricsInk.White;
+    public LyricsHeader LyricsHeader { get; set; } = LyricsHeader.Hover;
+    /// <summary>Baris yang tampil sekaligus.</summary>
+    public int LyricsLines { get; set; } = 5;
+    public int LyricsSize { get; set; } = 28;
+    public int LyricsWidth { get; set; } = 720;
+    public bool LyricsCentered { get; set; } = true;
+    /// <summary>Baris yang tidak dinyanyikan diburamkan.</summary>
+    public bool LyricsBlur { get; set; } = true;
     public string MusicWebUrl { get; set; } = "";
+
+    /// <summary>Dua widget di halaman Hari ini.</summary>
+    public WidgetKind[] TodayWidgets { get; set; } = [WidgetKind.Weather, WidgetKind.Prayer];
 
     public bool HomeWide { get; set; }
     public ShortcutItem[] Shortcuts { get; set; } =
@@ -231,11 +261,19 @@ public sealed class AppSettings
     public string[] MutedApps { get; set; } = [];
 
     public bool SearchFiles { get; set; } = true;
+    /// <summary>Kurs diambil dari internet saat konversi diketik.</summary>
+    public bool CurrencyOnline { get; set; } = true;
+    /// <summary>Kode mata uang tujuan; kosong berarti menurut wilayah Windows.</summary>
+    public string CurrencyHome { get; set; } = "";
 
     public ChatProvider ChatProvider { get; set; } = ChatProvider.Claude;
     public ChatPick[] ChatModels { get; set; } = [];
     /// <summary>Petunjuk tambahan yang ikut dikirim ke AI.</summary>
     public string ChatInstructions { get; set; } = "";
+    /// <summary>Kode bahasa tujuan terjemahan; kosong berarti bahasa tampilan.</summary>
+    public string TranslateTo { get; set; } = "";
+    /// <summary>Menerjemahkan sendiri saat berhenti mengetik, bukan setelah Enter.</summary>
+    public bool TranslateLive { get; set; }
 
     public bool WidgetsOn { get; set; }
     public Widget[] Widgets { get; set; } = [];
@@ -381,6 +419,8 @@ public sealed class AppSettings
         TopMargin = Math.Clamp(TopMargin, 0, 24);
         ClosedHeight = Math.Clamp(ClosedHeight, 28, 44);
         OpacityPercent = Math.Clamp(OpacityPercent, 40, 100);
+        GlassBlur = Math.Clamp(GlassBlur, 0, 100);
+        GlassTint = Math.Clamp(GlassTint, 20, 100);
         if (!ScaleChoices.Contains(ScalePercent)) ScalePercent = 0;
         if (!IsHexColor(SurfaceColor)) SurfaceColor = "#16213A";
         if (!IsHexColor(SurfaceColor2)) SurfaceColor2 = "#3A1C5C";
@@ -418,6 +458,13 @@ public sealed class AppSettings
         ControlOpacity = Math.Clamp(ControlOpacity, 20, 100);
         Currency = (Currency ?? "").Trim() is { Length: > 0 and <= 5 } currency ? currency : "Rp";
         LyricsOffsetMs = Math.Clamp(LyricsOffsetMs, -5000, 5000);
+        LyricsBackOpacity = Math.Clamp(LyricsBackOpacity, 20, 100);
+        LyricsLines = LyricsLines is 1 or 3 or 5 or 7 ? LyricsLines : 5;
+        LyricsSize = Math.Clamp(LyricsSize, 18, 44);
+        LyricsWidth = Math.Clamp(LyricsWidth, 420, 1100);
+        TodayWidgets = (TodayWidgets ?? []).Where(WidgetGrid.ForNotch.Contains).Distinct().Take(2).ToArray() is { Length: 2 } two ? two : [WidgetKind.Weather, WidgetKind.Prayer];
+        CurrencyHome = Search.Currency.Code(CurrencyHome ?? "") ?? "";
+        if (!Translation.Languages.Contains(TranslateTo)) TranslateTo = "";
         MusicWebUrl = IsWebUrl(MusicWebUrl) ? MusicWebUrl.Trim() : "";
 
         Hotkeys = Hotkey.Normalize(Hotkeys);
@@ -459,7 +506,11 @@ public sealed class AppSettings
         KnownModules = modules;
 
         var all = Enum.GetValues<NotchPage>();
-        Pages = [.. (Pages ?? []).Concat(all.Except(KnownPages ?? [])).Distinct()];
+        // Halaman baru ditaruh di sebelah halaman yang mendahuluinya di urutan bawaan, bukan di ujung.
+        var pages = (Pages ?? []).Distinct().ToList();
+        foreach (var page in all.Except(KnownPages ?? []).Except(pages).ToList())
+            pages.Insert(1 + all.Where(p => p < page).Select(p => pages.IndexOf(p)).LastOrDefault(i => i >= 0, pages.Count - 1), page);
+        Pages = [.. pages];
         if (Pages.Length == 0) Pages = [NotchPage.Home];
         KnownPages = all;
         if (!Pages.Contains(LastPage)) LastPage = Pages[0];

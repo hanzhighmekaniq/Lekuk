@@ -167,7 +167,7 @@ public partial class IntroWindow : Window
             colors.Children.Add(swatch);
         }
         Choices.Children.Add(Line("Warna aksen", colors));
-        Choices.Children.Add(Line("Gaya", Tiles("gaya", s.Style, (x, v) => x.Style = v, ("Menempel di tepi", NotchStyle.Attached), ("Melayang", NotchStyle.Floating))));
+        Choices.Children.Add(Line("Gaya", Tiles("gaya", (s.Style, s.Backdrop), (x, v) => (x.Style, x.Backdrop) = v, ("Klasik", (NotchStyle.Attached, NotchBackdrop.Plain)), ("Kaca buram", (NotchStyle.Attached, NotchBackdrop.Glass)), ("Melayang", (NotchStyle.Floating, NotchBackdrop.Plain)))));
     }
 
     private void BuildRest()

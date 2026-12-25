@@ -2,7 +2,7 @@ using Lekuk.Core.Daily;
 
 namespace Lekuk.Core.Widgets;
 
-public enum WidgetKind { Overview, Clock, Date, Weather, Water, Prayer, Music, Tasks, Note, Battery, Gallery, Calendar, Timer, System, WorldClock, Shortcuts }
+public enum WidgetKind { Overview, Clock, Date, Weather, Water, Prayer, Music, Tasks, Note, Battery, Gallery, Calendar, Timer, System, WorldClock, Shortcuts, Moon }
 public enum WidgetSize { Small, Wide, Tall, Large }
 
 /// <summary>Kartu kecil di desktop.</summary>
@@ -37,6 +37,10 @@ public static class WidgetGrid
     };
 
     public static Box Bounds(this Widget w) => Size(w.Size) is var (width, height) ? new(w.X, w.Y, width, height) : default;
+
+    /// <summary>Widget yang tampil utuh di halaman Hari ini tanpa perlu diatur dulu.</summary>
+    public static readonly WidgetKind[] ForNotch =
+        [WidgetKind.Weather, WidgetKind.Prayer, WidgetKind.WorldClock, WidgetKind.Moon, WidgetKind.Water, WidgetKind.Tasks, WidgetKind.Battery, WidgetKind.System, WidgetKind.Timer, WidgetKind.Date, WidgetKind.Music];
 
     /// <summary>Ukuran yang tersedia; yang pertama adalah bawaannya.</summary>
     public static WidgetSize[] Sizes(WidgetKind kind) => kind switch

@@ -26,6 +26,8 @@ public sealed class SearchService(AppServices app)
             string text = Calculator.Format(value, Culture);
             found.Add(new("= " + text, T("Enter untuk menyalin"), "\uE8EF", () => app.Shelf.Copy(text), 2000));
         }
+        if (Exchange(query) is { } money) found.Add(money);
+        if (SearchRank.Score(T("Salin teks dari layar"), query) is > 150 and var read) found.Add(new(T("Salin teks dari layar"), T("Tanpa internet"), "\uE8D2", () => _ = app.Capture.TextAsync(), read));
         foreach (var x in _apps)
             if (SearchRank.Score(x.Name, query) is > 0 and var score) found.Add(new(x.Name, T("Aplikasi"), "\uE71D", () => Shell.Open(x.Target), score + 20, x.Target));
         foreach (var id in Enum.GetValues<NotchPage>())
@@ -38,6 +40,24 @@ public sealed class SearchService(AppServices app)
             if (SearchRank.Score(T(section), query) is > 150 and var score)
                 found.Add(new(T(section), T("Pengaturan HanzDeck"), "\uE713", () => app.OpenSettings(section), score - 60));
         return [.. found.OrderByDescending(r => r.Score).Take(6)];
+    }
+
+    /// <summary>Konversi mata uang, atau keterangan selama kursnya diambil.</summary>
+    private SearchResult? Exchange(string query)
+    {
+        var s = app.Settings.Current;
+        if (!s.CurrencyOnline || Currency.Parse(query, Culture) is not { } ask) return null;
+        app.Rates.Ensure();
+        if (app.Rates.Rates is not { } rates)
+            return new(app.Rates.HasFailed ? T("Kurs belum bisa diambil") : T("Mengambil kurs…"), app.Rates.HasFailed ? T("Periksa koneksi internet.") : "exchangerate-api.com", "\uE8C7", () => { }, 2000, StaysOpen: true);
+        string home = s.CurrencyHome.Length > 0 ? s.CurrencyHome : Currency.Local(Culture);
+        string from = ask.From.Length > 0 ? ask.From : home, to = ask.To.Length > 0 ? ask.To : from != home ? home : home == "USD" ? "EUR" : "USD";
+        decimal? value;
+        try { value = from == to ? null : rates.Convert(ask.Amount, from, to); }
+        catch (OverflowException) { return null; }
+        if (value is not { } result) return null;
+        string text = Currency.Format(result, to, Culture);
+        return new("= " + text, T("Kurs {0} dari exchangerate-api.com. Enter untuk menyalin", L.Date(rates.At.LocalDateTime, "d MMM")), "\uE8C7", () => app.Shelf.Copy(text), 2000);
     }
 
     public Task<IReadOnlyList<SearchResult>> FilesAsync(string query) => Task.Run<IReadOnlyList<SearchResult>>(() =>

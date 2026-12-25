@@ -13,12 +13,15 @@ public sealed class NotchShape : FrameworkElement
     public static readonly DependencyProperty OpenHeightProperty = Animated(nameof(OpenHeight), 208);
 
     private static readonly Brush Sheen = new LinearGradientBrush(Color.FromArgb(17, 255, 255, 255), Colors.Transparent, 90);
+    private static readonly Brush GlassSheen = new LinearGradientBrush([new(Color.FromArgb(38, 255, 255, 255), 0), new(Color.FromArgb(10, 255, 255, 255), 0.4), new(Color.FromArgb(20, 255, 255, 255), 1)], new Point(0.2, 0), new Point(0.8, 1));
     private static readonly Pen Rim = new(new LinearGradientBrush(
         [new(Color.FromArgb(64, 255, 255, 255), 0), new(Color.FromArgb(16, 255, 255, 255), 0.55),
          new(Color.FromArgb(41, 255, 255, 255), 1)], 36), 1);
     private bool _floating;
     private Brush _fill = Brushes.Black;
     private Brush? _grain;
+    private ImageBrush? _glass;
+    private Rect _glassAt;
     // Warna sampul lagu: hampir tidak ada di tepi atas, penuh di bawah.
     private readonly GradientStop _glowTop = new(Color.FromArgb(0, 0, 0, 0), 0), _glowBottom = new(Color.FromArgb(0, 0, 0, 0), 1);
     private readonly LinearGradientBrush _glow;
@@ -48,7 +51,8 @@ public sealed class NotchShape : FrameworkElement
     public double OpenWidth { get => (double)GetValue(OpenWidthProperty); set => SetValue(OpenWidthProperty, value); }
     public double OpenHeight { get => (double)GetValue(OpenHeightProperty); set => SetValue(OpenHeightProperty, value); }
 
-    public Size Current => new(Math.Max(0, Lerp(ClosedWidth, OpenWidth)), Math.Max(0, Lerp(ClosedHeight, OpenHeight)));
+    // Tingginya sedikit menyusul lebarnya, jadi notch terasa mengalir turun, bukan sekadar membesar.
+    public Size Current => new(Math.Max(0, Lerp(ClosedWidth, OpenWidth)), Math.Max(0, ClosedHeight + (OpenHeight - ClosedHeight) * (Progress is > 0 and < 1 ? Math.Pow(Progress, 1.3) : Progress)));
 
     public event Action? GeometryChanged;
 
@@ -59,6 +63,26 @@ public sealed class NotchShape : FrameworkElement
         GeometryChanged?.Invoke();
     }
 
+    /// <summary>Gambar yang terlihat menembus notch, atau null.</summary>
+    /// <param name="area">Letak gambarnya, dihitung dari titik tengah atas bentuk ini.</param>
+    public void Behind(ImageSource? image, Rect area)
+    {
+        if (image == _glass?.ImageSource && area == _glassAt) return;
+        _glassAt = area;
+        if (image != _glass?.ImageSource) _glass = image is null ? null : new ImageBrush(image) { ViewportUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill };
+        if (_glass is not null) RenderOptions.SetBitmapScalingMode(_glass, BitmapScalingMode.HighQuality);
+        PlaceGlass();
+        InvalidateVisual();
+    }
+
+    private void PlaceGlass() { if (_glass is not null) _glass.Viewport = Rect.Offset(_glassAt, ActualWidth / 2, 0); }
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo info)
+    {
+        base.OnRenderSizeChanged(info);
+        PlaceGlass();
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         var (w, h) = (Current.Width, Current.Height);
@@ -67,18 +91,20 @@ public sealed class NotchShape : FrameworkElement
         {
             double radius = Lerp(ClosedHeight / 2, 30);
             var area = new Rect(left, 0, w, h);
+            if (_glass is not null) dc.DrawRoundedRectangle(_glass, null, area, radius, radius);
             dc.DrawRoundedRectangle(_fill, null, area, radius, radius);
             dc.DrawRoundedRectangle(_glow, null, area, radius, radius);
             if (_grain is not null) dc.DrawRoundedRectangle(_grain, null, area, radius, radius);
-            dc.DrawRoundedRectangle(Sheen, Rim, area, radius, radius);
+            dc.DrawRoundedRectangle(_glass is null ? Sheen : GlassSheen, Rim, area, radius, radius);
         }
         else
         {
             var outline = AttachedOutline(left, w, h);
+            if (_glass is not null) dc.DrawGeometry(_glass, null, outline);
             dc.DrawGeometry(_fill, null, outline);
             dc.DrawGeometry(_glow, null, outline);
             if (_grain is not null) dc.DrawGeometry(_grain, null, outline);
-            dc.DrawGeometry(Sheen, Rim, outline);
+            dc.DrawGeometry(_glass is null ? Sheen : GlassSheen, Rim, outline);
         }
     }
 

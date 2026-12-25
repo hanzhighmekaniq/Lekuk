@@ -22,6 +22,8 @@ public sealed class SearchList : StackPanel
     public SearchList(AppServices app, int most)
     {
         (_app, _most) = (app, most);
+        // Kurs yang baru tiba langsung menggantikan baris yang menunggunya.
+        app.Rates.Changed += () => { if (Query.Length > 0 && IsVisible) Search(Query); };
         _files.Tick += async (_, _) => { _files.Stop(); await FindFilesAsync(); };
     }
 

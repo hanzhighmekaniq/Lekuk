@@ -34,7 +34,7 @@ public sealed class Glass : IDisposable
     /// <param name="blur">0 sampai 100.</param>
     public Task<ImageSource?> GetAsync(MonitorBounds monitor, int blur)
     {
-        string key = $"{monitor.Device}|{monitor.Width}x{monitor.Height}|{blur}";
+        string key = $"{Sample?.GetHashCode()}|{monitor.Device}|{monitor.Width}x{monitor.Height}|{blur}";
         if (_made.TryGetValue(key, out var made)) return made;
         if (_made.Count > 12) _made.Clear();
         return _made[key] = Painter.Run(() => Create(monitor, blur));

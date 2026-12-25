@@ -15,6 +15,7 @@ public partial class SettingsWindow
     {
         if (_into is not null) return;
         var shape = new NotchShape();
+        var back = new NotchBack(_app, shape);
         var bar = new IdleBar { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
         bar.SetResourceReference(ForegroundProperty, "Fg");
         bar.SetResourceReference(FontFamilyProperty, "TextFont");
@@ -60,7 +61,7 @@ public partial class SettingsWindow
             var monitor = _app.NotchMonitor;
             double scale = NotchRules.Scale(s.ScalePercent, monitor.Width / DisplayInfo.ScaleOf(monitor)) / 100.0;
             bool floating = s.Style == NotchStyle.Floating;
-            shape.Configure(floating, Theme.Surface, Theme.Grain);
+            back.Apply(monitor, scale);
             shape.ClosedHeight = bar.Height = content.Height = NotchRules.ClosedHeight(s, monitor.Device == DisplayInfo.Primary().Device, scale);
             content.LayoutTransform = new ScaleTransform(scale, scale);
             view.Margin = new(14, floating ? s.TopMargin * scale : 0, 14, 0);

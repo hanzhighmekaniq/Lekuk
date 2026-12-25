@@ -97,7 +97,15 @@ public partial class IdleBar : UserControl
         Show(Logo, !full && s.ThinLogo);
         (Logo.Width, Logo.Margin) = (15, new Thickness(0, 0, 8, 0));
         // Matanya menempati bagian tengah selama tidak ada yang perlu ditampilkan di sana.
-        bool eyes = s.IdleEyes && full && Center.Text.Length == 0;
+        // Selama kata sandi diketik, matanya tampil terpejam walau ada kegiatan lain.
+        bool shy = s.IdleEyes && full && app.Passwords.IsTyping, eyes = s.IdleEyes && full && (Center.Text.Length == 0 || shy);
+        if (shy)
+        {
+            (activity, sings) = (null, false);
+            (Center.Text, Center.Tag) = ("", null); // tanpa tandanya, isinya ditulis lagi sesudahnya
+            foreach (UIElement part in new UIElement[] { Center, LyricBox, Extra }) Show(part, false);
+        }
+        (Eyes.Shape, Eyes.Follows, Eyes.IsShut) = (s.EyeStyle, s.EyesFollow, shy);
         Eyes.IsOn = eyes && !open;
         Show(Eyes, eyes);
         Write(Right, s.RightSlot, IdleText.Format(s.RightSlot, now, system), power);
@@ -125,7 +133,7 @@ public partial class IdleBar : UserControl
         RingText.Text = $"{Math.Round((ring ?? 0) * 100)}%";
 
         // Mengukur ulang hanya bila isinya berubah.
-        string signature = $"{look}|{eyes}|{Logo.Visibility}|{Left.Text}|{Center.Text}|{Extra.Text}|{Right.Text}|{activity?.Glyph}|{activity?.Dot is null}|{activity?.Picture is null}|{sings}|{Ring.Visibility}{(s.RingPercent ? RingText.Text : "")}|{power.PluggedIn}";
+        string signature = $"{look}|{eyes}{s.EyeStyle}{shy}|{Logo.Visibility}|{Left.Text}|{Center.Text}|{Extra.Text}|{Right.Text}|{activity?.Glyph}|{activity?.Dot is null}|{activity?.Picture is null}|{sings}|{Ring.Visibility}{(s.RingPercent ? RingText.Text : "")}|{power.PluggedIn}";
         if (signature == _measured)
         {
             if (sings && !open) Sing();

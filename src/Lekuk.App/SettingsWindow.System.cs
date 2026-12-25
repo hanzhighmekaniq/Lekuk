@@ -139,7 +139,8 @@ public partial class SettingsWindow
     {
         HotkeyAction.PinNotch => "Sematkan notch", HotkeyAction.AskAi => "Tanya AI", HotkeyAction.Capture => "Tangkap layar", HotkeyAction.CaptureFull => "Tangkap seluruh layar",
         HotkeyAction.CaptureArea => "Tangkap area", HotkeyAction.Search => "Cari", HotkeyAction.ControlCenter => "Pusat Kontrol", HotkeyAction.Launcher => "Peluncur aplikasi",
-        HotkeyAction.Shelf => "Rak dan clipboard", HotkeyAction.PowerMenu => "Menu daya", HotkeyAction.Prompter => "Mulai atau jeda prompter", _ => "Kunci Windows",
+        HotkeyAction.Shelf => "Rak dan clipboard", HotkeyAction.PowerMenu => "Menu daya", HotkeyAction.Prompter => "Mulai atau jeda prompter",
+        HotkeyAction.ReadText => "Salin teks dari layar", HotkeyAction.Translate => "Terjemahan", HotkeyAction.Today => "Hari ini", _ => "Kunci Windows",
     };
 
     private void BuildCapture()
@@ -157,9 +158,15 @@ public partial class SettingsWindow
             Build();
         });
         if (s.CaptureFolder.Length > 0) Action("Folder bawaan Windows", "Pakai", () => { _settings.Update(x => x.CaptureFolder = ""); Build(); });
+        Header("Teks dari layar");
+        Action("Membaca tulisan di gambar, video, atau aplikasi", "Salin teks dari layar", () => _ = _app.Capture.TextAsync());
+        Note("Dikerjakan pengenal teks Windows di komputer ini, tanpa internet. Pintasannya bisa diganti di Pintasan keyboard.");
         Header("Pencarian");
         Toggle("Sertakan nama berkas", s.SearchFiles, (x, v) => x.SearchFiles = v);
         Note("Memakai indeks pencarian Windows di komputer ini. Teks yang dicari hanya dikirim ke internet bila Anda memilih baris \"di web\".");
+        Toggle("Konversi mata uang", s.CurrencyOnline, (x, v) => x.CurrencyOnline = v);
+        Choice("Mata uang saya", [("Menurut wilayah Windows", ""), .. new[] { "IDR", "USD", "EUR", "MYR", "SGD", "SAR", "GBP", "JPY", "AUD", "RUB" }.Append(s.CurrencyHome).Where(c => c.Length > 0).Distinct().Select(c => (c, c))], s.CurrencyHome, (x, v) => x.CurrencyHome = v);
+        Note("Ketik misalnya 100 usd, atau 50rb ke ringgit. Kurs harian diambil dari exchangerate-api.com; angka yang Anda ketik tidak ikut dikirim.");
     }
 
     private void BuildNotifications()

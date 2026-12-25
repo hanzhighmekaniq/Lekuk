@@ -18,6 +18,14 @@ public static class Calculator
         catch (Exception ex) when (ex is FormatException or OverflowException or DivideByZeroException) { return null; }
     }
 
+    /// <summary>Satu angka saja, misalnya "50rb" atau "1.250,5".</summary>
+    public static decimal? Number(string text, CultureInfo culture)
+    {
+        var parser = new Parser(text.Trim().ToLowerInvariant(), culture.NumberFormat.NumberDecimalSeparator == ",");
+        try { return parser.Number() is var value && parser.AtEnd ? value : null; }
+        catch (Exception ex) when (ex is FormatException or OverflowException) { return null; }
+    }
+
     public static string Format(decimal value, CultureInfo culture) => Math.Round(value, 8).ToString("#,0.########", culture);
 
     private sealed class Parser(string text, bool commaIsDecimal)
@@ -84,7 +92,7 @@ public static class Calculator
             return value;
         }
 
-        private decimal Number()
+        public decimal Number()
         {
             Skip();
             int start = _at;

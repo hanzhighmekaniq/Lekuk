@@ -44,7 +44,7 @@ public sealed class DockHost : IDisposable
     public RunningApps Running { get; }
     public WindowPictures Pictures { get; }
     public DockPeek Peek { get; }
-    public Glass Glass { get; } = new();
+    public Glass Glass => _app.Glass;
     public DockActions Actions { get; }
     public DockMenus Menus { get; }
     public IEnumerable<DockWindow> Windows => _windows.Values;
@@ -220,7 +220,7 @@ public sealed class DockHost : IDisposable
         _on = false;
         Peek.Dispose();
         Running.Dispose();
-        Glass.Dispose();
+        Glass.Changed -= Refresh;
         _taskbar.Dispose();
     }
 }

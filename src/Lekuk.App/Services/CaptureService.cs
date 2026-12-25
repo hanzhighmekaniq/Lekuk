@@ -15,6 +15,9 @@ public sealed class CaptureService(SettingsService settings, AlertService alerts
     private readonly List<CaptureOverlay> _overlays = [];
     private bool _busy;
 
+    /// <summary>Menerjemahkan teks yang dibaca dari layar.</summary>
+    public Action<string> Translate { get; init; } = _ => { };
+
     public string Folder => settings.Current.CaptureFolder.Length > 0 ? settings.Current.CaptureFolder
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Screenshots");
 
@@ -27,7 +30,13 @@ public sealed class CaptureService(SettingsService settings, AlertService alerts
     }
 
     /// <summary>Membekukan layar lalu membiarkan pengguna memilih area atau jendela.</summary>
-    public async Task AreaAsync()
+    public Task AreaAsync() => ChooseAsync(null, FinishAsync);
+
+    /// <summary>Membaca tulisan di area pilihan, misalnya dari gambar atau video, lalu menyalinnya.</summary>
+    /// <param name="use">Menerima teksnya; null berarti disalin ke clipboard.</param>
+    public Task TextAsync(Action<string>? use = null) => ChooseAsync(T("Seret area yang ada tulisannya. Esc untuk batal."), (image, area) => ReadAsync(image, area, use));
+
+    private async Task ChooseAsync(string? hint, Func<ScreenImage, ScreenRect, Task> finish)
     {
         if (_overlays.Count > 0) return;
         var windows = ScreenCapture.Windows();
@@ -41,8 +50,8 @@ public sealed class CaptureService(SettingsService settings, AlertService alerts
                 foreach (var overlay in _overlays) overlay.Close();
                 _overlays.Clear();
                 OverlayWindow.Activate(previous);
-                if (chosen is { } rect) await FinishAsync(image, rect);
-            }));
+                if (chosen is { } rect) await finish(image, rect);
+            }, hint));
         }
         foreach (var overlay in _overlays) overlay.Show();
         _overlays[0].Activate();
@@ -105,6 +114,39 @@ public sealed class CaptureService(SettingsService settings, AlertService alerts
             [
                 new(T("Buka"), () => Shell.Open(file)), new(T("Lihat di folder"), () => Shell.Open("explorer.exe", $"/select,\"{file}\"")), new(T("Taruh di rak"), () => shelf.AddFiles([file])),
             ],
+        });
+    }
+
+    private async Task ReadAsync(ScreenImage image, ScreenRect area, Action<string>? use)
+    {
+        if (area.Width < 1 || area.Height < 1) return;
+        string text = "";
+        try
+        {
+            if (ScreenText.IsMissing)
+            {
+                alerts.Show(new(T("Pengenal teks Windows belum terpasang"), T("Tambahkan paket bahasa di Pengaturan Windows, lalu coba lagi."), "\uE783") { Logged = false, Actions = [new(T("Buka"), () => Shell.Open("ms-settings:regionlanguage"))] });
+                return;
+            }
+            var (pixels, width, height) = await Painter.Run(() =>
+            {
+                // Tulisan kecil jauh lebih mudah dikenali setelah diperbesar.
+                BitmapSource part = Crop(image, area);
+                double most = ScreenText.LongestSide / (double)Math.Max(area.Width, area.Height), scale = Math.Min(most, area.Height < 60 ? 3 : area.Height < 1000 ? 2 : 1);
+                if (scale != 1) part = new TransformedBitmap(part, new ScaleTransform(scale, scale));
+                return (Images.Pixels(part), part.PixelWidth, part.PixelHeight);
+            });
+            text = (await ScreenText.ReadAsync(pixels, width, height)).Trim();
+        }
+        catch (Exception ex) when (ex is COMException or ArgumentException or InvalidOperationException) { }
+        if (text.Length > 0 && use is not null) { use(text); return; }
+        bool copied = text.Length > 0 && shelf.Copy(text);
+        string first = text.ReplaceLineEndings(" ");
+        alerts.Show(new(text.Length == 0 ? T("Tidak ada tulisan yang terbaca") : copied ? T("Teks disalin") : T("Clipboard sedang dipakai aplikasi lain"),
+            text.Length == 0 ? T("Coba pilih area yang lebih dekat ke tulisannya.") : first.Length > 140 ? first[..140] + "…" : first, "\uE8C8")
+        {
+            Sound = AlertSound.None, Logged = false,
+            Actions = text.Length == 0 ? [] : [new(T("Terjemahkan"), () => Translate(text))],
         });
     }
 

@@ -2,14 +2,30 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:Lekuk.App.Ui"
-        Title="{ui:T 'Lirik melayang'}" Width="820" Height="120" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
+        Title="{ui:T 'Lirik melayang'}" Width="720" Height="260" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True" UseLayoutRounding="True"
         FontFamily="{StaticResource TextFont}" Foreground="{DynamicResource Fg}">
-    <Border x:Name="Box" Background="{DynamicResource Surface}" CornerRadius="20" Padding="26,13" Cursor="SizeAll"
-            HorizontalAlignment="Center" VerticalAlignment="Bottom">
-        <StackPanel>
-            <TextBlock x:Name="Now" ui:Direction.Own="True" FontSize="22" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" MaxHeight="60" TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="Next" ui:Direction.Own="True" Style="{StaticResource Dim}" FontSize="14" TextAlignment="Center" Margin="0,3,0,0" />
-        </StackPanel>
-    </Border>
+    <Grid x:Name="Box" Opacity="0">
+        <Border x:Name="Plate" CornerRadius="26" IsHitTestVisible="False" FlowDirection="LeftToRight" />
+        <Border x:Name="Tint" CornerRadius="26" IsHitTestVisible="False" BorderThickness="1" />
+        <Grid Margin="18,14,18,14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition />
+            </Grid.RowDefinitions>
+            <Border x:Name="Header" Height="52" CornerRadius="18" Padding="7,0,6,0" Margin="0,0,0,8" VerticalAlignment="Top">
+                <DockPanel>
+                    <StackPanel x:Name="Controls" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0" FlowDirection="LeftToRight" />
+                    <Border Width="38" Height="38" CornerRadius="9" Margin="0,0,11,0" Background="#26FFFFFF" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                        <Border CornerRadius="9"><Border.Background><ImageBrush x:Name="Cover" Stretch="UniformToFill" /></Border.Background></Border>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="Track" ui:Direction.Own="True" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="Artist" ui:Direction.Own="True" FontSize="12" Opacity="0.72" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <ui:LyricStack x:Name="Words" Grid.Row="1" />
+        </Grid>
+    </Grid>
 </Window>

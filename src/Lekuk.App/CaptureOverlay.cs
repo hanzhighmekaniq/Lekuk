@@ -20,7 +20,7 @@ public sealed class CaptureOverlay : Window
     private Point? _start;
     private bool _finished;
 
-    public CaptureOverlay(BitmapSource image, ScreenRect monitor, IReadOnlyList<ScreenRect> windows, Action<ScreenRect?> done)
+    public CaptureOverlay(BitmapSource image, ScreenRect monitor, IReadOnlyList<ScreenRect> windows, Action<ScreenRect?> done, string? hint = null)
     {
         (_monitor, _windows, _done) = (monitor, windows, done);
         (Title, WindowStyle, ResizeMode, ShowInTaskbar, Topmost, Cursor, Background) =
@@ -28,7 +28,7 @@ public sealed class CaptureOverlay : Window
         (WindowStartupLocation, Left, Top, Width, Height) = (WindowStartupLocation.Manual, -32000, -32000, 10, 10);
         SetResourceReference(FontFamilyProperty, "TextFont");
 
-        var text = Make.Text(T("Seret untuk memilih area, klik untuk satu jendela, Enter untuk seluruh layar, Esc untuk batal."), null, 13);
+        var text = Make.Text(hint ?? T("Seret untuk memilih area, klik untuk satu jendela, Enter untuk seluruh layar, Esc untuk batal."), null, 13);
         text.Foreground = Brushes.White;
         _hint = new()
         {

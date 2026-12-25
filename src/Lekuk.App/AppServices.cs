@@ -46,8 +46,10 @@ public sealed class AppServices : IDisposable
         Hud = new(Settings, System, Alerts, Media);
         Input = new(Settings) { IsFullscreen = DisplayInfo.IsForegroundFullscreen };
         Notices = new(Settings, Alerts);
-        Capture = new(Settings, Alerts, Shelf);
+        Capture = new(Settings, Alerts, Shelf) { Translate = text => Translate(text) };
         Chat = new(Settings, Secrets, Alerts, folder == DefaultFolder ? null : Environment.GetEnvironmentVariable("LEKUK_AI")) { OpenPage = () => OpenPage(NotchPage.Chat) };
+        Rates = new(Settings, Http, folder);
+        Passwords = new(Settings);
         Search = new(this);
         Wallpaper = new(Settings, folder);
         Prompter = new(Shelf, folder);
@@ -92,6 +94,10 @@ public sealed class AppServices : IDisposable
     public PrompterService Prompter { get; }
     public PreviewService Preview { get; }
     public UpdateService Updates { get; }
+    public RateService Rates { get; }
+    public PasswordWatch Passwords { get; }
+    /// <summary>Wallpaper buram untuk notch, Dock, dan bar atas.</summary>
+    public Docking.Glass Glass { get; } = new();
     public SystemStats Stats { get; } = new();
 
     /// <summary>Menempel clipboard ke aplikasi yang dipakai pengguna sebelum menyentuh notch.</summary>
@@ -116,6 +122,8 @@ public sealed class AppServices : IDisposable
     public Action<Docking.StartAnchor?> ToggleStart { get; set; } = _ => { };
     public Func<nint> NotchHandle { get; set; } = () => 0;
     public Action<NotchPage> OpenPage { get; set; } = _ => { };
+    /// <summary>Membuka halaman terjemahan dengan teks ini.</summary>
+    public Action<string> Translate { get; set; } = _ => { };
 
     /// <summary>Memindahkan ketikan ke kolom di halaman notch.</summary>
     public Action<global::System.Windows.Controls.Control> FocusField { get; set; } = _ => { };
@@ -153,6 +161,7 @@ public sealed class AppServices : IDisposable
         Shelf.Start();
         System.Start();
         Input.Start();
+        Passwords.Follow();
     }
 
     public void OpenSettings(string? section = null) => SettingsRequested?.Invoke(section);
@@ -220,6 +229,8 @@ public sealed class AppServices : IDisposable
         Media.Dispose();
         Shelf.Dispose();
         Input.Dispose();
+        Passwords.Dispose();
+        Glass.Dispose();
         Chat.Dispose();
         Foreground.Dispose();
         Prompter.Dispose();

@@ -53,7 +53,7 @@ public readonly record struct KeyCombo(KeyModifiers Modifiers, int Key)
     }
 }
 
-public enum HotkeyAction { PinNotch, AskAi, Capture, CaptureFull, CaptureArea, Search, ControlCenter, Launcher, Shelf, PowerMenu, LockScreen, Prompter }
+public enum HotkeyAction { PinNotch, AskAi, Capture, CaptureFull, CaptureArea, Search, ControlCenter, Launcher, Shelf, PowerMenu, LockScreen, Prompter, ReadText, Translate, Today }
 
 public sealed record Hotkey(HotkeyAction Action, string Keys, bool Enabled = true)
 {
@@ -63,6 +63,7 @@ public sealed record Hotkey(HotkeyAction Action, string Keys, bool Enabled = tru
         new(HotkeyAction.CaptureFull, "Ctrl+Shift+3"), new(HotkeyAction.CaptureArea, "Ctrl+Shift+4"), new(HotkeyAction.Search, "Alt+Space"),
         new(HotkeyAction.ControlCenter, "", false), new(HotkeyAction.Launcher, "", false), new(HotkeyAction.Shelf, "", false),
         new(HotkeyAction.PowerMenu, "", false), new(HotkeyAction.LockScreen, "", false), new(HotkeyAction.Prompter, "", false),
+        new(HotkeyAction.ReadText, "Ctrl+Shift+2"), new(HotkeyAction.Translate, "", false), new(HotkeyAction.Today, "", false),
     ];
 
     /// <summary>Null bila belum diisi atau dimatikan.</summary>

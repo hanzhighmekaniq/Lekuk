@@ -57,8 +57,7 @@ public static class Theme
         byte alpha = (byte)Math.Round(255 * s.OpacityPercent / 100.0);
         var accent = Frozen((Color)ColorConverter.ConvertFromString(s.Accent));
         var track = light ? Alpha(0x22, 0x00) : Alpha(0x2C, 0xFF);
-        Brush surface = tone.Top == tone.Bottom ? Frozen(ToColor(tone.Top, alpha)) : new LinearGradientBrush(ToColor(tone.Top, alpha), ToColor(tone.Bottom, alpha), new Point(0.35, 0), new Point(0.65, 1));
-        if (surface.CanFreeze) surface.Freeze();
+        var surface = SurfaceOf(tone, alpha);
         if (ReferenceEquals(r, Application.Current.Resources)) (Accent, Track, Surface) = (accent, track, surface);
 
         r["Fg"] = Frozen(ToColor(tone.Text));
@@ -75,6 +74,18 @@ public static class Theme
         r["OnAccent"] = Solid(0x0B, 0x0B, 0x0D);
         r["Surface"] = surface;
         r["Panel"] = Frozen(ToColor(tone.Panel));
+    }
+
+    /// <summary>Warna latar notch dengan kepekatan sendiri, untuk di atas kaca.</summary>
+    /// <param name="tint">0 sampai 1.</param>
+    public static Brush SurfaceAt(double tint) => SurfaceOf(Tone, (byte)Math.Round(255 * tint));
+
+    private static Brush SurfaceOf(SurfaceTone tone, byte alpha)
+    {
+        if (tone.Top == tone.Bottom) return Frozen(ToColor(tone.Top, alpha));
+        var brush = new LinearGradientBrush(ToColor(tone.Top, alpha), ToColor(tone.Bottom, alpha), new Point(0.35, 0), new Point(0.65, 1));
+        brush.Freeze();
+        return brush;
     }
 
     private static Color ToColor(Rgb c, byte alpha = 255) => Color.FromArgb(alpha, c.R, c.G, c.B);

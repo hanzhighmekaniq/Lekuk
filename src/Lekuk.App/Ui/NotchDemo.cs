@@ -15,6 +15,7 @@ public sealed class NotchDemo : Grid
 {
     private readonly AppServices _app;
     private readonly NotchShape _shape = new();
+    private readonly NotchBack _back;
     private readonly IdleBar _idle = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
     private readonly Grid _closed = new() { IsHitTestVisible = false }, _open = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Opacity = 0, IsHitTestVisible = false };
     private readonly RectangleGeometry _openClip = new(), _closedClip = new();
@@ -27,6 +28,7 @@ public sealed class NotchDemo : Grid
     public NotchDemo(AppServices app)
     {
         _app = app;
+        _back = new(app, _shape);
         _app.Stats.Sample();
         (Height, VerticalAlignment) = (270, VerticalAlignment.Top);
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
@@ -69,7 +71,7 @@ public sealed class NotchDemo : Grid
         var s = _app.Settings.Current;
         bool floating = s.Style == NotchStyle.Floating;
         _controller.Trigger = s.Trigger;
-        _shape.Configure(floating, Theme.Surface, Theme.Grain);
+        _back.Apply(_app.NotchMonitor, 1);
         _shape.Margin = _closed.Margin = _open.Margin = new Thickness(0, floating ? s.TopMargin : 0, 0, 0);
         _idle.Height = s.ClosedHeight;
         (_shape.OpenWidth, _shape.OpenHeight) = (_open.Width, _open.Height) = (_page.PageSize.Width, _page.PageSize.Height);

@@ -7,7 +7,9 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Lekuk.App.Pages;
 using Lekuk.App.Ui;
+using Lekuk.App.Widgets;
 using Lekuk.Core;
+using Lekuk.Core.Widgets;
 using Lekuk.Windows;
 
 namespace Lekuk.App;
@@ -288,12 +290,18 @@ public partial class SettingsWindow : Window
         Choice("Isian latar", [("Polos", SurfaceFill.Plain), ("Gradasi lembut", SurfaceFill.Soft), ("Gradasi penuh", SurfaceFill.Full)], s.SurfaceFill, (x, v) => { x.SurfaceFill = v; Dispatcher.BeginInvoke(Build); });
         if (s.SurfaceFill == SurfaceFill.Full) ColorRow("Warna kedua", s.SurfaceColor2, (x, v) => x.SurfaceColor2 = v);
         Range("Butiran", 0, 100, 5, "%", s.SurfaceGrain, (x, v) => x.SurfaceGrain = v);
-        Range("Kepekatan latar", 40, 100, 5, "%", s.OpacityPercent, (x, v) => x.OpacityPercent = v);
+        if (s.Backdrop == NotchBackdrop.Plain) Range("Kepekatan latar", 40, 100, 5, "%", s.OpacityPercent, (x, v) => x.OpacityPercent = v);
+        else
+        {
+            Range("Keburaman kaca", 0, 100, 5, "%", s.GlassBlur, (x, v) => x.GlassBlur = v);
+            Range("Kepekatan warna kaca", 20, 100, 5, "%", s.GlassTint, (x, v) => x.GlassTint = v);
+            Note("Kacanya memakai wallpaper yang diburamkan. Di wallpaper terang, warnanya dipekatkan seperlunya supaya teks tetap terbaca.");
+        }
         AccentRow(s.Accent);
 
         Header("Bentuk");
-        Choice("Gaya", [("Menempel di tepi", NotchStyle.Attached), ("Melayang", NotchStyle.Floating)],
-            s.Style, (x, v) => { x.Style = v; Dispatcher.BeginInvoke(Build); });
+        Choice("Gaya", [("Klasik", (NotchStyle.Attached, NotchBackdrop.Plain)), ("Kaca buram", (NotchStyle.Attached, NotchBackdrop.Glass)), ("Melayang", (NotchStyle.Floating, NotchBackdrop.Plain)), ("Melayang, kaca buram", (NotchStyle.Floating, NotchBackdrop.Glass))],
+            (s.Style, s.Backdrop), (x, v) => { (x.Style, x.Backdrop) = v; Dispatcher.BeginInvoke(Build); });
         var margin = Range("Jarak dari tepi atas", 0, 24, 1, " px", s.TopMargin, (x, v) => x.TopMargin = v);
         margin.IsEnabled = s.Style == NotchStyle.Floating;
         var main = DisplayInfo.Primary();
@@ -346,7 +354,13 @@ public partial class SettingsWindow : Window
         AutomationProperties.SetName(plain, T("Pulihkan susunan slot"));
         Choice("Cincin status", [("Tanpa cincin", StatusRing.None), ("Baterai", StatusRing.Battery), ("Target air", StatusRing.Water), ("Tugas selesai", StatusRing.Tasks)], s.Ring, (x, v) => x.Ring = v);
         Toggle("Tampilkan persentase cincin", s.RingPercent, (x, v) => x.RingPercent = v);
+
+        Header("Mata");
         Toggle("Mata yang berkedip saat bagian tengah kosong", s.IdleEyes, (x, v) => x.IdleEyes = v);
+        Choice("Gaya mata", [("Bersinar", EyeStyle.Glow), ("Klasik", EyeStyle.Classic)], s.EyeStyle, (x, v) => x.EyeStyle = v);
+        Toggle("Melirik ke arah kursor", s.EyesFollow, (x, v) => x.EyesFollow = v);
+        Toggle("Terpejam saat kata sandi diketik", s.EyesShy, (x, v) => x.EyesShy = v);
+        Note("HanzDeck hanya menanyakan ke Windows apakah kolom yang dipakai kolom sandi. Isinya tidak pernah dibaca.");
 
         Header("Kegiatan di tengah");
         Note("Kegiatan yang sedang berlangsung tampil di sebelah isi slot tengah.");
@@ -380,6 +394,12 @@ public partial class SettingsWindow : Window
         Header("Beranda");
         Choice("Lebar halaman", [("Biasa", false), ("Melebar", true)], s.HomeWide, (x, v) => x.HomeWide = v);
         Note("Mode melebar menambahkan teks yang terakhir disalin dan baris pintasan di bawah jam.");
+        Header("Hari ini");
+        (string, WidgetKind)[] kinds = [.. WidgetGrid.ForNotch.Select(k => (WidgetText.Name(k), k))];
+        // Memilih widget yang sudah tampil di sebelahnya menukar letak keduanya.
+        Choice("Widget pertama", kinds, s.TodayWidgets[0], (x, v) => { x.TodayWidgets = [v, v == x.TodayWidgets[1] ? x.TodayWidgets[0] : x.TodayWidgets[1]]; Dispatcher.BeginInvoke(Build); });
+        Choice("Widget kedua", kinds, s.TodayWidgets[1], (x, v) => { x.TodayWidgets = [v == x.TodayWidgets[0] ? x.TodayWidgets[1] : x.TodayWidgets[0], v]; Dispatcher.BeginInvoke(Build); });
+        Note("Tampil di halaman Hari ini, di sebelah acara pekan ini dan notifikasi terbaru.");
         Header("Pintasan");
         ItemList(x => x.Shortcuts, x => T(x.Name), (x, v) => x.Shortcuts = v);
         Action("Aplikasi, berkas, folder, atau alamat web", "Tambah pintasan", () =>
@@ -543,8 +563,19 @@ public partial class SettingsWindow : Window
         Toggle("Lirik menyala mengikuti lagu", s.LyricsGlow, (x, v) => x.LyricsGlow = v);
         Note("Hurufnya menyala bertahap seperti karaoke, dan latar notch mengikuti warna sampul. Waktu tiap hurufnya perkiraan.");
         Range("Koreksi waktu lirik", -5000, 5000, 100, T(" ms"), s.LyricsOffsetMs, (x, v) => x.LyricsOffsetMs = v, 74);
+        Header("Lirik melayang");
         Toggle("Tampilkan lirik melayang", s.FloatingLyrics, (x, v) => x.FloatingLyrics = v);
+        Choice("Latar lirik", [("Tanpa latar, hanya teks", LyricsBack.None), ("Kaca dari sampul lagu", LyricsBack.Glass), ("Polos", LyricsBack.Solid)], s.LyricsBack, (x, v) => { x.LyricsBack = v; Dispatcher.BeginInvoke(Build); });
+        if (s.LyricsBack != LyricsBack.None) Range("Kepekatan latar lirik", 20, 100, 5, "%", s.LyricsBackOpacity, (x, v) => x.LyricsBackOpacity = v);
+        Choice("Warna huruf", [("Putih", LyricsInk.White), ("Warna aksen", LyricsInk.Accent), ("Warna sampul", LyricsInk.Cover)], s.LyricsInk, (x, v) => x.LyricsInk = v);
+        Choice("Sampul dan tombol musik", [("Saat ditunjuk", LyricsHeader.Hover), ("Selalu", LyricsHeader.Always), ("Tidak ditampilkan", LyricsHeader.Never)], s.LyricsHeader, (x, v) => x.LyricsHeader = v);
+        Choice("Baris yang tampil", [("1", 1), ("3", 3), ("5", 5), ("7", 7)], s.LyricsLines, (x, v) => x.LyricsLines = v);
+        Range("Ukuran huruf lirik", 18, 44, 1, " px", s.LyricsSize, (x, v) => x.LyricsSize = v);
+        Range("Lebar lirik", 420, 1100, 20, " px", s.LyricsWidth, (x, v) => x.LyricsWidth = v, 74);
+        Toggle("Rata tengah", s.LyricsCentered, (x, v) => x.LyricsCentered = v);
+        Toggle("Buramkan baris lain", s.LyricsBlur, (x, v) => x.LyricsBlur = v);
         Toggle("Kunci lirik melayang (klik tembus)", s.FloatingLyricsLocked, (x, v) => x.FloatingLyricsLocked = v);
+        Note("Selama tidak dikunci, liriknya bisa diseret ke mana saja.");
     }
 
     private void BuildAi()
