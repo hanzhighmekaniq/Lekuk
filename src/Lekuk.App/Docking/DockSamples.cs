@@ -127,6 +127,12 @@ internal static class DockSamples
                 stage.Open();
                 await Task.Delay(700);
                 save(stage, "dock-stage-" + side, new ImageBrush(picture) { Viewbox = new Rect(0, 0.2, 0.12, 0.6), Stretch = Stretch.Fill });
+                System.Windows.Input.MouseEventArgs Enter() => new(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = System.Windows.Input.Mouse.MouseEnterEvent };
+                stage.At(4).Card.RaiseEvent(Enter());
+                stage.At(4).Close.RaiseEvent(Enter());
+                stage.At(1).Card.RaiseEvent(Enter());
+                await Task.Delay(400);
+                save(stage, "dock-stage-tutup-" + side, new ImageBrush(picture) { Viewbox = new Rect(0, 0.2, 0.12, 0.6), Stretch = Stretch.Fill });
                 var order = stages.For("contoh").SelectMany(a => a.Windows).Select(w => (int)w.Handle);
                 if (!order.SequenceEqual([1, 2, 3, 4, 6, 7, 8, 5])) throw new InvalidOperationException("Urutan Stage Manager tidak sesuai Dock.");
                 var scroll = (ScrollViewer)((Border)((Grid)stage.Content).Children[0]).Child;
@@ -149,6 +155,21 @@ internal static class DockSamples
                 app.Settings.Update(s => s.StageAutoHide = false);
                 stage.Close();
             }
+
+            // Tombol X menutup jendelanya saja, tanpa membukanya lebih dulu.
+            bool closed = false, activated = false;
+            var real = new Window { Title = "Uji tutup", Left = -20000, Top = 0, Width = 200, Height = 120, ShowActivated = false, ShowInTaskbar = false };
+            real.Closed += (_, _) => closed = true;
+            real.Activated += (_, _) => activated = true;
+            real.Show();
+            nint handle = new System.Windows.Interop.WindowInteropHelper(real).Handle;
+            host.Running.Show(new(known), [new(known[1], [Fake((int)handle, "Uji tutup")])], 0);
+            var single = new StageWindow(app, host, stages, new(0, 0, Width, Height, "contoh")) { Fixed = (-20000, 0) };
+            single.Open();
+            single.At(handle).Close.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Task.Delay(400);
+            single.Close();
+            if (!closed || activated) throw new InvalidOperationException("Tombol X tidak menutup jendelanya saja.");
         }
 
         if (wanted("dock-panel"))

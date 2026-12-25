@@ -17,13 +17,15 @@ public sealed class StageWindow : Window
 {
     private const double CardWidth = 152, CardHeight = 96, Gap = 26, Side = 16, Wide = CardWidth + Side + 34;
 
+    private static readonly Brush CloseBack = Frozen(Color.FromArgb(215, 12, 14, 21)), CloseOver = Frozen(Color.FromRgb(196, 43, 28));
+
     private readonly AppServices _app;
     private readonly DockHost _dock;
     private readonly StageHost _host;
     private readonly StackPanel _cards = new();
     private readonly ScrollViewer _scroll = new() { CanContentScroll = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     private readonly DispatcherTimer _leave = new() { Interval = TimeSpan.FromMilliseconds(180) };
-    private sealed record CardView(Button Button, Border Face, TextBlock Caption, KnownApp App);
+    private sealed record CardView(Button Button, Button Close, Border Face, TextBlock Caption, KnownApp App);
     private readonly Dictionary<nint, CardView> _views = [];
     private nint[] _handles = [];
     private HashSet<nint> _visible = [];
@@ -213,14 +215,22 @@ public sealed class StageWindow : Window
         Load();
         stack.Children.Add(icon);
 
+        // Gambar jendelanya bisa terang atau gelap, jadi tombolnya membawa latar sendiri.
+        var close = Make.IconButton("\uE8BB", T("Tutup jendela ini"), () => _app.CloseWindows(window), true);
+        (close.Width, close.Height, close.FontSize, close.Focusable, close.Foreground, close.Background) = (24, 24, 9, false, Brushes.White, CloseBack);
+        (close.HorizontalAlignment, close.VerticalAlignment, close.Margin, close.Visibility) = (HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 6, 6, 0), Visibility.Hidden);
+        close.MouseEnter += (_, _) => close.Background = CloseOver;
+        close.MouseLeave += (_, _) => close.Background = CloseBack;
+        stack.Children.Add(close);
+
         var zoom = new ScaleTransform(0.97, 0.97);
         stack.RenderTransformOrigin = new Point(0.5, 0.5);
         stack.RenderTransform = zoom;
         var button = new Button { Content = stack, Focusable = false, Margin = new Thickness(OnRight ? 18 : Side, Gap / 2, OnRight ? Side : 18, Gap / 2), ToolTip = window.Title };
         button.Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
         AutomationProperties.SetName(button, window.Title);
-        button.MouseEnter += (_, _) => Lean(1.03);
-        button.MouseLeave += (_, _) => Lean(0.97);
+        button.MouseEnter += (_, _) => { Lean(1.03); close.Visibility = Visibility.Visible; };
+        button.MouseLeave += (_, _) => { Lean(0.97); close.Visibility = Visibility.Hidden; };
         button.Click += (_, _) =>
         {
             AppWindows.Activate(window.Handle);
@@ -240,7 +250,7 @@ public sealed class StageWindow : Window
             menu.Item("\uE713", T("Pengaturan Stage Manager"), () => _app.OpenSettings("Stage Manager"));
             menu.OpenAtMouse();
         };
-        return new(button, face, caption, app.App);
+        return new(button, close, face, caption, app.App);
 
         void Lean(double scale)
         {
@@ -268,7 +278,15 @@ public sealed class StageWindow : Window
         }
     }
 
+    private static SolidColorBrush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
     internal bool IsTucked => _hidden;
+    internal (Button Card, Button Close) At(nint window) => (_views[window].Button, _views[window].Close);
 
     /// <summary>Jajarannya menyingkir bila ada jendela di tempatnya atau bila selalu disembunyikan, dan kembali saat mouse menyentuh tepi layar.</summary>
     public void CheckSpace()
