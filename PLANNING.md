@@ -294,7 +294,7 @@ Pemilik proyek memutuskan bahasa cukup sampai di sini (24 Desember 2026). Bila b
 bahasanya muncul sendiri di aplikasi; di `installer/hanzdeck.iss` barisnya perlu ditambahkan lagi.
 
 Installer: Inno Setup, untuk satu pengguna tanpa hak administrator, sekitar 63 MB. Buat ulang:
-`powershell -ExecutionPolicy Bypass -File installer\buat.ps1`. Hasilnya `artifacts\HanzDeck-1.1.0-setup.exe`, tidak masuk Git.
+`powershell -ExecutionPolicy Bypass -File installer\buat.ps1`. Hasilnya `artifacts\HanzDeck-1.2.0-setup.exe`, tidak masuk Git.
 
 Belum diuji: pasang, perbarui, dan hapus di Windows bersih; terjemahan Melayu, Spanyol, dan Rusia oleh penutur aslinya.
 Installer belum ditandatangani, jadi SmartScreen bisa memberi peringatan.

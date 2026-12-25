@@ -248,6 +248,7 @@ public partial class NotchWindow : Window
         _scale = NotchRules.Scale(s.ScalePercent, _monitor.Width / DisplayInfo.ScaleOf(_monitor)) / 100.0;
         if (_grab is null) _offset = s.NotchOffset;
         Shape.Configure(floating, Theme.Surface, Theme.Grain);
+        UpdateGlow();
         ClosedHud.Height = BarTall;
         TopRow.Cursor = s.NotchLocked ? null : Cursors.SizeWE;
         Shape.Margin = ClosedPart.Margin = OpenContent.Margin = new Thickness(0, _top, 0, 0);
@@ -318,6 +319,9 @@ public partial class NotchWindow : Window
         if (Controller.IsOpen) _view?.Refresh();
     }
 
+    /// <summary>Menyegarkan sekarang juga, untuk pemeriksa tampilan.</summary>
+    internal void TickNow() => OnTick();
+
     private double BarTall => NotchRules.ClosedHeight(_app.Settings.Current, _monitor.Device == DisplayInfo.Primary().Device, _scale);
 
     private void UpdateIdle()
@@ -326,9 +330,20 @@ public partial class NotchWindow : Window
         double normal = BarTall, width = Idle.Width = Idle.Update(_app, look, Controller.IsOpen);
         double height = Idle.Height = look == ClosedLook.Thin && !Idle.IsGreeting ? ThinHeight : normal;
         if (_hudShown && ClosedHud.Visibility == Visibility.Visible) (width, height) = (_hudWidth, normal);
+        UpdateGlow();
         int time = _closedWidth == 0 ? 0 : 260;
         if (_closedWidth != width) { _closedWidth = width; Animate(NotchShape.ClosedWidthProperty, width, time); }
         if (_closedHeight != height) { _closedHeight = height; Animate(NotchShape.ClosedHeightProperty, height, time); }
+    }
+
+    /// <summary>Selama liriknya tampil, latar notch mengikuti warna sampul lagunya.</summary>
+    private void UpdateGlow()
+    {
+        var s = _app.Settings.Current;
+        bool shown = Controller.IsOpen ? _page == NotchPage.Music && !HasCard && !_showAll && _app.Media.Current is not null : Idle.Sings;
+        if (!s.LyricsGlow || !shown || _app.Media.CoverTone is not { } cover) { Shape.Glow(null); return; }
+        var glow = Theme.Tone.Tinted(cover).Bottom;
+        Shape.Glow(Color.FromArgb((byte)Math.Round(255 * s.OpacityPercent / 100.0), glow.R, glow.G, glow.B));
     }
 
     /// <summary>Sapaan singkat setelah Lekuk dimulai.</summary>
@@ -466,6 +481,7 @@ public partial class NotchWindow : Window
             _view?.SetShown(false);
             if (_alert is not null) CloseAlert();
         }
+        UpdateGlow();
         Animate(NotchShape.ProgressProperty, open ? 1 : 0, open ? 420 : 280, open ? Springy : Smooth, done: () =>
         {
             if (open || Controller.IsOpen) return;
@@ -509,6 +525,7 @@ public partial class NotchWindow : Window
         foreach (RadioButton tab in Nav.Children) tab.IsChecked = (NotchPage)tab.Tag == id;
         next.SetShown(Controller.IsOpen && !HasCard);
         next.Refresh();
+        UpdateGlow();
         Resize();
     }
 
@@ -520,6 +537,7 @@ public partial class NotchWindow : Window
         ShowNav();
         AllPages.Show(show);
         PageHost.Show(!show);
+        UpdateGlow();
         _view?.SetShown(!show && Controller.IsOpen && !HasCard);
         if (!show) { Resize(); return; }
         AllPages.Children.Clear();

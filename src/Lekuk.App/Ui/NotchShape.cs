@@ -19,6 +19,28 @@ public sealed class NotchShape : FrameworkElement
     private bool _floating;
     private Brush _fill = Brushes.Black;
     private Brush? _grain;
+    // Warna sampul lagu: hampir tidak ada di tepi atas, penuh di bawah.
+    private readonly GradientStop _glowTop = new(Color.FromArgb(0, 0, 0, 0), 0), _glowBottom = new(Color.FromArgb(0, 0, 0, 0), 1);
+    private readonly LinearGradientBrush _glow;
+    private Color? _glowing;
+
+    public NotchShape() => _glow = new([_glowTop, _glowBottom], new Point(0.3, 0), new Point(0.7, 1));
+
+    /// <summary>Mewarnai latarnya, atau null untuk kembali ke warna tema.</summary>
+    public void Glow(Color? color)
+    {
+        if (color == _glowing) return;
+        // Memudar dari warna yang sama, supaya tidak lewat abu-abu.
+        if (_glowing is null && color is { } first) Paint(first with { A = 0 }, 0);
+        Paint(color ?? _glowing!.Value with { A = 0 }, 420);
+        _glowing = color;
+    }
+
+    private void Paint(Color color, double milliseconds)
+    {
+        foreach (var (stop, share) in new[] { (_glowTop, 0.3), (_glowBottom, 1.0) })
+            stop.Play(GradientStop.ColorProperty, new System.Windows.Media.Animation.ColorAnimation(color with { A = (byte)(color.A * share) }, Motion.Time(milliseconds)));
+    }
 
     public double Progress { get => (double)GetValue(ProgressProperty); set => SetValue(ProgressProperty, value); }
     public double ClosedWidth { get => (double)GetValue(ClosedWidthProperty); set => SetValue(ClosedWidthProperty, value); }
@@ -46,6 +68,7 @@ public sealed class NotchShape : FrameworkElement
             double radius = Lerp(ClosedHeight / 2, 30);
             var area = new Rect(left, 0, w, h);
             dc.DrawRoundedRectangle(_fill, null, area, radius, radius);
+            dc.DrawRoundedRectangle(_glow, null, area, radius, radius);
             if (_grain is not null) dc.DrawRoundedRectangle(_grain, null, area, radius, radius);
             dc.DrawRoundedRectangle(Sheen, Rim, area, radius, radius);
         }
@@ -53,6 +76,7 @@ public sealed class NotchShape : FrameworkElement
         {
             var outline = AttachedOutline(left, w, h);
             dc.DrawGeometry(_fill, null, outline);
+            dc.DrawGeometry(_glow, null, outline);
             if (_grain is not null) dc.DrawGeometry(_grain, null, outline);
             dc.DrawGeometry(Sheen, Rim, outline);
         }

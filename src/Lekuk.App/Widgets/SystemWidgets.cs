@@ -31,7 +31,7 @@ public sealed class BatteryWidget : WidgetView
             return;
         }
         _state.TextWrapping = TextWrapping.Wrap;
-        Columns(112, Stack(Inset(_big, -2), _state), _chart, 12);
+        Columns(128, Stack(Inset(_big, -2), _state), _chart, 12);
     }
 
     public override void Refresh()
@@ -100,7 +100,7 @@ public sealed class PowerChart : FrameworkElement
     }
 }
 
-/// <summary>CPU, RAM, disk, dan kecepatan internet.</summary>
+/// <summary>CPU, GPU, RAM, disk, dan kecepatan internet.</summary>
 public sealed class SystemWidget : WidgetView
 {
     private readonly List<(TextBlock Value, LevelBar Bar, TextBlock Detail)> _rows = [];
@@ -111,15 +111,16 @@ public sealed class SystemWidget : WidgetView
     protected override void Build()
     {
         var bars = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        foreach (string name in new[] { "CPU", "RAM", "Disk" })
+        foreach (string name in new[] { "CPU", "GPU", "RAM", "Disk" })
         {
-            var (value, detail, bar) = (Bold(13.5), Dim("", 12), new LevelBar { Height = 6 });
-            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
+            var (value, detail, bar) = (Bold(13.5), Dim("", 12), new LevelBar { Height = 5 });
+            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 3) };
             DockPanel.SetDock(value, Dock.Right);
             head.Children.Add(value);
             head.Children.Add(Dim(name, 13));
-            if (!IsSmall) head.Children.Add(Inset(detail, 8));
-            bars.Children.Add(Inset(Stack(head, bar), 0, bars.Children.Count == 0 ? 0 : 12));
+            head.Children.Add(Inset(detail, 8));
+            if (IsSmall && name is ("RAM" or "Disk")) detail.Visibility = Visibility.Collapsed;
+            bars.Children.Add(Inset(Stack(head, bar), 0, bars.Children.Count == 0 ? 0 : 8));
             _rows.Add((value, bar, detail));
         }
         if (IsSmall) { Children.Add(bars); return; }
@@ -131,19 +132,22 @@ public sealed class SystemWidget : WidgetView
     {
         var s = App.Stats;
         s.WantDetails();
-        Set(0, s.Cpu, "");
-        Set(1, s.Memory?.Percent, s.Memory is { } m ? L.Fixed(string.Create(Culture, $"{m.UsedGB:0.0}/{m.TotalGB:0} {T("GB")}")) : "");
-        Set(2, s.Disk is { } d ? (int)Math.Round(d.UsedGB / d.TotalGB * 100) : null, s.Disk is { } disk ? L.Fixed($"{disk.UsedGB:0}/{disk.TotalGB:0} {T("GB")}") : "");
+        s.WantSensors();
+        var gpu = s.Hardware.Main;
+        Set(0, s.Cpu, SystemStats.Degrees(s.Hardware.Temperature) ?? "", HardwareState.IsHot(s.Hardware.Temperature));
+        Set(1, gpu?.Load, SystemStats.Degrees(gpu?.Temperature) ?? "", HardwareState.IsHot(gpu?.Temperature));
+        Set(2, s.Memory?.Percent, s.Memory is { } m ? L.Fixed(string.Create(Culture, $"{m.UsedGB:0.0}/{m.TotalGB:0} {T("GB")}")) : "");
+        Set(3, s.Disk is { } d ? (int)Math.Round(d.UsedGB / d.TotalGB * 100) : null, s.Disk is { } disk ? L.Fixed($"{disk.UsedGB:0}/{disk.TotalGB:0} {T("GB")}") : "");
         _down.Text = Speed(s.Network?.Down);
         _up.Text = Speed(s.Network?.Up);
 
-        void Set(int row, int? percent, string detail)
+        void Set(int row, int? percent, string detail, bool hot = false)
         {
             var (value, bar, note) = _rows[row];
             string text = percent is int p ? $"{p}%" : "…";
             if (value.Text == text && note.Text == detail) return;
             (value.Text, note.Text) = (text, detail);
-            bar.Set((percent ?? 0) / 100.0, percent >= 90 ? Theme.Red : Paint("Accent"), 0);
+            bar.Set((percent ?? 0) / 100.0, percent >= 90 || hot ? Theme.Red : Paint("Accent"), 0);
         }
     }
 

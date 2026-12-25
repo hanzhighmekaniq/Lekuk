@@ -190,6 +190,47 @@ public static class Diagnostics
         await OverlayAsync(shot);
         }
 
+        if (Wanted("lirik-karaoke"))
+        {
+            app.Settings.Update(s => s.ShowAiInBar = false);
+            foreach (var (kind, at, light, glow) in new[] { ("baris", 83.0, false, true), ("panjang", 93.5, false, true), ("terang", 83.0, true, true), ("arab", 108.0, false, true), ("polos", 83.0, false, false) })
+            {
+                app.Settings.Update(s => (s.Theme, s.LyricsGlow) = (light ? NotchTheme.Light : NotchTheme.Dark, glow));
+                app.Media.Set(app.Media.Current! with { IsPlaying = true, Position = TimeSpan.FromSeconds(at), PositionAt = DateTimeOffset.Now }, SampleData.Cover());
+                app.Media.ShowLyrics(SampleData.Song, LyricsState.Found);
+                window.SelectPage(NotchPage.Music);
+                if (!window.Controller.IsPinned) window.Reveal();
+                await Task.Delay(900);
+                Save(window, $"lirik-karaoke-{kind}-buka");
+                window.Controller.ForceClose();
+                await Task.Delay(900);
+                window.TickNow();
+                await Task.Delay(350);
+                Save(window, $"lirik-karaoke-{kind}-tutup");
+            }
+            // Beban menyalakan huruf dibandingkan dengan lirik biasa, dalam persen satu inti.
+            var costs = new List<string>();
+            var self = Process.GetCurrentProcess();
+            foreach (bool open in new[] { false, true })
+            foreach (bool glow in new[] { false, true, false, true })
+            {
+                app.Settings.Update(s => s.LyricsGlow = glow);
+                if (window.Controller.IsOpen != open) { if (open) window.Reveal(); else window.Controller.ForceClose(); }
+                app.Media.Set(app.Media.Current! with { Position = TimeSpan.FromSeconds(91), PositionAt = DateTimeOffset.Now }, SampleData.Cover());
+                await Task.Delay(900);
+                window.TickNow();
+                self.Refresh();
+                var (cpu, clock) = (self.TotalProcessorTime, Stopwatch.StartNew());
+                await Task.Delay(3500);
+                self.Refresh();
+                costs.Add($"{(open ? "terbuka" : "tertutup")} {(glow ? "karaoke" : "biasa")}: {(self.TotalProcessorTime - cpu) / clock.Elapsed * 100:0.0}%");
+            }
+            File.WriteAllLines(Path.Combine(folder, "lirik-beban.txt"), costs);
+            if (window.Controller.IsOpen) window.Controller.ForceClose();
+            app.Settings.Update(s => (s.Theme, s.LyricsGlow, s.ShowAiInBar) = (new AppSettings().Theme, true, true));
+            app.Media.ShowLyrics(SampleData.Lyrics, LyricsState.Found);
+        }
+
         // Bagian yang banyak menunggu dilewati bila gambarnya tidak diminta.
         if (Wanted("lirik-melayang"))
         {
@@ -629,6 +670,9 @@ internal static class SampleData
 
     public static Core.Media.Lyrics? Lyrics => Core.Media.Lyrics.FromLrc("[01:10.00]Baris lirik sebelumnya\n[01:20.00]Ini baris yang sedang dinyanyikan\n[02:50.00]Lalu ini baris berikutnya");
 
+    /// <summary>Lagu karangan sendiri dengan baris pendek, panjang, jeda musik, dan huruf Arab.</summary>
+    public static Core.Media.Lyrics? Song => Core.Media.Lyrics.FromLrc("[01:14.00]Lampu kota menyala satu per satu\n[01:20.00]Dan kereta terakhir masih menunggu di peron\n[01:26.00]Kita pulang\n[01:31.00]Lewat jalan kecil di belakang pasar yang selalu wangi roti sampai pagi\n[01:38.00]\n[01:46.00]مدينة صغيرة تنام على صوت المطر\n[01:52.00]Selamat malam");
+
     private static void Daily(AppServices app)
     {
         var now = DateTime.Now;
@@ -740,6 +784,7 @@ internal static class SampleData
         // Turun sejak pagi, sempat diisi, lalu ada jeda saat komputer mati.
         app.Battery.Set([.. Enumerable.Range(0, 138).Where(i => i is < 40 or > 78).Select(i => new PowerPoint(now.AddMinutes((i - 138) * 10), i < 40 ? 92 - i : i < 100 ? 45 + (i - 78) * 2 : 89 - (i - 100) / 2, i is > 78 and < 100))]);
         app.Stats.Set((3.4e6, 212e3));
+        app.Stats.Set(new HardwareState(68, 3.9, [new("NVIDIA GeForce RTX 4050 Laptop GPU", true, 42, 61, 2350, 2.1), new("AMD Radeon 780M Graphics", false, 7, 58, null, 0.4)]));
         string folder = Path.Combine(app.Folder, "foto");
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(Path.Combine(folder, "contoh.png"), Cover());
@@ -794,7 +839,7 @@ internal static class SampleData
             ai.Apply(new(name, id) { Project = id, Tool = tool, TaskId = task });
     }
 
-    private static byte[] Cover()
+    internal static byte[] Cover()
     {
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())

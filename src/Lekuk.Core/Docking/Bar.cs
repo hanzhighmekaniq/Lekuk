@@ -1,7 +1,7 @@
 namespace Lekuk.Core.Docking;
 
 /// <summary>Isi bar atas dan ujung Dock bergaya taskbar.</summary>
-public enum BarItem { Logo, AppName, Search, Assistant, Weather, Cpu, Ram, Network, Tray, Language, Bluetooth, Wifi, Volume, Battery, Notifications, Control, Clock }
+public enum BarItem { Logo, AppName, Search, Assistant, Weather, Cpu, Ram, Network, Tray, Language, Bluetooth, Wifi, Volume, Battery, Notifications, Control, Clock, Temperature, Gpu, Fan }
 
 public enum StartStyle { Classic, Drawer }
 public enum StartPlace { Auto, Left, Center, Right }

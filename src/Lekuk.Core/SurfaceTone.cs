@@ -51,6 +51,13 @@ public sealed record SurfaceTone(Rgb Top, Rgb Bottom, bool IsLight, Rgb Text, Rg
         return new(top, bottom, light, text, Fade(text, hard, 6), Fade(text, hard, 4.6), light ? top.Mix(White, 0.35) : top.Mix(White, 0.07), Readable(accent, hard, light));
     }
 
+    /// <summary>Tema ini dengan latar yang diwarnai, misalnya oleh sampul lagu. Bottom berisi warnanya, sudah digelapkan atau diterangkan supaya teksnya terbaca.</summary>
+    public SurfaceTone Tinted(Rgb color)
+    {
+        var glow = Fit(color, Text, IsLight, 6.5);
+        return this with { Bottom = glow, TextDim = Fade(Text, glow, 5), TextFaint = Fade(Text, glow, 4.5), AccentText = Readable(AccentText, glow, IsLight) };
+    }
+
     private static Rgb Readable(Rgb color, Rgb surface, bool light)
     {
         for (double k = 0; k < 1; k += 0.04)
@@ -59,10 +66,10 @@ public sealed record SurfaceTone(Rgb Top, Rgb Bottom, bool IsLight, Rgb Text, Rg
     }
 
     /// <summary>Warna yang terlalu dekat dengan warna teks digelapkan atau diterangkan secukupnya.</summary>
-    private static Rgb Fit(Rgb color, Rgb text, bool light)
+    private static Rgb Fit(Rgb color, Rgb text, bool light, double contrast = 8.5)
     {
         for (double k = 0; k < 1; k += 0.04)
-            if (color.Mix(light ? White : Black, k) is var fitted && fitted.Contrast(text) >= 8.5) return fitted;
+            if (color.Mix(light ? White : Black, k) is var fitted && fitted.Contrast(text) >= contrast) return fitted;
         return light ? White : Black;
     }
 

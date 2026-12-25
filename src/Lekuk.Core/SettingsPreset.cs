@@ -34,7 +34,7 @@ public sealed record SettingsPreset(string Name, string Note, Action<AppSettings
         new("PC ringan", "Animasi singkat 30 FPS, tanpa kaca buram, pembesaran ikon, dan hiasan bergerak.", s =>
         {
             (s.Fps, s.FastAnimation, s.DockMaterial, s.BarMaterial, s.DockMagnify) = (30, true, DockMaterial.Flat, DockMaterial.Flat, 100);
-            (s.StageOn, s.FloatingLyrics, s.WallpaperRotation) = (false, false, Desk.WallpaperRotation.Off);
+            (s.StageOn, s.FloatingLyrics, s.LyricsGlow, s.WallpaperRotation) = (false, false, false, Desk.WallpaperRotation.Off);
         }),
     ];
 
@@ -45,6 +45,7 @@ public sealed record SettingsPreset(string Name, string Note, Action<AppSettings
         (s.NotchMinimal, s.PeekMinutes, s.ThinLogo, s.IdleEyes, s.NavOnHover, s.FastAnimation, s.Fps) = (false, 0, true, false, false, false, null);
         (s.LeftSlot, s.CenterSlot, s.RightSlot, s.Ring, s.RingPercent, s.HomeWide) = (plain.LeftSlot, plain.CenterSlot, plain.RightSlot, StatusRing.None, false, false);
         (s.ShowMusicInBar, s.AlertStyle, s.SurfaceFill, s.SurfaceGrain, s.DockMaterial, s.BarMaterial) = (true, AlertStyle.Card, SurfaceFill.Plain, 0, DockMaterial.Glass, DockMaterial.Glass);
+        s.LyricsGlow = true;
         s.Pages = [.. plain.Pages.Where(s.Pages.Contains)];
         Change(s);
         s.Normalize();

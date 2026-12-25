@@ -10,7 +10,7 @@ public class TranslationTests
 {
     // Nama yang sama di semua bahasa, jadi tidak perlu ada di berkas terjemahan.
     private static readonly HashSet<string> Names =
-        ["HanzDeck", "Claude", "Gemini", "OpenAI", "OpenRouter", "CPU", "RAM", "ISNA", "Wi-Fi", "Bluetooth", "Windows", "Claude Code", "File Explorer", "Spotify", "GPT", "Bahasa Indonesia", "Bahasa Melayu"];
+        ["HanzDeck", "Claude", "Gemini", "OpenAI", "OpenRouter", "CPU", "GPU", "RAM", "ISNA", "Wi-Fi", "Bluetooth", "Windows", "Claude Code", "File Explorer", "Spotify", "GPT", "Bahasa Indonesia", "Bahasa Melayu"];
 
     public static TheoryData<string> Codes() => [.. L.Available.Select(l => l.Code).Where(c => c != "id")];
 
