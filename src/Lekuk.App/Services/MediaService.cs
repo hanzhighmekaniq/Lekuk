@@ -37,6 +37,8 @@ public sealed class MediaService : IDisposable
 
     public MediaInfo? Current { get; private set; }
     public ImageSource? Cover { get; private set; }
+    /// <summary>Warna yang paling terasa dari sampulnya.</summary>
+    public Core.Rgb? CoverTone { get; private set; }
     public Lyrics? Lyrics { get; private set; }
     public LyricsState LyricsState { get; private set; }
 
@@ -54,7 +56,11 @@ public sealed class MediaService : IDisposable
             || (info is not null && Math.Abs((info.Duration - Current!.Duration).TotalSeconds) > 2);
         if (newTrack || DateTimeOffset.Now - _seek?.At > TimeSpan.FromSeconds(10)) _seek = null;
         Current = _seek is { } seek ? info?.AfterSeek(seek.Position, seek.At) : info;
-        if (!Same(cover, _coverBytes)) (_coverBytes, Cover) = (cover, Images.Decode(cover, 320));
+        if (!Same(cover, _coverBytes))
+        {
+            var picture = Images.Decode(cover, 320);
+            (_coverBytes, Cover, CoverTone) = (cover, picture, picture is null ? null : CoverColor.Of(Images.Fill(picture, 28, 28)));
+        }
         if (newTrack) _ = FindLyricsAsync();
         Changed?.Invoke();
     }

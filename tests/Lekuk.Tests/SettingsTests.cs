@@ -105,6 +105,9 @@ public sealed class SettingsTests : IDisposable
     [InlineData(IdleSlot.Battery, "80%")]
     [InlineData(IdleSlot.Cpu, "")]
     [InlineData(IdleSlot.Ram, "RAM 41%")]
+    [InlineData(IdleSlot.Temperature, "82°")]
+    [InlineData(IdleSlot.Gpu, "")]
+    [InlineData(IdleSlot.GpuTemperature, "GPU 57°")]
     public void Idle_text(IdleSlot slot, string expected) =>
-        Assert.Equal(expected, IdleText.Format(slot, new DateTime(2026, 12, 23, 9, 5, 0), new(80, null, 41)));
+        Assert.Equal(expected, IdleText.Format(slot, new DateTime(2026, 12, 23, 9, 5, 0), new(80, null, 41) { Temperature = 82, GpuTemperature = 57 }));
 }

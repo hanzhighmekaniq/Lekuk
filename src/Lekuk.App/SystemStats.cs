@@ -10,7 +10,10 @@ public sealed class SystemStats
     private readonly SystemLoad _load = new();
     private readonly NetworkSpeed _network = new();
     private DateTime _diskAt;
-    private int _networkWanted;
+    private int _networkWanted, _sensorsWanted;
+    private readonly HardwareSensors _sensors = new();
+    private bool _reading, _sampled;
+    private DateTime _readAt;
 
     public PowerState Power { get; private set; } = PowerInfo.Read();
     public int? Cpu { get; private set; }
@@ -18,7 +21,11 @@ public sealed class SystemStats
     /// <summary>Kecepatan internet dalam byte per detik; hanya diukur selama ada tampilan yang memintanya.</summary>
     public (double Down, double Up)? Network { get; private set; }
     public (double UsedGB, double TotalGB)? Disk { get; private set; }
-    public SystemSnapshot Snapshot => new(Power.Percent, Cpu, Memory?.Percent);
+    /// <summary>Suhu, kipas, dan GPU; hanya dibaca selama ada tampilan yang memintanya.</summary>
+    public HardwareState Hardware { get; private set; } = HardwareState.Empty;
+    public SystemSnapshot Snapshot => new(Power.Percent, Cpu, Memory?.Percent) { Temperature = Hardware.Temperature, Gpu = Hardware.Main?.Load, GpuTemperature = Hardware.Main?.Temperature };
+
+    public static string? Degrees(int? celsius) => celsius is { } c ? $"{c}°" : null;
 
     public static string SpeedText(double? bytes) => bytes switch
     {
@@ -32,7 +39,37 @@ public sealed class SystemStats
         Power = PowerInfo.Read();
         Cpu = _load.SampleCpu() ?? Cpu;
         Memory = SystemLoad.ReadMemory();
+        if (_sensorsWanted > 0) { _sensorsWanted--; ReadSensors(); }
         if (_networkWanted > 0) { _networkWanted--; Network = _network.Sample() ?? Network; }
+    }
+
+    /// <summary>Dipanggil tampilan yang memperlihatkan suhu, kipas, atau GPU, setiap kali menggambar.</summary>
+    public void WantSensors()
+    {
+        bool first = _sensorsWanted == 0;
+        _sensorsWanted = 3;
+        if (first) ReadSensors();
+    }
+
+    // Di latar belakang: membuka sensornya pertama kali bisa memakan seperempat detik.
+    private async void ReadSensors()
+    {
+        if (_reading || _sampled || DateTime.Now - _readAt < TimeSpan.FromSeconds(1.5)) return;
+        _reading = true;
+        bool onBattery = !Power.PluggedIn;
+        try
+        {
+            var state = await Task.Run(() =>
+            {
+                var read = _sensors.Read(onBattery);
+                // Suhu dari firmware laptop diukur di prosesornya, lebih tepat daripada sensor papan induk.
+                return SensorService.IsInstalled && SensorService.Read() is { } fans ? read with { Fans = fans.Fans, Temperature = fans.Temperature ?? read.Temperature } : read;
+            });
+            // Beban GPU baru diketahui pada bacaan kedua.
+            if (!_sampled) Hardware = state;
+            _readAt = DateTime.Now;
+        }
+        finally { _reading = false; }
     }
 
     /// <summary>Dipanggil tampilan yang memperlihatkan jaringan dan disk, setiap kali menggambar.</summary>
@@ -51,4 +88,5 @@ public sealed class SystemStats
 
     /// <summary>Data contoh untuk memeriksa tampilan.</summary>
     public void Set((double, double) network) => Network = network;
+    public void Set(HardwareState hardware) => (Hardware, _sampled) = (hardware, true);
 }

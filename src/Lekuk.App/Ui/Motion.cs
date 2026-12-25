@@ -44,9 +44,10 @@ public static class Motion
     public static TimeSpan Time(double milliseconds) =>
         IsOn ? TimeSpan.FromMilliseconds(milliseconds * (_app?.Settings.Current.FastAnimation == true ? 0.55 : 1)) : TimeSpan.Zero;
 
-    public static void Play(this IAnimatable target, DependencyProperty property, AnimationTimeline move)
+    /// <param name="most">Batas FPS untuk gerak yang lama dan pelan.</param>
+    public static void Play(this IAnimatable target, DependencyProperty property, AnimationTimeline move, int most = int.MaxValue)
     {
-        Timeline.SetDesiredFrameRate(move, _app?.AnimationFps() ?? 60);
+        Timeline.SetDesiredFrameRate(move, Math.Min(most, _app?.AnimationFps() ?? 60));
         target.BeginAnimation(property, move);
     }
 

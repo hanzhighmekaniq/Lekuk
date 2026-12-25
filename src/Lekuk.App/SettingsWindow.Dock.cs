@@ -144,6 +144,7 @@ public partial class SettingsWindow
         VisibleBar(x => x.BarLeft, (x, v) => x.BarLeft = v);
         Header("Isi kanan");
         VisibleBar(x => x.BarRight, (x, v) => x.BarRight = v);
+        Note("Suhu, GPU, dan kipas hanya tampil bila sensornya bisa dibaca. Banyak laptop tidak membuka putaran kipasnya.");
         Note("Ikon tersembunyi masih uji coba: membuka panel milik Windows, yang tidak selalu mau tampil saat taskbar disembunyikan.");
     }
 
@@ -207,6 +208,8 @@ public partial class SettingsWindow
         Toggle("Tampilkan jajaran aplikasi di tepi layar", s.StageOn, (x, v) => x.StageOn = v);
         Note("Gulir untuk melihat semua jendela sesuai urutan Dock. Saat tertutup aplikasi lain, arahkan kursor ke tepi layar untuk membukanya.");
         Choice("Sisi", [("Kiri", StageSide.Left), ("Kanan", StageSide.Right)], s.StageSide, (x, v) => x.StageSide = v);
+        Choice("Di tampilan desktop", [("Selalu tampil", false), ("Hanya saat di-hover", true)], s.StageAutoHide, (x, v) => x.StageAutoHide = v);
+        Note("Hanya saat di-hover: jajarannya sembunyi, lalu muncul ketika kursor diarahkan ke tepi layar.");
         Range("Jendela yang terlihat", 2, 6, 1, "", s.StageCount, (x, v) => x.StageCount = v);
         Toggle("Satu aplikasi pada satu waktu", s.StageSingle, (x, v) => x.StageSingle = v);
         Note("Jendela aplikasi lain diperkecil saat Anda berpindah. Jendela yang selalu di atas dibiarkan.");

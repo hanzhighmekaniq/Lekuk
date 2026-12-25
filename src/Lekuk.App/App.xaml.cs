@@ -89,6 +89,22 @@ public partial class App : Application
         else if (args is [Program.Restarted, _, var section]) OpenSettings(section);
         else if (s.KeepOpen) window.Reveal();
         else if (s.Greeting) window.Greet(T("Halo"));
+        if (Program.CustomFolder is not null) return;
+        _services.Updates.Start();
+        if (FanSetup.ShouldInvite(_services)) InviteFans();
+    }
+
+    // Menunggu saat yang tenang: tur sudah selesai dan pengguna tidak sedang layar penuh.
+    private void InviteFans()
+    {
+        var wait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+        wait.Tick += (_, _) =>
+        {
+            if (_tour is not null || _intro is not null || _notch is not { IsVisible: true } || _services!.IsFullscreen || _services.Alerts.IsQuiet) return;
+            wait.Stop();
+            if (FanSetup.ShouldInvite(_services)) FanSetup.Invite(_services);
+        };
+        wait.Start();
     }
 
     private void Quit()

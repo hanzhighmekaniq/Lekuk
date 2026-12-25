@@ -38,6 +38,9 @@ public partial class IdleBar : UserControl
 
     public bool IsGreeting => Hello.Visibility == Visibility.Visible;
 
+    /// <summary>Lirik lagu sedang menempati bagian tengahnya.</summary>
+    public bool Sings => LyricBox.Visibility == Visibility.Visible && CenterPart.Visibility == Visibility.Visible;
+
     /// <summary>Sapaan yang menggantikan semua isi untuk sesaat; null mengembalikannya.</summary>
     public string? Greeting
     {
@@ -77,6 +80,7 @@ public partial class IdleBar : UserControl
         var now = DateTime.Now;
         var power = app.Stats.Power;
         var activity = full ? FindActivity(app) : null;
+        if (new[] { s.LeftSlot, s.CenterSlot, s.RightSlot }.Any(slot => slot is IdleSlot.Temperature or IdleSlot.Gpu or IdleSlot.GpuTemperature)) app.Stats.WantSensors();
         var system = app.Stats.Snapshot with { Tasks = app.Tasks.LeftToday, Water = (int)(app.Water.Progress * 100) };
 
         Write(Left, s.LeftSlot, IdleText.Format(s.LeftSlot, now, system), power);
@@ -156,9 +160,13 @@ public partial class IdleBar : UserControl
         string text = index < 0 ? media.Title : lyrics.Lines[index].Text is { Length: > 0 } words ? words : "♪";
         if (!lyrics.IsSynced) text = "≈ " + text;
         string line = $"{media.AppId}|{media.TrackKey}|{index}|{text}";
-        if (line == _line) return;
+        bool glow = _app.Settings.Current.LyricsGlow;
+        var sung = glow && index >= 0 ? lyrics.SungFor(index) : TimeSpan.Zero;
+        var at = index < 0 ? TimeSpan.Zero : position - lyrics.Lines[index].Time;
+        if (line == _line) { Lyric.Sing(at, sung, media.Rate); return; }
         _line = line;
         Lyric.Text = text;
+        Lyric.Sing(at, sung, media.Rate);
         Lyric.MaxWidth = double.PositiveInfinity;
         double room = LyricBox.Width, over = Need(Lyric) - room;
         Canvas.SetLeft(Lyric, Math.Max(0, -over / 2));
@@ -166,11 +174,13 @@ public partial class IdleBar : UserControl
         _roll.Play(TranslateTransform.YProperty, 0, 220, new CubicEase(), from: 7);
         _roll.BeginAnimation(TranslateTransform.XProperty, null);
         // Baris yang tidak muat berjalan ke samping sampai ujungnya terbaca sebelum baris berikutnya.
-        Lyric.TextTrimming = over > 0 && !Motion.IsOn ? TextTrimming.CharacterEllipsis : TextTrimming.None;
         Lyric.MaxWidth = over > 0 && !Motion.IsOn ? room : double.PositiveInfinity;
         if (over <= 0 || !Motion.IsOn) return;
         double span = Math.Clamp(wait?.TotalMilliseconds ?? 5000, 900, 9000);
-        _roll.Play(TranslateTransform.XProperty, new DoubleAnimation(0, -over - 2, TimeSpan.FromMilliseconds(span * 0.55)) { BeginTime = TimeSpan.FromMilliseconds(span * 0.2) });
+        // Yang sedang menyala tetap di sekitar tengah kotaknya.
+        double left = (sung - at).TotalMilliseconds / Math.Max(0.1, media.Rate), reach = room * 0.55 / (room + over), end = room * 0.8 / (room + over);
+        var (start, length) = sung > TimeSpan.Zero && left > 900 ? (left * reach, left * Math.Max(0.2, 1 - reach - (1 - end) * 0.3)) : (span * 0.2, span * 0.55);
+        _roll.Play(TranslateTransform.XProperty, new DoubleAnimation(0, -over - 2, TimeSpan.FromMilliseconds(length)) { BeginTime = TimeSpan.FromMilliseconds(start) }, 30);
     }
 
     private static bool IsLow(PowerState power) => power is { Percent: <= 20, PluggedIn: false };

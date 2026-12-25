@@ -1,4 +1,5 @@
 using System.Net;
+using Lekuk.Core;
 using Lekuk.Core.Media;
 
 namespace Lekuk.Tests;
@@ -130,6 +131,43 @@ public sealed class MediaTests : IDisposable
         Assert.Null(await new LrcLib(new HttpClient(new FakeHttp(_ => null)), _folder).FindAsync(Song("x", "y"), default));
         await Assert.ThrowsAsync<HttpRequestException>(() =>
             new LrcLib(new HttpClient(new FakeHttp(_ => "", HttpStatusCode.InternalServerError)), _folder).FindAsync(Song("x", "z"), default));
+    }
+
+    [Fact]
+    public void Singing_time_follows_the_song_pace_but_never_runs_into_the_next_line()
+    {
+        // 10 huruf per 2 detik; baris ketiga disusul jeda musik panjang, baris keempat lebih rapat dari biasanya.
+        var l = Lyrics.FromLrc("[00:00]aaaaaaaaaa\n[00:02]bbbbbbbbbb\n[00:04]cccccccccc\n[00:34]dddddddddd\n[00:35]\n[00:40]eeeeeeeeee")!;
+        Assert.Equal(1.9, l.SungFor(0).TotalSeconds, 3);
+        Assert.InRange(l.SungFor(2).TotalSeconds, 2, 3);
+        Assert.Equal(0.95, l.SungFor(3).TotalSeconds, 3);
+        Assert.InRange(l.SungFor(5).TotalSeconds, 2, 3);
+        Assert.Equal(TimeSpan.Zero, l.SungFor(4));
+        Assert.Equal(TimeSpan.Zero, l.SungFor(-1));
+        Assert.Equal(TimeSpan.Zero, l.SungFor(6));
+        Assert.Equal(TimeSpan.Zero, Lyrics.FromPlain("A\nB")!.SungFor(0));
+    }
+
+    [Fact]
+    public void Cover_color_is_the_vivid_one_and_grayscale_stays_gray()
+    {
+        static byte[] Fill(params (byte R, byte G, byte B, int Count)[] parts) => [.. parts.SelectMany(p => Enumerable.Repeat(new byte[] { p.B, p.G, p.R, 255 }, p.Count).SelectMany(x => x))];
+        Assert.Equal(new Rgb(200, 90, 30), CoverColor.Of(Fill((250, 250, 250, 60), (10, 10, 10, 30), (200, 90, 30, 10))));
+        Assert.Equal(new Rgb(125, 125, 125), CoverColor.Of(Fill((250, 250, 250, 10), (0, 0, 0, 10))));
+        Assert.Equal(new Rgb(0, 0, 0), CoverColor.Of(Fill((0, 0, 0, 4))));
+        Assert.Null(CoverColor.Of([]));
+    }
+
+    [Fact]
+    public void Text_stays_readable_on_any_cover_color()
+    {
+        foreach (bool light in new[] { true, false })
+        foreach (string cover in new[] { "#FFFFFF", "#000000", "#FF0000", "#FFE000", "#1DB954", "#7A4A30", "#0A84FF", "#808080" })
+        {
+            var tone = SurfaceTone.From(new(), light).Tinted(Rgb.Parse(cover));
+            Assert.True(tone.Text.Contrast(tone.Bottom) >= 6.5, $"{cover} {light}");
+            Assert.True(tone.TextDim.Contrast(tone.Bottom) >= 4.5 && tone.TextFaint.Contrast(tone.Bottom) >= 4.5 && tone.AccentText.Contrast(tone.Bottom) >= 4.5, $"{cover} {light}");
+        }
     }
 
     [Theory]

@@ -330,7 +330,7 @@ public partial class SettingsWindow : Window
         (string, IdleSlot)[] slots =
         [
             ("Kosong", IdleSlot.Empty), ("Jam", IdleSlot.Clock), ("Tanggal", IdleSlot.Date),
-            ("Baterai", IdleSlot.Battery), ("CPU", IdleSlot.Cpu), ("RAM", IdleSlot.Ram), ("Tugas hari ini", IdleSlot.Tasks), ("Air minum", IdleSlot.Water),
+            ("Baterai", IdleSlot.Battery), ("CPU", IdleSlot.Cpu), ("RAM", IdleSlot.Ram), ("Suhu", IdleSlot.Temperature), ("GPU", IdleSlot.Gpu), ("Suhu GPU", IdleSlot.GpuTemperature), ("Tugas hari ini", IdleSlot.Tasks), ("Air minum", IdleSlot.Water),
         ];
         NotchPreview();
         Header("Bilah tertutup");
@@ -540,6 +540,8 @@ public partial class SettingsWindow : Window
         Header("Lirik");
         Toggle("Cari lirik di internet", s.LyricsOnline, (x, v) => x.LyricsOnline = v);
         Note("Judul, artis, album, dan durasi lagu dikirim ke lrclib.net, hanya untuk yang tampak seperti lagu. Lirik yang ditemukan disimpan di komputer ini.");
+        Toggle("Lirik menyala mengikuti lagu", s.LyricsGlow, (x, v) => x.LyricsGlow = v);
+        Note("Hurufnya menyala bertahap seperti karaoke, dan latar notch mengikuti warna sampul. Waktu tiap hurufnya perkiraan.");
         Range("Koreksi waktu lirik", -5000, 5000, 100, T(" ms"), s.LyricsOffsetMs, (x, v) => x.LyricsOffsetMs = v, 74);
         Toggle("Tampilkan lirik melayang", s.FloatingLyrics, (x, v) => x.FloatingLyrics = v);
         Toggle("Kunci lirik melayang (klik tembus)", s.FloatingLyricsLocked, (x, v) => x.FloatingLyricsLocked = v);

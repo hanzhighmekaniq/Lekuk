@@ -1,0 +1,18 @@
+﻿CARA PASANG HANZDECK
+
+1. Klik kanan file ZIP ini, pilih "Extract All" / "Ekstrak Semua".
+2. Klik dua kali HanzDeck-{versi}-setup.exe.
+3. Kalau muncul "Windows protected your PC", klik "More info", lalu "Run anyway".
+   Peringatan ini muncul karena aplikasinya belum punya tanda tangan digital.
+4. Pilih bahasa, klik Pasang, selesai.
+
+Butuh Windows 11, atau Windows 10 versi 2004 ke atas (64-bit).
+Tidak perlu memasang aplikasi lain.
+
+Menghapus: Pengaturan Windows > Aplikasi > HanzDeck > Hapus instalan.
+
+MENYAMAKAN SETELAN DENGAN TEMAN
+
+Yang membagikan: Pengaturan > Umum > Salin kode, lalu tempel di obrolan.
+Yang menerima: salin pesannya, lalu Pengaturan > Umum > Tempel kode.
+Tidak cocok? Klik Urungkan di bawah jendela pengaturan.

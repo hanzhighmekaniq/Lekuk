@@ -5,8 +5,10 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Lekuk.App.Docking;
 using Lekuk.App.Ui;
 using Lekuk.Core;
+using Lekuk.Core.Docking;
 using Lekuk.Windows;
 using Microsoft.Win32;
 
@@ -41,6 +43,21 @@ public partial class SettingsWindow
         Note("Mengubah beberapa pengaturan sekaligus. Data, lokasi, widget, dan aplikasi yang tersemat tidak berubah.");
         foreach (var preset in SettingsPreset.All) PresetRow(preset);
 
+        Header("Bagikan setelan lewat kode");
+        Action("Salin kode setelan ini", "Salin kode", () => Say(T(_app.Shelf.Copy(LayoutCode.Write(_settings.Current)) ? "Kode disalin. Tempel di obrolan untuk dikirim." : "Clipboard sedang dipakai aplikasi lain. Coba lagi.")));
+        Action("Pakai kode dari teman", "Tempel kode", () => _ = UseCodeAsync(_app.Shelf.ReadText()));
+        Note("Kirim kodenya lewat obrolan, lalu teman Anda menempelnya di sini. Wallpaper, lokasi, kalender, catatan, API key, dan berkas pribadi tidak ikut.");
+
+        Header("Putaran kipas");
+        if (!SensorService.IsOffered) Note("Belum didukung di komputer ini. Untuk sekarang, putaran kipas hanya bisa dibaca di laptop Lenovo.");
+        else
+        {
+            var fans = new SettingsSwitch { IsChecked = SensorService.IsInstalled, MinWidth = 0, IsEnabled = _app.Folder == AppServices.DefaultFolder };
+            fans.WhenToggled(on => _ = SetFansAsync(fans, on));
+            Row("Baca putaran kipas (RPM)", fans, fans);
+            Note("Lenovo hanya membuka putaran kipas untuk administrator, jadi HanzDeck memasang pembaca kecil terpisah. Pembaca ini hanya membaca, dan Windows meminta izin sekali saja.");
+        }
+
         Header("Pindahkan tata letak");
         Action("Simpan tata letak ini ke berkas", "Ekspor", Export);
         Action("Pakai tata letak dari berkas", "Impor", Import);
@@ -49,6 +66,13 @@ public partial class SettingsWindow
         Header("Pengenalan");
         Action("Pilihan awal, langkah demi langkah", "Ulangi", () => _app.ShowIntro());
         Action("Tur singkat di notch", "Mulai", () => { Close(); _app.ShowTour(); });
+    }
+
+    private async Task SetFansAsync(SettingsSwitch fans, bool on)
+    {
+        fans.IsEnabled = false;
+        Say(await FanSetup.SetAsync(on));
+        Build();
     }
 
     private static string StartCommand => $"\"{Environment.ProcessPath}\" {Program.StartedByWindows}";
@@ -105,10 +129,49 @@ public partial class SettingsWindow
         Offer(T("Tata letak dipakai. Aplikasi yang tidak ada di komputer ini dilewati."), before);
     }
 
+    /// <param name="text">Pesan yang memuat kodenya; boleh ada kalimat lain di sekitarnya.</param>
+    internal async Task UseCodeAsync(string? text)
+    {
+        var apps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        DockItem[] taskbar = [];
+        try
+        {
+            foreach (var app in await _app.Apps.GetAsync()) apps.TryAdd(app.Target, app.Name);
+            // Dock yang belum pernah dinyalakan akan berisi aplikasi dari taskbar; itu juga dihitung milik penerima.
+            if (!_settings.Current.DockSeeded) taskbar = await DockHost.TaskbarAsync(_app);
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException or IOException or UnauthorizedAccessException) { } // aplikasinya dilewati, tampilannya tetap bisa dipakai
+
+        var before = _settings.Current.Clone();
+        var mine = before.Clone();
+        if (taskbar.Length > 0) mine.DockItems = [.. taskbar.Where(t => mine.DockItems.All(i => !i.Target.Equals(t.Target, StringComparison.OrdinalIgnoreCase))), .. mine.DockItems];
+        switch (LayoutCode.Read(text, mine, apps, out var next))
+        {
+            case LayoutCodeProblem.Missing: Say(T("Tidak ada kode setelan di clipboard. Salin pesannya dulu, lalu coba lagi.")); return;
+            case LayoutCodeProblem.Broken: Say(T("Kodenya tidak utuh. Minta dikirim ulang, lalu salin seluruhnya.")); return;
+            case LayoutCodeProblem.Newer: Say(T("Kode ini dibuat versi HanzDeck yang lebih baru. Perbarui dulu aplikasinya.")); return;
+        }
+        _settings.Replace(next!);
+        Build();
+        Offer(T("Setelan dari kode dipakai. Aplikasi yang tidak ada di komputer ini dilewati."), before);
+    }
+
     private void BuildAbout()
     {
         Header("Tentang");
-        Row(T("HanzDeck {0}", typeof(SettingsWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]), new TextBlock(), Rows);
+        var update = new Button();
+        ShowUpdate();
+        update.Loaded += (_, _) => _app.Updates.Changed += ShowUpdate;
+        update.Unloaded += (_, _) => _app.Updates.Changed -= ShowUpdate;
+        update.Click += async (_, _) =>
+        {
+            if (_app.Updates.Found is not null) { await _app.Updates.InstallAsync(); return; }
+            await _app.Updates.CheckAsync();
+            if (_app.Updates.State == UpdateState.Current) Say(T("HanzDeck sudah versi terbaru."));
+            if (_app.Updates.State == UpdateState.Failed) Say(T("Tidak bisa mengecek sekarang. Periksa internet Anda."));
+        };
+        Row(T("HanzDeck {0}", UpdateService.Version), update, update);
+        Toggle("Beri tahu bila ada versi baru", _settings.Current.UpdateCheck, (x, v) => x.UpdateCheck = v);
         Action("Pengaturan, tugas, dan catatan tersimpan di folder ini", "Buka folder", () => Shell.Open(_app.Folder));
         if (ErrorLog.FileIn(_app.Folder) is { } errors) Action("Catatan galat, hanya tersimpan di komputer ini", "Buka", () => Shell.Open(errors));
         string licenses = Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt");
@@ -122,7 +185,15 @@ public partial class SettingsWindow
             ("Lirik", "Judul, artis, album, dan durasi lagu dikirim ke lrclib.net. Bisa dimatikan di Musik dan lirik."),
             ("Kalender", "Alamat langganan yang Anda tambahkan dibaca tiap 30 menit."),
             ("Tanya AI", "Pertanyaan dikirim ke penyedia yang Anda pilih, dengan kunci Anda sendiri."),
+            ("Pembaruan", "Sekali sehari versi terbaru ditanyakan ke GitHub. Data Anda tidak ikut dikirim."),
         }) Row(name, new TextBlock(), Rows, note);
+
+        void ShowUpdate()
+        {
+            var updates = _app.Updates;
+            update.Content = T(updates.State switch { UpdateState.Checking => "Sedang mengecek", UpdateState.Downloading => "Sedang mengunduh", _ => updates.Found is null ? "Cek pembaruan" : "Perbarui" });
+            update.IsEnabled = updates.State is not (UpdateState.Checking or UpdateState.Downloading);
+        }
     }
 
     private static readonly (string Name, string Color)[] SurfaceColors =

@@ -16,6 +16,7 @@ public static class Theme
     public static Brush Accent { get; private set; } = Brushes.White;
     public static Brush Track { get; private set; } = Brushes.Gray;
     public static Brush Surface { get; private set; } = Brushes.Black;
+    public static SurfaceTone Tone { get; private set; } = SurfaceTone.From(new(), false);
     /// <summary>Butiran halus di atas latar notch; null bila dimatikan.</summary>
     public static Brush? Grain { get; private set; }
 
@@ -27,7 +28,7 @@ public static class Theme
         var key = (light, s.Theme, s.Accent, s.OpacityPercent, s.SurfaceColor, s.SurfaceColor2, s.SurfaceFill, s.SurfaceGrain);
         if (_applied == key) return;
         var tone = SurfaceTone.From(s, light);
-        IsLight = tone.IsLight;
+        (Tone, IsLight) = (tone, tone.IsLight);
         Fill(Application.Current.Resources, s, tone);
         Grain = MakeGrain(s.SurfaceGrain);
         _applied = key;

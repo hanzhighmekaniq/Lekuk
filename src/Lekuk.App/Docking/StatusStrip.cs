@@ -92,6 +92,19 @@ public sealed class StatusStrip : StackPanel
             case BarItem.Clock: AddClock(); break;
             case BarItem.Cpu: Number(item, "\uE950", () => _app.Stats.Cpu is { } v ? v + "%" : null, 30); break;
             case BarItem.Ram: Number(item, "\uE964", () => _app.Stats.Memory is { } m ? m.Percent + "%" : null, 30); break;
+            case BarItem.Temperature:
+                Number(item, "\uE9CA", () => { _app.Stats.WantSensors(); return SystemStats.Degrees(_app.Stats.Hardware.Temperature); }, 26, () => T("Suhu dari sensor bawaan komputer"), () => HardwareState.IsHot(_app.Stats.Hardware.Temperature));
+                break;
+            case BarItem.Gpu:
+                Number(item, "\uE7FC", () =>
+                {
+                    _app.Stats.WantSensors();
+                    return _app.Stats.Hardware.Main is { } gpu ? string.Join("  ", new[] { gpu.Load is { } load ? load + "%" : null, SystemStats.Degrees(gpu.Temperature) }.OfType<string>()) : null;
+                }, 60, () => string.Join("\n", _app.Stats.Hardware.Gpus.Select(g => g.Name)), () => HardwareState.IsHot(_app.Stats.Hardware.Main?.Temperature));
+                break;
+            case BarItem.Fan:
+                Number(item, "\uE9F5", () => { _app.Stats.WantSensors(); return _app.Stats.Hardware.FanRpm is { } rpm ? $"{rpm} RPM" : null; }, 58, () => string.Join("\n", _app.Stats.Hardware.Fans.Select((rpm, i) => $"{T("Kipas")} {i + 1}: {rpm} RPM")));
+                break;
             case BarItem.Network:
                 Number(item, "\uE896", () => { _app.Stats.WantDetails(); return _app.Stats.Network is { } n ? SystemStats.SpeedText(n.Down) : null; }, 56);
                 break;
@@ -104,7 +117,7 @@ public sealed class StatusStrip : StackPanel
         button = new Button { Content = content, Height = _height - 4, Padding = new Thickness(7, 0, 7, 0), MinWidth = 30, Focusable = false, VerticalAlignment = VerticalAlignment.Center, Tag = item };
         button.SetResourceReference(StyleProperty, "BarButton");
         bool panel = item is BarItem.Control or BarItem.Wifi or BarItem.Bluetooth or BarItem.Search;
-        button.Click += (_, e) => { e.Handled = true; if (!panel && item is not (BarItem.Assistant or BarItem.Notifications or BarItem.Clock or BarItem.Weather or BarItem.Cpu or BarItem.Ram)) Shade?.Close(null); click(AreaOf(button)); };
+        button.Click += (_, e) => { e.Handled = true; if (!panel && item is not (BarItem.Assistant or BarItem.Notifications or BarItem.Clock or BarItem.Weather or BarItem.Cpu or BarItem.Ram or BarItem.Temperature or BarItem.Gpu or BarItem.Fan)) Shade?.Close(null); click(AreaOf(button)); };
         if (panel) button.MouseWheel += (_, e) =>
         {
             if (Shade is not { } at) return;
@@ -246,14 +259,23 @@ public sealed class StatusStrip : StackPanel
     }
 
     /// <param name="width">Lebar tetap untuk angkanya, supaya deretan ikon tidak bergoyang.</param>
-    private void Number(BarItem item, string icon, Func<string?> text, double width)
+    /// <param name="alarm">Angkanya memerah, misalnya karena terlalu panas.</param>
+    private void Number(BarItem item, string icon, Func<string?> text, double width, Func<string>? tip = null, Func<bool>? alarm = null)
     {
         var glyph = Make.Glyph(icon, 13);
         var label = Label(12.5);
         (label.Margin, label.Width) = (new Thickness(5, 0, 0, 0), width);
         System.Windows.Documents.Typography.SetNumeralAlignment(label, FontNumeralAlignment.Tabular);
         var button = Put(item, Line(glyph, label), item == BarItem.Network ? OpenNetwork : area => OpenPanel(NotchPage.System, area));
-        _updates.Add(() => { string? now = text(); Make.Show(button, now is not null); Text(label, now ?? ""); });
+        button.ToolTip = NameOf(item);
+        _updates.Add(() =>
+        {
+            string? now = text();
+            Make.Show(button, now is not null);
+            Text(label, now ?? "");
+            if (alarm?.Invoke() == true) label.Foreground = Theme.Red; else label.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
+            if (tip?.Invoke() is { Length: > 0 } hint && !Equals(button.ToolTip, hint)) button.ToolTip = hint;
+        });
     }
 
     private void OpenNetwork(Rect area)
@@ -553,6 +575,6 @@ public static class BarText
     {
         BarItem.Logo => "Menu Mulai", BarItem.AppName => "Nama dan menu aplikasi", BarItem.Search => "Cari", BarItem.Assistant => "Tanya AI", BarItem.Weather => "Cuaca", BarItem.Cpu => "CPU", BarItem.Ram => "RAM",
         BarItem.Network => "Kecepatan internet", BarItem.Tray => "Ikon tersembunyi", BarItem.Language => "Bahasa input", BarItem.Bluetooth => "Bluetooth", BarItem.Wifi => "Wi-Fi", BarItem.Volume => "Volume",
-        BarItem.Battery => "Baterai", BarItem.Notifications => "Notifikasi", BarItem.Control => "Pusat Kontrol", _ => "Jam",
+        BarItem.Battery => "Baterai", BarItem.Notifications => "Notifikasi", BarItem.Control => "Pusat Kontrol", BarItem.Temperature => "Suhu", BarItem.Gpu => "GPU", BarItem.Fan => "Kipas", _ => "Jam",
     };
 }

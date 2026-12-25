@@ -103,7 +103,7 @@ internal static class DockSamples
 
         if (wanted("dock-periksa")) System.IO.File.WriteAllLines(System.IO.Path.Combine(app.Folder, "dock-periksa.txt"), await CheckAsync());
         await Bar("dock-bar-kaca", _ => { });
-        await Bar("dock-bar-lengkap", s => (s.BarLeft, s.BarRight, s.BarSeconds, s.StartLogo) = ([BarItem.Logo, BarItem.AppName, BarItem.Weather, BarItem.Cpu, BarItem.Ram, BarItem.Network], [BarItem.Tray, .. BarRules.DefaultRight, BarItem.Notifications, BarItem.Assistant], true, StartLogo.Windows));
+        await Bar("dock-bar-lengkap", s => (s.BarLeft, s.BarRight, s.BarSeconds, s.StartLogo) = ([BarItem.Logo, BarItem.AppName, BarItem.Weather, BarItem.Cpu, BarItem.Temperature, BarItem.Gpu, BarItem.Fan, BarItem.Ram, BarItem.Network], [BarItem.Tray, .. BarRules.DefaultRight, BarItem.Notifications, BarItem.Assistant], true, StartLogo.Windows));
         await Bar("dock-bar-polos", s => (s.BarMaterial, s.BarOpacity, s.BarColor, s.StartLogo, s.BarDate) = (DockMaterial.Flat, 100, "#FAFAFC", StartLogo.Grid, false));
         await Bar("dock-bar-aksen", s => (s.BarOpacity, s.BarColor, s.BarHeight) = (90, "aksen", 40));
 
@@ -139,6 +139,14 @@ internal static class DockSamples
                 await Task.Delay(120);
                 if (scroll.VerticalOffset <= 0 || scroll.VerticalOffset < scroll.ScrollableHeight - 1) throw new InvalidOperationException("Jendela terakhir tidak terjangkau.");
                 save(stage, "dock-stage-akhir-" + side, new ImageBrush(picture) { Stretch = Stretch.Fill });
+                app.Settings.Update(s => s.StageAutoHide = true);
+                stage.CheckSpace();
+                await Task.Delay(400);
+                save(stage, "dock-stage-sembunyi-" + side, new ImageBrush(picture) { Stretch = Stretch.Fill });
+                bool away = stage.IsTucked;
+                stage.RaiseEvent(new System.Windows.Input.MouseEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0) { RoutedEvent = System.Windows.Input.Mouse.MouseEnterEvent });
+                if (!away || stage.IsTucked) throw new InvalidOperationException("Stage Manager tidak sembunyi atau tidak muncul lagi.");
+                app.Settings.Update(s => s.StageAutoHide = false);
                 stage.Close();
             }
         }

@@ -45,9 +45,17 @@
                 <ScrollViewer x:Name="Words" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="True" Margin="0,8,0,6" AutomationProperties.Name="{ui:T 'Lirik'}">
                     <TextBlock x:Name="AllWords" FontSize="14" LineHeight="21" TextWrapping="Wrap" Margin="0,0,12,0" ui:Direction.Own="True" />
                 </ScrollViewer>
+                <Grid x:Name="Stage" Grid.Row="1" Margin="0,12,0,6">
+                    <Canvas x:Name="StageCanvas" ClipToBounds="True">
+                        <StackPanel x:Name="Lines" Width="{Binding ActualWidth, ElementName=StageCanvas}">
+                            <ui:SungText x:Name="LineNow" FontSize="21" />
+                            <ui:SungText x:Name="LineNext" FontSize="21" Margin="0,7,0,0" />
+                            <ui:SungText x:Name="LineAfter" FontSize="21" Margin="0,7,0,0" />
+                        </StackPanel>
+                    </Canvas>
+                </Grid>
                 <StackPanel x:Name="Singing" Grid.Row="1" VerticalAlignment="Center" Margin="0,4,0,4">
-                    <TextBlock x:Name="LineNow" Style="{StaticResource Strong}" TextWrapping="Wrap" MaxHeight="42" ui:Direction.Own="True" />
-                    <TextBlock x:Name="LineNext" Style="{StaticResource Dim}" Margin="0,3,0,0" ui:Direction.Own="True" />
+                    <TextBlock x:Name="LineMessage" Style="{StaticResource Dim}" ui:Direction.Own="True" />
                     <Button x:Name="Retry" Style="{StaticResource SoftButton}" Content="{ui:T 'Coba lagi'}" Padding="10,4" Margin="0,6,0,0" HorizontalAlignment="Left" />
                 </StackPanel>
 

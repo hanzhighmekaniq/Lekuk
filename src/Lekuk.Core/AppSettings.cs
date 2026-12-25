@@ -13,7 +13,7 @@ public enum NotchTheme { Windows, Dark, Light, Custom }
 public enum PartTheme { Same, Dark, Light }
 public enum StartLogo { Lekuk, Windows, Grid, Image }
 public enum NotchStyle { Attached, Floating }
-public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram, Tasks, Water }
+public enum IdleSlot { Empty, Clock, Date, Battery, Cpu, Ram, Tasks, Water, Temperature, Gpu, GpuTemperature }
 public enum StatusRing { None, Battery, Water, Tasks }
 public enum NotchPage { Home, Control, Search, Chat, Music, Timer, Tasks, Notes, Calendar, Water, Shelf, Prayer, Weather, Reminders, Notifications, Money, Prompter, Color, Ai, System }
 public enum MusicStyle { Cover, Cassette }
@@ -115,6 +115,8 @@ public sealed class AppSettings
     public bool ShowMusicInBar { get; set; } = true;
     /// <summary>Baris yang sedang dinyanyikan menggantikan judul lagu di notch tertutup.</summary>
     public bool LyricsInBar { get; set; } = true;
+    /// <summary>Lirik menyala bertahap seperti karaoke, dan latar notch mengikuti warna sampul.</summary>
+    public bool LyricsGlow { get; set; } = true;
     public MusicStyle MusicStyle { get; set; } = MusicStyle.Cover;
     public bool LyricsOnline { get; set; } = true;
     public int LyricsOffsetMs { get; set; }
@@ -343,8 +345,15 @@ public sealed class AppSettings
     public bool StageOn { get; set; }
     public StageSide StageSide { get; set; } = StageSide.Left;
     public int StageCount { get; set; } = 4;
+    /// <summary>Jajarannya hanya muncul saat kursor di tepi layar, juga di desktop yang kosong.</summary>
+    public bool StageAutoHide { get; set; }
     /// <summary>Jendela lain diperkecil saat berpindah, jadi hanya satu yang tampil.</summary>
     public bool StageSingle { get; set; }
+
+    /// <summary>Menanyakan versi terbaru ke GitHub sekali sehari.</summary>
+    public bool UpdateCheck { get; set; } = true;
+    /// <summary>Ajakan mengaktifkan putaran kipas sudah pernah ditampilkan.</summary>
+    public bool FanInvited { get; set; }
 
     public bool SpacePreview { get; set; } = true;
     public bool ColorVoice { get; set; }

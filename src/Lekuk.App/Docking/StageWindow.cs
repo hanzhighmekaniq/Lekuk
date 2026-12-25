@@ -268,13 +268,17 @@ public sealed class StageWindow : Window
         }
     }
 
-    /// <summary>Jajarannya menyingkir bila ada jendela di tempatnya, dan kembali saat mouse menyentuh tepi layar.</summary>
+    internal bool IsTucked => _hidden;
+
+    /// <summary>Jajarannya menyingkir bila ada jendela di tempatnya atau bila selalu disembunyikan, dan kembali saat mouse menyentuh tepi layar.</summary>
     public void CheckSpace()
     {
-        if (_hwnd == 0 || Fixed is not null) return;
+        bool tucks = _app.Settings.Current.StageAutoHide;
+        if (_hwnd == 0) return;
+        if (Fixed is not null) { Slide(!_inside && tucks); return; }
         bool full = _app.IsFullscreenOn(_monitor);
         if (full != _full) { _full = full; this.Show(!full && _cards.Children.Count > 0); }
-        if (!full) Slide(!_inside && Covered());
+        if (!full) Slide(!_inside && (tucks || Covered()));
     }
 
     private bool Covered()

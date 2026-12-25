@@ -159,6 +159,17 @@ public static class Diagnostics
         Save(window, "pesan-kartu");
         window.Controller.ForceClose();
         await Task.Delay(700);
+        FanSetup.Invite(app);
+        await Task.Delay(500);
+        Save(window, "pesan-kipas");
+        window.Controller.ForceClose();
+        await Task.Delay(700);
+        app.Updates.Set(new Release(new(9, 9, 9), Release.Page, 66_400_000, ""));
+        app.Updates.Offer();
+        await Task.Delay(500);
+        Save(window, "pesan-pembaruan");
+        window.Controller.ForceClose();
+        await Task.Delay(700);
         app.Reminders.Ring(app.Reminders.Book.Items[0]);
         await Task.Delay(900);
         Save(window, "pesan-pengingat");
@@ -188,6 +199,47 @@ public static class Diagnostics
         window.Controller.ForceClose();
         await Task.Delay(600);
         await OverlayAsync(shot);
+        }
+
+        if (Wanted("lirik-karaoke"))
+        {
+            app.Settings.Update(s => s.ShowAiInBar = false);
+            foreach (var (kind, at, light, glow) in new[] { ("baris", 83.0, false, true), ("panjang", 93.5, false, true), ("terang", 83.0, true, true), ("arab", 108.0, false, true), ("polos", 83.0, false, false) })
+            {
+                app.Settings.Update(s => (s.Theme, s.LyricsGlow) = (light ? NotchTheme.Light : NotchTheme.Dark, glow));
+                app.Media.Set(app.Media.Current! with { IsPlaying = true, Position = TimeSpan.FromSeconds(at), PositionAt = DateTimeOffset.Now }, SampleData.Cover());
+                app.Media.ShowLyrics(SampleData.Song, LyricsState.Found);
+                window.SelectPage(NotchPage.Music);
+                if (!window.Controller.IsPinned) window.Reveal();
+                await Task.Delay(900);
+                Save(window, $"lirik-karaoke-{kind}-buka");
+                window.Controller.ForceClose();
+                await Task.Delay(900);
+                window.TickNow();
+                await Task.Delay(350);
+                Save(window, $"lirik-karaoke-{kind}-tutup");
+            }
+            // Beban menyalakan huruf dibandingkan dengan lirik biasa, dalam persen satu inti.
+            var costs = new List<string>();
+            var self = Process.GetCurrentProcess();
+            foreach (bool open in new[] { false, true })
+            foreach (bool glow in new[] { false, true, false, true })
+            {
+                app.Settings.Update(s => s.LyricsGlow = glow);
+                if (window.Controller.IsOpen != open) { if (open) window.Reveal(); else window.Controller.ForceClose(); }
+                app.Media.Set(app.Media.Current! with { Position = TimeSpan.FromSeconds(91), PositionAt = DateTimeOffset.Now }, SampleData.Cover());
+                await Task.Delay(900);
+                window.TickNow();
+                self.Refresh();
+                var (cpu, clock) = (self.TotalProcessorTime, Stopwatch.StartNew());
+                await Task.Delay(3500);
+                self.Refresh();
+                costs.Add($"{(open ? "terbuka" : "tertutup")} {(glow ? "karaoke" : "biasa")}: {(self.TotalProcessorTime - cpu) / clock.Elapsed * 100:0.0}%");
+            }
+            File.WriteAllLines(Path.Combine(folder, "lirik-beban.txt"), costs);
+            if (window.Controller.IsOpen) window.Controller.ForceClose();
+            app.Settings.Update(s => (s.Theme, s.LyricsGlow, s.ShowAiInBar) = (new AppSettings().Theme, true, true));
+            app.Media.ShowLyrics(SampleData.Lyrics, LyricsState.Found);
         }
 
         // Bagian yang banyak menunggu dilewati bila gambarnya tidak diminta.
@@ -301,6 +353,21 @@ public static class Diagnostics
             settings.ResetButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             settings.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check("urungkan pemulihan pengaturan", app.Settings.Current.Accent == AppSettings.AccentChoices[1] && !settings.UndoButton.IsVisible);
+
+            var shared = app.Settings.Current.Clone();
+            (shared.Accent, shared.DockSize) = (AppSettings.AccentChoices[3], 61);
+            string dockBefore = string.Join('|', app.Settings.Current.DockItems.Select(i => i.Target));
+            await settings.UseCodeAsync("Nih setelanku: " + LayoutCode.Write(shared) + " coba ya");
+            settings.Select("Umum");
+            await Task.Delay(250);
+            settings.Scroll.ScrollToEnd();
+            await Task.Delay(250);
+            if (Wanted("kode-setelan")) Save(settings, "kode-setelan");
+            var used = (app.Settings.Current.Accent, app.Settings.Current.DockSize, settings.UndoButton.Visibility);
+            settings.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check("setelan dari kode dipakai dan bisa diurungkan", used == (shared.Accent, 61, Visibility.Visible) && app.Settings.Current.DockSize != 61 && dockBefore == string.Join('|', app.Settings.Current.DockItems.Select(i => i.Target)), $"{used}");
+            await settings.UseCodeAsync("halo");
+            Check("pesan tanpa kode tidak mengubah apa pun", app.Settings.Current.DockSize != 61 && settings.Status.Text == T("Tidak ada kode setelan di clipboard. Salin pesannya dulu, lalu coba lagi."));
 
             settings.Width = settings.MinWidth;
             settings.Height = 560;
@@ -586,6 +653,7 @@ internal static class SampleData
 {
     public static void Fill(AppServices app)
     {
+        app.Stats.Set(new HardwareState(68, 3.9, [new("NVIDIA GeForce RTX 4050 Laptop GPU", true, 42, 61, null, 2.1), new("AMD Radeon 780M Graphics", false, 7, 58, null, 0.4)]) { Fans = [4200, 4500] });
         Ai(app.Ai);
         app.Chat.Set([ChatProvider.Claude, ChatProvider.OpenRouter], [new("claude-fable-5-2", "Claude Fable 5.2"), new("claude-opus-5-6", "Claude Opus 5.6"), new("claude-sonnet-5-6", "Claude Sonnet 5.6"), new("claude-haiku-5-5", "Claude Haiku 5.5")]);
         app.System.Set(new(0.64f, false, new("a", "Speaker", false)), 70, new(true, "Rumah 5G", true, 4), new(true, false), false);
@@ -613,6 +681,9 @@ internal static class SampleData
     }
 
     public static Core.Media.Lyrics? Lyrics => Core.Media.Lyrics.FromLrc("[01:10.00]Baris lirik sebelumnya\n[01:20.00]Ini baris yang sedang dinyanyikan\n[02:50.00]Lalu ini baris berikutnya");
+
+    /// <summary>Lagu karangan sendiri dengan baris pendek, panjang, jeda musik, dan huruf Arab.</summary>
+    public static Core.Media.Lyrics? Song => Core.Media.Lyrics.FromLrc("[01:14.00]Lampu kota menyala satu per satu\n[01:20.00]Dan kereta terakhir masih menunggu di peron\n[01:26.00]Kita pulang\n[01:31.00]Lewat jalan kecil di belakang pasar yang selalu wangi roti sampai pagi\n[01:38.00]\n[01:46.00]مدينة صغيرة تنام على صوت المطر\n[01:52.00]Selamat malam");
 
     private static void Daily(AppServices app)
     {
@@ -779,7 +850,7 @@ internal static class SampleData
             ai.Apply(new(name, id) { Project = id, Tool = tool, TaskId = task });
     }
 
-    private static byte[] Cover()
+    internal static byte[] Cover()
     {
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())

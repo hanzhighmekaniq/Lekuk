@@ -28,7 +28,7 @@
             <TextBlock x:Name="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" Typography.NumeralAlignment="Tabular" />
             <Grid x:Name="LyricBox" Height="22" VerticalAlignment="Center" ClipToBounds="True" Visibility="Collapsed">
                 <Canvas>
-                    <TextBlock x:Name="Lyric" Canvas.Top="3" />
+                    <ui:SungText x:Name="Lyric" Canvas.Top="2" MaxLines="1" />
                 </Canvas>
             </Grid>
             <TextBlock x:Name="Extra" VerticalAlignment="Center" Margin="12,0,0,0" Opacity="0.75" Typography.NumeralAlignment="Tabular" />

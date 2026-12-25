@@ -108,13 +108,13 @@ public sealed class DockActions(AppServices app, DockHost host)
     }
 
     /// <summary>Isi Dock untuk sebuah pintasan. Pintasannya disalin ke folder Lekuk, karena yang asli bisa dihapus atau dilepas dari taskbar.</summary>
-    public DockItem Keep(ShortcutFile link, AppMatch match)
+    public static DockItem Keep(string dataFolder, ShortcutFile link, AppMatch match)
     {
         var item = match.Pin(link.Name, link.Path, link.Id, link.Target, link.Arguments);
         if (link.Path.Length == 0 || item.Target != link.Path) return item;
         try
         {
-            string folder = Path.Combine(app.Folder, "pintasan"), copy = Path.Combine(folder, link.Name + ".lnk");
+            string folder = Path.Combine(dataFolder, "pintasan"), copy = Path.Combine(folder, link.Name + ".lnk");
             Directory.CreateDirectory(folder);
             var bytes = File.ReadAllBytes(link.Path);
             for (int i = 2; File.Exists(copy) && !File.ReadAllBytes(copy).AsSpan().SequenceEqual(bytes); i++) copy = Path.Combine(folder, $"{link.Name} {i}.lnk");
@@ -148,7 +148,7 @@ public sealed class DockActions(AppServices app, DockHost host)
             return;
         }
         var shortcuts = await StaTask.Run(() => files.Select(f => f.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? ShortcutFiles.Read(f) : new ShortcutFile(NameOf(f), f, "", "", "")).ToArray());
-        Add([.. shortcuts.Select(p => p.Path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? Keep(p, host.Running.Match) : new DockItem(DockKind.App, p.Name, p.Path))]);
+        Add([.. shortcuts.Select(p => p.Path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? Keep(app.Folder, p, host.Running.Match) : new DockItem(DockKind.App, p.Name, p.Path))]);
     }
 
     private static string NameOf(string path) => Directory.Exists(path) ? Core.Shelf.FileShelf.DisplayName(path) : Path.GetFileNameWithoutExtension(path);

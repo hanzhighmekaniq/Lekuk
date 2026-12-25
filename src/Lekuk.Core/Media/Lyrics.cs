@@ -77,6 +77,25 @@ public sealed partial class Lyrics
         return IsSynced && next < Lines.Count ? Lines[next].Time - position : null;
     }
 
+    /// <summary>Perkiraan lama satu baris dinyanyikan. Penanda waktu hanya ada di awal baris, jadi dihitung dari kecepatan bernyanyi lagu ini sendiri.</summary>
+    public TimeSpan SungFor(int index)
+    {
+        if (!IsSynced || index < 0 || index >= Lines.Count || Lines[index].Text.Length == 0) return TimeSpan.Zero;
+        double wanted = Lines[index].Text.Length * (_pace ??= Pace()) + 0.25;
+        double room = index + 1 < Lines.Count ? (Lines[index + 1].Time - Lines[index].Time).TotalSeconds * 0.95 : wanted;
+        return TimeSpan.FromSeconds(Math.Max(0, Math.Min(wanted, room)));
+    }
+
+    private double? _pace;
+
+    // Nilai tengahnya tidak terpengaruh jeda musik yang panjang di antara dua baris.
+    private double Pace()
+    {
+        var each = Enumerable.Range(0, Math.Max(0, Lines.Count - 1)).Where(i => Lines[i].Text.Length > 0 && Lines[i + 1].Time > Lines[i].Time)
+            .Select(i => (Lines[i + 1].Time - Lines[i].Time).TotalSeconds / Lines[i].Text.Length).Order().ToArray();
+        return each.Length == 0 ? 0.1 : Math.Clamp(each[each.Length / 2], 0.04, 0.24);
+    }
+
     private static TimeSpan Max(TimeSpan t) => t < TimeSpan.Zero ? TimeSpan.Zero : t;
 
     [GeneratedRegex(@"\G\s*\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]")] private static partial Regex TimeTag();
