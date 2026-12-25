@@ -89,7 +89,7 @@ public partial class App : Application
         else if (args is [Program.Restarted, _, var section]) OpenSettings(section);
         else if (s.KeepOpen) window.Reveal();
         else if (s.Greeting) window.Greet(T("Halo"));
-        if (Program.CustomFolder is not null) return;
+        if (Program.CustomFolder is not null) { _services.Updates.TryTest(); return; }
         _services.Updates.Start();
         if (FanSetup.ShouldInvite(_services)) InviteFans();
     }

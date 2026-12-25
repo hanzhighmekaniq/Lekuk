@@ -28,7 +28,7 @@ public static class Cleanup
     }
 
     // Folder yang ditunjuk sendiri lewat LEKUK_DATA bisa berisi berkas lain, jadi hanya milik Lekuk yang dihapus di sana.
-    private static readonly string[] OwnFiles = ["pengaturan.json*", "data.db*", "hook-token.txt", "pengingat.json*", "rak.json*", "waktu.json*", "cuaca.json*", "naskah.txt", "menu-mulai.json", "galat.txt", "taskbar-asli.txt", "pembaruan.json*"];
+    private static readonly string[] OwnFiles = ["pengaturan.json*", "data.db*", "hook-token.txt", "pengingat.json*", "rak.json*", "waktu.json*", "cuaca.json*", "naskah.txt", "menu-mulai.json", "galat.txt", "taskbar-asli.txt", "pembaruan.json*", "pasang.log"];
     private static readonly string[] OwnFolders = ["pintasan", "kalender", "lirik", "wallpaper", "pembaruan"];
 
     private static void DeleteData(string folder)

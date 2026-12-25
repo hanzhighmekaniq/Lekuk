@@ -37,6 +37,17 @@ public sealed class UpdateService(AppServices app)
 
     private string Folder => Path.Combine(app.Folder, "pembaruan");
 
+    /// <summary>LEKUK_PEMBARUAN menunjuk pemasang uji, dan hanya berlaku bersama folder data uji.</summary>
+    private static string? TestSetup { get; } = Program.CustomFolder is null ? null : Environment.GetEnvironmentVariable("LEKUK_PEMBARUAN");
+
+    public async void TryTest()
+    {
+        if (TestSetup is null) return;
+        await Task.Delay(4000);
+        Found = new(new(99, 0, 0), "", 0, "");
+        await InstallAsync();
+    }
+
     public void Start()
     {
         _saved = _file.Load();
@@ -109,16 +120,17 @@ public sealed class UpdateService(AppServices app)
         app.Alerts.Show(new(T("Mengunduh HanzDeck {0}", release.Version), T("HanzDeck akan tertutup, lalu terbuka lagi sendiri."), "\uE896") { Logged = false });
         try
         {
-            string setup = await DownloadAsync(release, Folder);
+            string setup = TestSetup ?? await DownloadAsync(release, Folder);
             // Berkasnya ditahan sejak dicocokkan sampai dijalankan, jadi tidak bisa ditukar di antaranya.
             using var hold = await Task.Run(() =>
             {
                 var file = new FileStream(setup, FileMode.Open, FileAccess.Read, FileShare.Read);
-                if (release.Matches(file)) return file;
+                if (TestSetup is not null || release.Matches(file)) return file;
                 file.Dispose();
                 throw new InvalidDataException("Sidik pemasang tidak cocok.");
             });
-            using var run = Process.Start(new ProcessStartInfo(setup) { ArgumentList = { "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART" }, UseShellExecute = false });
+            // Jendela kemajuannya tampil, tanpa tombol Batal. Catatannya disimpan untuk mencari sebab bila gagal.
+            using var run = Process.Start(new ProcessStartInfo(setup) { ArgumentList = { "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/NOCANCEL", "/LOG=" + Path.Combine(app.Folder, "pasang.log") }, UseShellExecute = true, WorkingDirectory = Path.GetTempPath() });
             // Pemasangnya menutup HanzDeck. Bila ternyata berhenti lebih dulu, berarti gagal.
             if (run is not null) await run.WaitForExitAsync();
             throw new InvalidOperationException("Pemasang berhenti sebelum selesai.");

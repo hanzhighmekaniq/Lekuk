@@ -16,6 +16,8 @@ DisableProgramGroupPage=yes
 AlwaysShowDirOnReadyPage=yes
 SetupMutex=HanzDeck.Setup
 ; HanzDeck ditutup lewat --tutup di bawah; pilihan ini hanya cadangan bila berkasnya masih dipakai.
+; Pemasangan yang dibatalkan di tengah jalan meninggalkan berkas campuran, jadi hanya bisa dibatalkan sebelum mulai.
+AllowCancelDuringInstall=no
 CloseApplications=yes
 RestartApplications=no
 UninstallDisplayName=HanzDeck
@@ -80,8 +82,12 @@ ru.HapusData=Удалить также ваши данные HanzDeck (зада�
 es.HapusData=¿Eliminar también sus datos de HanzDeck (tareas, notas, configuración y claves de API)?%n%nElija No si piensa volver a instalar HanzDeck.
 
 [InstallDelete]
-; Dulu bernama Lekuk; berkas dan pintasan lamanya dibuang saat diperbarui.
-Type: files; Name: "{app}\Lekuk.*"
+; Dulu bernama Lekuk; berkas dan pintasan lamanya dibuang saat diperbarui. Lekuk.Core.dll dan Lekuk.Windows.dll masih dipakai:
+; bila dihapus di sini lalu pemasangannya gagal, versi yang lama tidak bisa dibuka lagi.
+Type: files; Name: "{app}\Lekuk.exe"
+Type: files; Name: "{app}\Lekuk.dll"
+Type: files; Name: "{app}\Lekuk.deps.json"
+Type: files; Name: "{app}\Lekuk.runtimeconfig.json"
 Type: files; Name: "{autoprograms}\Lekuk.lnk"
 
 [Files]
@@ -97,7 +103,7 @@ Filename: "{app}\HanzDeck.exe"; Flags: nowait skipifnotsilent; Check: WasRunning
 
 [Code]
 var
-  Running: Boolean;
+  Running, Finished: Boolean;
 
 function WasRunning: Boolean;
 begin
@@ -114,6 +120,20 @@ begin
   if not FileExists(Exe) then Exe := ExpandConstant('{app}\Lekuk.exe');
   Running := FileExists(Exe) and Exec(Exe, '--tutup', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 2);
   Result := '';
+end;
+
+{ Bila pemasangannya gagal, HanzDeck yang tadi ditutup dibuka lagi. }
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then Finished := True;
+end;
+
+procedure DeinitializeSetup;
+var
+  Code: Integer;
+begin
+  if Running and not Finished then
+    Exec(ExpandConstant('{app}\HanzDeck.exe'), '', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 { Yang pernah diubah di luar folder HanzDeck dikembalikan sebelum berkasnya dihapus. }
