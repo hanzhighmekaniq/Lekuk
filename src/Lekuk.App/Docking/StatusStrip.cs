@@ -103,7 +103,7 @@ public sealed class StatusStrip : StackPanel
                 }, 60, () => string.Join("\n", _app.Stats.Hardware.Gpus.Select(g => g.Name)), () => HardwareState.IsHot(_app.Stats.Hardware.Main?.Temperature));
                 break;
             case BarItem.Fan:
-                Number(item, "\uE9F5", () => { _app.Stats.WantSensors(); return _app.Stats.Hardware.FanRpm is { } rpm ? $"{rpm} RPM" : null; }, 58);
+                Number(item, "\uE9F5", () => { _app.Stats.WantSensors(); return _app.Stats.Hardware.FanRpm is { } rpm ? $"{rpm} RPM" : null; }, 58, () => string.Join("\n", _app.Stats.Hardware.Fans.Select((rpm, i) => $"{T("Kipas")} {i + 1}: {rpm} RPM")));
                 break;
             case BarItem.Network:
                 Number(item, "\uE896", () => { _app.Stats.WantDetails(); return _app.Stats.Network is { } n ? SystemStats.SpeedText(n.Down) : null; }, 56);

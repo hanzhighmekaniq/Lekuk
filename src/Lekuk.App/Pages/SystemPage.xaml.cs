@@ -74,7 +74,7 @@ public partial class SystemPage : PageView
         _battery.Show(power.Percent is not null);
         _battery.Set(power.Percent, T("Baterai"), power.PluggedIn ? T("Mengisi daya") : T("Memakai baterai"), power is { Percent: <= 20, PluggedIn: false });
 
-        string fan = hardware.FanRpm is { } rpm ? Fixed(string.Create(Culture, $"{T("Kipas")}  {rpm:N0} RPM")) : "";
+        string fan = hardware.Fans.Length > 0 ? Fixed($"{T("Kipas")}  {string.Join("  ·  ", hardware.Fans.Select(rpm => string.Create(Culture, $"{rpm:N0} RPM")))}") : "";
         if (fan.Length > 0 != Fan.Text.Length > 0) RequestResize();
         Fan.Text = fan;
         Fan.Show(fan.Length > 0);

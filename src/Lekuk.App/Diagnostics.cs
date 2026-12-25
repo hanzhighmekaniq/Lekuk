@@ -642,6 +642,7 @@ internal static class SampleData
 {
     public static void Fill(AppServices app)
     {
+        app.Stats.Set(new HardwareState(68, 3.9, [new("NVIDIA GeForce RTX 4050 Laptop GPU", true, 42, 61, null, 2.1), new("AMD Radeon 780M Graphics", false, 7, 58, null, 0.4)]) { Fans = [4200, 4500] });
         Ai(app.Ai);
         app.Chat.Set([ChatProvider.Claude, ChatProvider.OpenRouter], [new("claude-fable-5-2", "Claude Fable 5.2"), new("claude-opus-5-6", "Claude Opus 5.6"), new("claude-sonnet-5-6", "Claude Sonnet 5.6"), new("claude-haiku-5-5", "Claude Haiku 5.5")]);
         app.System.Set(new(0.64f, false, new("a", "Speaker", false)), 70, new(true, "Rumah 5G", true, 4), new(true, false), false);
@@ -784,7 +785,6 @@ internal static class SampleData
         // Turun sejak pagi, sempat diisi, lalu ada jeda saat komputer mati.
         app.Battery.Set([.. Enumerable.Range(0, 138).Where(i => i is < 40 or > 78).Select(i => new PowerPoint(now.AddMinutes((i - 138) * 10), i < 40 ? 92 - i : i < 100 ? 45 + (i - 78) * 2 : 89 - (i - 100) / 2, i is > 78 and < 100))]);
         app.Stats.Set((3.4e6, 212e3));
-        app.Stats.Set(new HardwareState(68, 3.9, [new("NVIDIA GeForce RTX 4050 Laptop GPU", true, 42, 61, 2350, 2.1), new("AMD Radeon 780M Graphics", false, 7, 58, null, 0.4)]));
         string folder = Path.Combine(app.Folder, "foto");
         Directory.CreateDirectory(folder);
         File.WriteAllBytes(Path.Combine(folder, "contoh.png"), Cover());

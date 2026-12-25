@@ -127,4 +127,7 @@ begin
   if not UninstallSilent and (MsgBox(CustomMessage('HapusData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
     Args := Args + ' --data';
   Exec(ExpandConstant('{app}\HanzDeck.exe'), Args, '', SW_HIDE, ewWaitUntilTerminated, Code);
+  { Pembaca kipas dipasang untuk seluruh komputer, jadi Windows meminta izin lagi. Bila ditolak, masih bisa dihapus dari Pengaturan Windows. }
+  if not UninstallSilent and RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\HanzDeckSensor') then
+    Exec(ExpandConstant('{app}\HanzDeckSensor.exe'), '--hapus', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;

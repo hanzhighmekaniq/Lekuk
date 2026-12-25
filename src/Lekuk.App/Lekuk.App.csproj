@@ -20,6 +20,8 @@
     <ProjectReference Include="..\Lekuk.Core\Lekuk.Core.csproj" />
     <Using Static="true" Include="Lekuk.Core.L" />
     <ProjectReference Include="..\Lekuk.Windows\Lekuk.Windows.csproj" />
+    <!-- Program terpisah yang hanya ikut disalin, bukan dirujuk. -->
+    <ProjectReference Include="..\Lekuk.Sensor\Lekuk.Sensor.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishReadyToRun" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="SharpVectors.Wpf" Version="1.8.6" />

@@ -17,6 +17,33 @@ public class HardwareTests
         Assert.Equal(discrete, GpuState.LooksDiscrete(name));
     }
 
+    [Theory]
+    [InlineData("4200 4500 74\n", 4200, 4500, 74)]
+    [InlineData("0 0 0\n", 0, 0, null)]
+    public void Fan_reading(string text, int first, int second, int? temperature)
+    {
+        var read = FanReading.Parse(text)!;
+        Assert.Equal([first, second], read.Fans);
+        Assert.Equal(temperature, read.Temperature);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("4200 4500")]
+    [InlineData("4200 -1 74")]
+    [InlineData("65535 4500 74")]
+    [InlineData("halo 4500 74")]
+    public void Fan_reading_that_makes_no_sense(string text) => Assert.Null(FanReading.Parse(text));
+
+    [Fact]
+    public void Fans_of_the_laptop_come_before_the_gpu_fan()
+    {
+        var state = new HardwareState(null, null, [new("A", true, 0, null, 1800, null)]);
+        Assert.Equal(1800, state.FanRpm);
+        Assert.Equal(4500, (state with { Fans = [4200, 4500] }).FanRpm);
+        Assert.Equal(0, (state with { Fans = [0, 0] }).FanRpm);
+    }
+
     [Fact]
     public void Temperature_takes_the_hottest_real_sensor()
     {

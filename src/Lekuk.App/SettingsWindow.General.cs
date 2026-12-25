@@ -48,6 +48,15 @@ public partial class SettingsWindow
         Action("Pakai kode dari teman", "Tempel kode", () => _ = UseCodeAsync(_app.Shelf.ReadText()));
         Note("Kirim kodenya lewat obrolan, lalu teman Anda menempelnya di sini. Wallpaper, lokasi, kalender, catatan, API key, dan berkas pribadi tidak ikut.");
 
+        if (SensorService.IsOffered)
+        {
+            Header("Putaran kipas");
+            var fans = new SettingsSwitch { IsChecked = SensorService.IsInstalled, MinWidth = 0, IsEnabled = _app.Folder == AppServices.DefaultFolder };
+            fans.WhenToggled(on => _ = SetFansAsync(fans, on));
+            Row("Baca putaran kipas (RPM)", fans, fans);
+            Note("Lenovo hanya membuka putaran kipas untuk administrator, jadi HanzDeck memasang pembaca kecil terpisah. Pembaca ini hanya membaca, dan Windows meminta izin sekali saja.");
+        }
+
         Header("Pindahkan tata letak");
         Action("Simpan tata letak ini ke berkas", "Ekspor", Export);
         Action("Pakai tata letak dari berkas", "Impor", Import);
@@ -56,6 +65,21 @@ public partial class SettingsWindow
         Header("Pengenalan");
         Action("Pilihan awal, langkah demi langkah", "Ulangi", () => _app.ShowIntro());
         Action("Tur singkat di notch", "Mulai", () => { Close(); _app.ShowTour(); });
+    }
+
+    private async Task SetFansAsync(SettingsSwitch fans, bool on)
+    {
+        fans.IsEnabled = false;
+        var result = await SensorService.SetAsync(on);
+        Say(T(result switch
+        {
+            SensorSetup.Done when on => "Putaran kipas sudah terbaca. Tambahkan Kipas di Bar atas untuk melihatnya di sana.",
+            SensorSetup.Done => "Pembaca putaran kipas sudah dihapus.",
+            SensorSetup.Refused => "Izin administrator tidak diberikan.",
+            SensorSetup.NoFans => "Laptop ini tidak menyediakan putaran kipasnya.",
+            _ => "Pembaca putaran kipas tidak bisa diubah. Coba lagi.",
+        }));
+        Build();
     }
 
     private static string StartCommand => $"\"{Environment.ProcessPath}\" {Program.StartedByWindows}";

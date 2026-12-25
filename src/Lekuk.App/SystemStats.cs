@@ -59,7 +59,12 @@ public sealed class SystemStats
         bool onBattery = !Power.PluggedIn;
         try
         {
-            var state = await Task.Run(() => _sensors.Read(onBattery));
+            var state = await Task.Run(() =>
+            {
+                var read = _sensors.Read(onBattery);
+                // Suhu dari firmware laptop diukur di prosesornya, lebih tepat daripada sensor papan induk.
+                return SensorService.IsInstalled && SensorService.Read() is { } fans ? read with { Fans = fans.Fans, Temperature = fans.Temperature ?? read.Temperature } : read;
+            });
             // Beban GPU baru diketahui pada bacaan kedua.
             if (!_sampled) Hardware = state;
             _readAt = DateTime.Now;
