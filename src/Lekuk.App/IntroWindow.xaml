@@ -1,7 +1,7 @@
 <Window x:Class="Lekuk.App.IntroWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Lekuk" Width="880" Height="664" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen">
+        Title="HanzDeck" Width="880" Height="664" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <!-- Pilihan berbentuk ubin; garis tepi aksen menandai yang dipakai. -->
         <Style x:Key="Tile" TargetType="RadioButton">

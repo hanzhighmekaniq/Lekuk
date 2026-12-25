@@ -13,9 +13,6 @@ public sealed class TaskService(SettingsService settings, AlertService alerts, S
     /// <summary>Yang harus diperhatikan hari ini: terlambat dan berjadwal hari ini.</summary>
     public int LeftToday => Book.Open.Count(t => t.Group(DateTime.Now) is TaskGroup.Overdue or TaskGroup.Today);
 
-    /// <summary>Bagian tugas hari ini yang sudah selesai, 0 sampai 1.</summary>
-    public double Progress => Book.DoneToday + LeftToday is var all && all > 0 ? Book.DoneToday / (double)all : 0;
-
     public void Change(Action<TaskBook, DateTime> change)
     {
         change(Book, DateTime.Now);

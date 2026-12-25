@@ -22,25 +22,31 @@ public sealed class LrcLib(HttpClient http, string cacheFolder)
     public async Task<LyricsResult?> FindAsync(MediaInfo media, CancellationToken cancel)
     {
         string file = Path.Combine(cacheFolder, Hash(media) + ".json");
-        if (ReadCache(file) is { } saved) return ToResult(saved);
+        if (ReadCache(file) is { } saved && ToResult(saved) is { } cached &&
+            (cached.Instrumental || cached.Lyrics is not null)) return cached;
 
         Item? plain = null;
         foreach (var q in LyricsQuery.From(media))
         {
             var exact = await GetAsync<Item>($"get?{Args(q)}&duration={q.Seconds}", cancel);
-            if (exact is { Synced.Length: > 0 } or { Instrumental: true }) return Keep(exact);
-            plain ??= exact;
+            if (exact is not null)
+            {
+                var result = ToResult(exact);
+                if (result.Instrumental || result.Lyrics is { IsSynced: true }) return Keep(exact);
+                if (result.Lyrics is not null) plain ??= exact;
+            }
 
             var found = await GetAsync<Item[]>($"search?{Args(q)}", cancel) ?? [];
             var near = found.Where(i => q.Seconds == 0 || Math.Abs(i.Duration - q.Seconds) <= CloseEnoughSeconds)
                 .OrderBy(i => Math.Abs(i.Duration - q.Seconds)).ToArray();
-            if (near.FirstOrDefault(i => i.Synced is { Length: > 0 }) is { } synced) return Keep(synced);
-            plain ??= near.FirstOrDefault(i => i.Plain is { Length: > 0 });
+            if (near.FirstOrDefault(i => Lyrics.FromLrc(i.Synced) is not null) is { } synced) return Keep(synced);
+            plain ??= near.FirstOrDefault(i => !string.IsNullOrWhiteSpace(i.Plain));
         }
         return plain is null ? null : Keep(plain);
 
         LyricsResult Keep(Item item)
         {
+            cancel.ThrowIfCancellationRequested();
             try
             {
                 Directory.CreateDirectory(cacheFolder);

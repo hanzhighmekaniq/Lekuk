@@ -23,7 +23,7 @@
                 <Border.Background><ImageBrush x:Name="PictureBrush" Stretch="UniformToFill" /></Border.Background>
             </Border>
             <TextBlock x:Name="Glyph" Style="{StaticResource Icon}" FontSize="13" Margin="0,1,7,0" />
-            <Path x:Name="Logo" Data="M0,0 H30 V3 H27 C25,3 24,4 24,6 V9 C24,13.5 21,16 17,16 H13 C9,16 6,13.5 6,9 V6 C6,4 5,3 3,3 H0 Z" Stretch="Uniform" Width="15" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
+            <Path x:Name="Logo" Data="{x:Static ui:Logo.Shape}" Stretch="Uniform" Width="15" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
             <ui:IdleEyes x:Name="Eyes" VerticalAlignment="Center" Visibility="Collapsed" />
             <TextBlock x:Name="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" Typography.NumeralAlignment="Tabular" />
             <Grid x:Name="LyricBox" Height="22" VerticalAlignment="Center" ClipToBounds="True" Visibility="Collapsed">

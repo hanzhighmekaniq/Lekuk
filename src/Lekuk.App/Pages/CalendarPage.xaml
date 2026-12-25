@@ -32,6 +32,7 @@
             </DockPanel>
             <DockPanel Grid.Column="2">
                 <TextBlock x:Name="DayName" DockPanel.Dock="Top" Style="{StaticResource Strong}" Margin="8,0,0,6" />
+                <WrapPanel x:Name="Legend" DockPanel.Dock="Top" Margin="8,1,0,9" />
                 <ui:EntryBox x:Name="Entry" DockPanel.Dock="Bottom" Margin="0,8,0,0" Hint="{ui:T 'Tambah tugas di tanggal ini'}" Label="{ui:T 'Tambah tugas di tanggal ini'}" />
                 <Grid>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="Agenda" /></ScrollViewer>

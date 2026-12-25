@@ -34,7 +34,7 @@ public sealed class ShadeWindow : Window
         _app = app;
         (Title, WindowStyle, AllowsTransparency, Background, ResizeMode) = (title, WindowStyle.None, true, Brushes.Transparent, ResizeMode.NoResize);
         (ShowInTaskbar, ShowActivated, UseLayoutRounding, WindowStartupLocation, Topmost) = (false, false, true, WindowStartupLocation.Manual, true);
-        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Lekuk;component/Ui/Implicit.xaml", UriKind.Relative) });
+        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
         Resources["KeyboardMode"] = true;
         SetResourceReference(FontFamilyProperty, "TextFont");
         SetResourceReference(ForegroundProperty, "Fg");
@@ -81,6 +81,13 @@ public sealed class ShadeWindow : Window
     /// <summary>Digambar di luar layar tanpa mengambil fokus, untuk pemeriksa tampilan.</summary>
     internal bool Passive { get; init; }
     public PageView Page => _page;
+    internal string Device => _monitor.Device;
+    private double? _anchor;
+    public void Anchor(double x)
+    {
+        _anchor = x;
+        if (IsVisible) Fit();
+    }
     internal double Offset => _slide.Y;
     public bool IsOpen { get; private set; }
 
@@ -150,18 +157,27 @@ public sealed class ShadeWindow : Window
         Fit();
     }
 
-    /// <summary>Ukuran jendela mengikuti isinya, dan panelnya tetap di pojok kanan.</summary>
+    /// <summary>Panel mengikuti ikon pemicu dan tetap di dalam layar.</summary>
     private void Fit()
     {
         double dpi = Passive ? VisualTreeHelper.GetDpi(this).DpiScaleX : DisplayInfo.ScaleOf(_monitor);
         var size = _page.PageSize;
         (_page.Width, _page.Height) = (size.Width, size.Height - NavRow);
-        _scroll.MaxHeight = Math.Max(120, _monitor.Height / dpi - _top - 120);
-        _card.Width = size.Width + 2;
+        double available = Math.Max(1, _monitor.Width / dpi - 2 * Edge - 2);
+        double scale = Math.Min(_app.Settings.Current.CompactNotch ? 0.94 : 1, available / size.Width);
+        if (_page.LayoutTransform is not ScaleTransform old || old.ScaleX != scale)
+            _page.LayoutTransform = new ScaleTransform(scale, scale);
+        _scroll.MaxHeight = Math.Max(120, _monitor.Height / dpi - _top - 90);
+        _card.Width = Math.Ceiling(size.Width * scale) + 2;
         _card.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        (Width, Height) = (size.Width + 2 + 2 * Edge, _card.DesiredSize.Height);
+        (Width, Height) = (_card.Width + 2 * Edge, _card.DesiredSize.Height);
         _hidden = -_card.DesiredSize.Height;
-        if (!Passive) OverlayWindow.Move(_hwnd, _monitor.Left + _monitor.Width - (int)Math.Round(Width * dpi), _monitor.Top + (int)Math.Round(_top * dpi));
+        if (!Passive)
+        {
+            double screen = _monitor.Width / dpi;
+            double left = Math.Clamp((_anchor ?? screen) - Width / 2, 0, Math.Max(0, screen - Width));
+            OverlayWindow.Move(_hwnd, _monitor.Left + (int)Math.Round(left * dpi), _monitor.Top + (int)Math.Round(_top * dpi));
+        }
     }
 
     private void MoveTo(double y)

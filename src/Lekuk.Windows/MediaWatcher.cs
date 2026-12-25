@@ -15,7 +15,8 @@ public sealed class MediaWatcher : IDisposable
     private Manager? _manager;
     private Session? _session;
     private int _pending;
-    private bool _disposed, _sessionsChanged = true;
+    private volatile bool _disposed, _sessionsChanged = true;
+    private System.Threading.Timer? _rescan;
 
     /// <summary>Dipanggil dari thread latar. Media null berarti tidak ada pemutar.</summary>
     public event Action<MediaInfo?, byte[]?>? Changed;
@@ -25,6 +26,10 @@ public sealed class MediaWatcher : IDisposable
         try
         {
             _manager = await Manager.RequestAsync();
+            if (_disposed) return;
+            // Sebagian pemutar baru mengisi metadata setelah peristiwa awal, atau
+            // mulai bermain tanpa mengubah sesi aktif Windows.
+            _rescan = new System.Threading.Timer(_ => Queue(), null, Timeout.Infinite, Timeout.Infinite);
             _manager.SessionsChanged += (_, _) => { _sessionsChanged = true; Queue(); };
             _manager.CurrentSessionChanged += (_, _) => { _sessionsChanged = true; Queue(); };
             Queue();
@@ -54,9 +59,9 @@ public sealed class MediaWatcher : IDisposable
         _ = Task.Run(async () =>
         {
             await Task.Delay(60);
-            Interlocked.Exchange(ref _pending, 0);
             await _reading.WaitAsync();
-            try { await ReadAsync(); }
+            Interlocked.Exchange(ref _pending, 0);
+            try { if (!_disposed) await ReadAsync(); }
             finally { _reading.Release(); }
         });
     }
@@ -67,6 +72,7 @@ public sealed class MediaWatcher : IDisposable
         {
             Follow(Pick());
             if (_session is not { } session) { Changed?.Invoke(null, null); return; }
+            _rescan?.Change(3500, Timeout.Infinite);
 
             var now = DateTimeOffset.Now;
             var playback = session.GetPlaybackInfo();
@@ -83,12 +89,22 @@ public sealed class MediaWatcher : IDisposable
                 CanPrevious = playback.Controls.IsPreviousEnabled,
                 Duration = timeline.EndTime - timeline.StartTime,
                 Position = timeline.Position - timeline.StartTime,
-                PositionAt = MediaInfo.TrustedUpdate(timeline.LastUpdatedTime, now),
+                PositionAt = MediaInfo.PlaybackUpdate(timeline.LastUpdatedTime, now,
+                    timeline.Position - timeline.StartTime, timeline.EndTime - timeline.StartTime),
                 Rate = playback.PlaybackRate is double rate and > 0 ? rate : 1,
             };
-            Changed?.Invoke(info, await CoverAsync(properties.Thumbnail));
+            byte[]? cover = await CoverAsync(properties.Thumbnail);
+            if (_disposed) return;
+            _rescan?.Change(info.IsPlaying && info.Duration > TimeSpan.Zero && info.Artist.Length > 0 ? Timeout.Infinite : 3500, Timeout.Infinite);
+            Changed?.Invoke(info, cover);
         }
-        catch (Exception ex) when (IsGone(ex)) { Changed?.Invoke(null, null); }
+        catch (Exception ex) when (IsGone(ex))
+        {
+            if (_disposed) return;
+            _sessionsChanged = true;
+            _rescan?.Change(3500, Timeout.Infinite);
+            Changed?.Invoke(null, null);
+        }
     }
 
     private Session? Pick()
@@ -110,7 +126,7 @@ public sealed class MediaWatcher : IDisposable
         lock (_gate)
         {
             // Satu aplikasi bisa mengganti sesinya, jadi nama yang sama belum tentu objek yang sama.
-            if (!_sessionsChanged && _session is not null && _session.SourceAppUserModelId == next?.SourceAppUserModelId) return;
+            if (!_sessionsChanged && ReferenceEquals(_session, next)) return;
             _sessionsChanged = false;
             if (_session is { } old)
             {
@@ -153,6 +169,7 @@ public sealed class MediaWatcher : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        Interlocked.Exchange(ref _rescan, null)?.Dispose();
         Follow(null);
     }
 }

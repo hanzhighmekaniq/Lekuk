@@ -1,4 +1,4 @@
-﻿Lekuk uses the components below. Each one stays under its own licence, printed in full further down.
+﻿HanzDeck uses the components below. Each one stays under its own licence, printed in full further down.
 
 * Anthropic C# SDK 13.25.0
     Apache-2.0. Copyright 2023 Anthropic, PBC.

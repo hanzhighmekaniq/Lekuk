@@ -29,7 +29,7 @@ public partial class App : Application
         base.OnStartup(e);
 
         // --measure <folder>: ukur FPS dan CPU. --fps <folder>: FPS saja. --snapshot <folder>: gambar tiap tampilan.
-        if (e.Args is ["--measure" or "--fps" or "--snapshot", var folder])
+        if (e.Args is ["--measure" or "--measure-ui" or "--fps" or "--snapshot", var folder])
         {
             _ = Diagnostics.RunAsync(folder, e.Args[0]);
             return;
@@ -53,6 +53,7 @@ public partial class App : Application
         _quitWait = ThreadPool.RegisterWaitForSingleObject(_quitSignal, (_, _) => Dispatcher.BeginInvoke(Quit), null, Timeout.Infinite, true);
         _showWait = ThreadPool.RegisterWaitForSingleObject(_showSignal, (_, _) => Dispatcher.BeginInvoke(Reveal), null, Timeout.Infinite, false);
         string data = Program.CustomFolder ?? AppServices.DefaultFolder;
+        if (Program.CustomFolder is null) SettingsWindow.KeepStartsWithWindows();
         new ErrorLog(data).Watch(this, () => { if (!_stopping) Restart(null); });
         _services = CreateServices(data, e.Args is [Program.InLanguage, var code] ? code : null);
         // Pemasangan baru: bahasa dan tampilan dipilih dulu, baru notch-nya muncul.

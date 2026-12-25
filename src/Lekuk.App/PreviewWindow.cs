@@ -94,7 +94,7 @@ public sealed class PreviewWindow : Window
         (_app, IsPassive) = (app, passive);
         (Title, WindowStyle, ResizeMode, ShowInTaskbar, Topmost, ShowActivated, UseLayoutRounding) = (T("Pratinjau"), WindowStyle.None, ResizeMode.NoResize, false, true, !passive, true);
         (WindowStartupLocation, Left, Top) = (WindowStartupLocation.Manual, -32000, -32000);
-        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Lekuk;component/Ui/Implicit.xaml", UriKind.Relative) });
+        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
         SetResourceReference(BackgroundProperty, "Panel");
         SetResourceReference(ForegroundProperty, "Fg");
         SetResourceReference(FontFamilyProperty, "TextFont");

@@ -92,7 +92,7 @@ public partial class MoneyPage : PageView
 
     private void Save()
     {
-        var dialog = new SaveFileDialog { FileName = T("Keuangan Lekuk") + ".csv", Filter = "CSV|*.csv" };
+        var dialog = new SaveFileDialog { FileName = T("Keuangan HanzDeck") + ".csv", Filter = "CSV|*.csv" };
         if (dialog.ShowDialog() != true) return;
         try { File.WriteAllText(dialog.FileName, App.Money.Book.Csv(), new UTF8Encoding(true)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Direction.Ask(null, T("Berkas tidak bisa disimpan.") + "\n" + ex.Message); }

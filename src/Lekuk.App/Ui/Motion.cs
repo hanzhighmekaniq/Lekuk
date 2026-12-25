@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 
 namespace Lekuk.App.Ui;
@@ -12,6 +13,32 @@ public static class Motion
 
     /// <summary>Animasi dimatikan di Pengaturan Windows bila ini salah.</summary>
     public static bool IsOn => SystemParameters.ClientAreaAnimation;
+
+    // Satu pantulan kecil saat dilepas. Jam animasi WPF berhenti setelah kembali ke sasaran.
+    public static readonly IEasingFunction Spring = new SpringEase();
+
+    private sealed class SpringEase : IEasingFunction
+    {
+        public double Ease(double t)
+        {
+            if (t >= 1) return 1;
+            return 1 - Math.Exp(-7 * t) * (Math.Cos(10 * t) + 0.7 * Math.Sin(10 * t));
+        }
+    }
+
+    public static void Press(ScaleTransform scale, double x, double y)
+    {
+        if (!IsOn) return;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        scale.Play(ScaleTransform.ScaleXProperty, x, 105, ease);
+        scale.Play(ScaleTransform.ScaleYProperty, y, 105, ease);
+    }
+
+    public static void Release(ScaleTransform scale)
+    {
+        scale.Play(ScaleTransform.ScaleXProperty, 1, 315, Spring);
+        scale.Play(ScaleTransform.ScaleYProperty, 1, 315, Spring);
+    }
 
     /// <summary>Lama gerakan menurut pengaturan.</summary>
     public static TimeSpan Time(double milliseconds) =>

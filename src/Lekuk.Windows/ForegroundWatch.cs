@@ -23,6 +23,13 @@ public sealed class ForegroundWatch : IDisposable
         return new string(name, 0, GetClassName(hwnd, name, name.Length));
     }
 
+    /// <summary>
+    /// Pengguna masih di desktop: yang aktif desktopnya sendiri, atau panel Lekuk yang selalu di atas seperti Pusat Kontrol.
+    /// Panel seperti itu terbuka di depan desktop tanpa menurunkannya.
+    /// </summary>
+    public static bool IsOnDesktop(nint front) => ClassOf(front) is "Progman" or "WorkerW"
+        || front != 0 && AppWindows.IsTopmost(front) && GetWindowThreadProcessId(front, out uint process) != 0 && process == Environment.ProcessId;
+
     /// <summary>Desktop sedang berada di depan jendela ini, misalnya setelah Win+D.</summary>
     public static bool IsBehindDesktop(nint window)
     {
@@ -40,6 +47,7 @@ public sealed class ForegroundWatch : IDisposable
     private delegate void WinEventProc(nint hook, uint ev, nint hwnd, int obj, int child, uint thread, uint time);
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] private static extern nint SetWinEventHook(uint min, uint max, nint module, WinEventProc proc, uint process, uint thread, uint flags);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint process);
     [DllImport("user32.dll")] private static extern bool UnhookWinEvent(nint hook);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint hwnd, [Out] char[] name, int max);
     [DllImport("user32.dll")] private static extern nint GetTopWindow(nint hwnd);

@@ -22,15 +22,15 @@ public partial class SettingsWindow
         var stage = new Border { Width = width * 0.75, Height = height * 0.75, CornerRadius = new CornerRadius(12), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 10), Background = picture }.Drawn();
         var missing = new TextBlock { Text = "", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.72, TextWrapping = TextWrapping.Wrap, MaxWidth = 300, TextAlignment = TextAlignment.Center };
         var frame = new Grid { Width = stage.Width, HorizontalAlignment = HorizontalAlignment.Left };
-        frame.Children.Add(new Border { CornerRadius = new CornerRadius(12), Margin = stage.Margin, Background = (Brush)FindResource("SubtleFillColorSecondaryBrush") });
+        frame.Children.Add(new Border { CornerRadius = new CornerRadius(12), Margin = stage.Margin, Background = (Brush)FindResource("FieldFill") });
         frame.Children.Add(missing);
         frame.Children.Add(stage);
         AutomationProperties.SetName(stage, T("Pratinjau wallpaper"));
-        Rows.Children.Add(frame);
+        Rows.Children.Add(new Viewbox { Child = frame, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) });
 
-        var apply = new Button { Content = T("Pasang di desktop"), Style = (Style)FindResource("AccentButtonStyle") };
+        var apply = new Button { Content = T("Pasang di desktop"), Style = (Style)FindResource("PrimaryAction") };
         var restore = new Button { Content = T("Pulihkan wallpaper asli"), Margin = new Thickness(8, 0, 0, 0) };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) };
         actions.Children.Add(apply);
         actions.Children.Add(restore);
         Rows.Children.Add(actions);
@@ -47,7 +47,8 @@ public partial class SettingsWindow
         {
             apply.IsEnabled = restore.IsEnabled = false;
             bool ok = await _app.Wallpaper.RestoreAsync();
-            apply.IsEnabled = restore.IsEnabled = true;
+            apply.IsEnabled = picture.ImageSource is not null;
+            restore.IsEnabled = _app.Wallpaper.CanRestore;
             Say(!ok ? T("Wallpaper asli tidak bisa dipasang kembali.") : _app.Wallpaper.WasManaged ? T("Gambar aslinya kembali. Slideshow atau Spotlight perlu dinyalakan lagi di Pengaturan Windows.") : T("Wallpaper asli sudah kembali."));
         };
 
@@ -55,7 +56,7 @@ public partial class SettingsWindow
         Choice("Jenis", [("Gradasi", WallpaperKind.Gradient), ("Abstrak", WallpaperKind.Abstract), ("Foto", WallpaperKind.Photo), ("Pola dari gambar", WallpaperKind.Pattern)], s.WallpaperKind, (x, v) => x.WallpaperKind = v);
         palette = PaletteRow();
         source = ImageRow();
-        var fit = new ComboBox { Width = 210, ItemsSource = new[] { T("Penuhi layar"), T("Utuh, sisanya buram") }, SelectedIndex = s.WallpaperWhole ? 1 : 0 };
+        var fit = new ComboBox { Width = 222, ItemsSource = new[] { T("Penuhi layar"), T("Utuh, sisanya buram") }, SelectedIndex = s.WallpaperWhole ? 1 : 0 };
         fit.SelectionChanged += (_, _) => _settings.Update(x => x.WallpaperWhole = fit.SelectedIndex == 1);
         whole = Row("Penempatan foto", fit, fit);
         tile = Range("Ukuran pola", 80, 800, 40, " px", s.WallpaperTile, (x, v) => x.WallpaperTile = v, 60);
@@ -91,7 +92,7 @@ public partial class SettingsWindow
 
     private FrameworkElement PaletteRow()
     {
-        var panel = new WrapPanel { Width = 366 };
+        var panel = new WrapPanel { MaxWidth = 366 };
         for (int i = -1; i < WallpaperPalette.All.Length; i++)
         {
             int index = i;
@@ -154,7 +155,7 @@ public partial class SettingsWindow
             var dialog = new OpenFolderDialog { Title = T("Folder foto") };
             if (dialog.ShowDialog(this) == true) Set(dialog.FolderName);
         };
-        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        var panel = new WrapPanel();
         panel.Children.Add(name);
         panel.Children.Add(file);
         panel.Children.Add(folder);

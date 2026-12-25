@@ -158,11 +158,15 @@ public sealed class DockTile : Button
     /// <param name="bottom">Garis alas ikon.</param>
     public void Move(double left, double bottom, double scale, bool settled)
     {
-        _zoom.ScaleX = _zoom.ScaleY = scale * Presence * (IsTarget ? 1.12 : 1);
-        (_shift.X, _shift.Y) = (left, bottom - _size);
-        Opacity = Math.Clamp(Presence * 1.4 - 0.2, 0, 1);
+        double zoom = scale * Presence * (IsTarget ? 1.12 : 1);
+        if (_zoom.ScaleX != zoom) _zoom.ScaleX = _zoom.ScaleY = zoom;
+        if (_shift.X != left) _shift.X = left;
+        if (_shift.Y != bottom - _size) _shift.Y = bottom - _size;
+        double opacity = Math.Clamp(Presence * 1.4 - 0.2, 0, 1);
+        if (Opacity != opacity) Opacity = opacity;
         // Selagi bergerak cukup penskalaan cepat; setelah diam barulah yang paling halus.
-        RenderOptions.SetBitmapScalingMode(_image, settled ? BitmapScalingMode.HighQuality : BitmapScalingMode.Linear);
+        var mode = settled ? BitmapScalingMode.HighQuality : BitmapScalingMode.Linear;
+        if (RenderOptions.GetBitmapScalingMode(_image) != mode) RenderOptions.SetBitmapScalingMode(_image, mode);
     }
 
     public void Mark(bool active, bool flashing)
@@ -180,10 +184,10 @@ public sealed class DockTile : Button
 /// <summary>Logo tombol Menu Mulai, dipakai di Dock dan bar atas.</summary>
 public static class StartMark
 {
-    // Bentuk notch, empat jendela, dan sembilan titik.
+    // Logo HanzDeck, empat jendela, dan sembilan titik.
     private static readonly Dictionary<StartLogo, Geometry> Shapes = new()
     {
-        [StartLogo.Lekuk] = Geometry.Parse("M0,0 H30 V3 H27 C25,3 24,4 24,6 V9 C24,13.5 21,16 17,16 H13 C9,16 6,13.5 6,9 V6 C6,4 5,3 3,3 H0 Z"),
+        [StartLogo.Lekuk] = Logo.Shape,
         [StartLogo.Windows] = Geometry.Parse("M0,0 H9.4 V9.4 H0 Z M10.6,0 H20 V9.4 H10.6 Z M0,10.6 H9.4 V20 H0 Z M10.6,10.6 H20 V20 H10.6 Z"),
         [StartLogo.Grid] = Dots(),
     };
@@ -218,7 +222,7 @@ public static class StartMark
         if (settings.StartLogo == StartLogo.Image) return Create(settings, size);
         var grid = new Grid();
         grid.Children.Add(DockTile.Squircle(size, 0x18, 0x18, 0x1C));
-        grid.Children.Add(Create(settings, Math.Round(size * (settings.StartLogo == StartLogo.Lekuk ? 0.54 : 0.42)), Theme.Accent));
+        grid.Children.Add(Create(settings, Math.Round(size * (settings.StartLogo == StartLogo.Lekuk ? 0.48 : 0.42)), Theme.Accent));
         return grid;
     }
 }

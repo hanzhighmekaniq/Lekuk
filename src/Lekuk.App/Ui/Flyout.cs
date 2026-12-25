@@ -57,6 +57,9 @@ public sealed class Flyout
     /// <summary>Di atas atau di bawah bagian jendela ini, di tengahnya.</summary>
     public void OpenBeside(Rect area, bool above)
     {
+        var slide = new System.Windows.Media.TranslateTransform();
+        Card.RenderTransform = slide;
+        _popup.Opened += (_, _) => slide.Play(System.Windows.Media.TranslateTransform.YProperty, 0, 210, Motion.Spring, from: above ? 9 : -9);
         _popup.Placement = PlacementMode.Custom;
         _popup.PlacementRectangle = area;
         _popup.CustomPopupPlacementCallback = (size, target, _) =>

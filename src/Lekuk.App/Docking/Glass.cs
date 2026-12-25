@@ -49,7 +49,7 @@ public sealed class Glass : IDisposable
             var all = Sample is null ? DesktopWallpaper.Read() : [];
             var wallpaper = all.FirstOrDefault(m => m.Left == monitor.Left && m.Top == monitor.Top) ?? all.FirstOrDefault();
             if (Sample is { } sample) pixels = Images.Fill(sample, Width, height);
-            else if (wallpaper is { Path.Length: > 0 } && File.Exists(wallpaper.Path) && Images.Decode(File.ReadAllBytes(wallpaper.Path), Width * 2) is { } image) pixels = Images.Fill(image, Width, height);
+            else if (wallpaper is { Path.Length: > 0 } && File.Exists(wallpaper.Path) && Images.DecodeFile(wallpaper.Path, Width * 2) is { } image) pixels = Images.Fill(image, Width, height);
             else
             {
                 var (r, g, b) = DesktopWallpaper.Background;

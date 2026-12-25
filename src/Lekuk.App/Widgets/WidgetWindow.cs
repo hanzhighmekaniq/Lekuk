@@ -28,7 +28,8 @@ public sealed class WidgetWindow : Window
         Content = _card = new WidgetCard(app) { Edit = BeginEdit };
         MouseLeftButtonDown += OnPress;
         MouseRightButtonUp += (_, e) => { e.Handled = true; WidgetMenu.Open(_app, this, _widget); };
-        Deactivated += (_, _) => EndEdit();
+        // Mengetik atau membuka menu membawa widget ke paling depan; sesudahnya kembali ke belakang notch dan panel.
+        Deactivated += (_, _) => { EndEdit(); ApplyLevel(); };
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && _editing) { e.Handled = true; EndEdit(); } };
         Rebuild();
     }
@@ -70,6 +71,7 @@ public sealed class WidgetWindow : Window
         _card.Show(_widget);
     }
 
+    public WidgetKind Kind => _widget.Kind;
     public void Refresh() { if (IsVisible) _card.View?.Refresh(); }
 
     public void UpdateVisibility()
@@ -106,9 +108,9 @@ public sealed class WidgetWindow : Window
     private void ApplyLevel()
     {
         if (_hwnd == 0) return;
-        bool top = OnTop || _raised;
-        OverlayWindow.SetTopmost(_hwnd, top);
-        if (!top && !_editing) OverlayWindow.SendToBottom(_hwnd);
+        if (OnTop || _raised) { if (!_editing) OverlayWindow.SetLowestTopmost(_hwnd); return; }
+        OverlayWindow.SetTopmost(_hwnd, false);
+        if (!_editing) OverlayWindow.SendToBottom(_hwnd);
     }
 
     private nint OnMessage(nint hwnd, int message, nint w, nint l, ref bool handled)
@@ -185,7 +187,7 @@ public sealed class WidgetCard : Border
         _app = app;
         CornerRadius = new CornerRadius(22);
         this.Reads();
-        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Lekuk;component/Ui/Implicit.xaml", UriKind.Relative) });
+        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
         SetResourceReference(TextBlock.ForegroundProperty, "Fg");
         SetResourceReference(TextBlock.FontFamilyProperty, "TextFont");
     }

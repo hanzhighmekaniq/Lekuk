@@ -15,7 +15,14 @@ public partial class AlertView : UserControl
     {
         InitializeComponent();
         Dismiss.Click += (_, _) => _done?.Invoke();
-        Whole.Click += (_, e) => { e.Handled = true; _clicked?.Invoke(); _done?.Invoke(); };
+        Whole.Click += (_, e) => { e.Handled = true; InvokeCard(); };
+    }
+
+    internal void InvokeCard()
+    {
+        var run = _clicked;
+        _done?.Invoke();
+        run?.Invoke();
     }
 
     public Size PageSize { get; private set; }
@@ -26,7 +33,7 @@ public partial class AlertView : UserControl
         Visibility = Visibility.Visible; // yang tersembunyi selalu berukuran nol
         bool line = style == AlertStyle.Line && alert.Actions.Count == 0;
         (_clicked, AppIcon.Source) = (alert.Clicked, null);
-        Whole.Show(alert.Clicked is not null);
+        Whole.Show(alert.Clicked is not null || alert.Actions.Count == 0);
         AutomationProperties.SetName(Whole, alert.Title);
         Icon.Text = alert.IconTarget is null ? alert.Icon : "";
         if (alert.IconTarget is { } target) Make.LoadIcon(AppIcon, target, 56);

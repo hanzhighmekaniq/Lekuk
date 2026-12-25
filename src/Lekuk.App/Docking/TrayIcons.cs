@@ -10,11 +10,12 @@ public static class TrayIcons
     /// <param name="icon">Letak ikon yang diklik di layar, dalam piksel.</param>
     public static async void Open(AppServices app, TaskbarHider taskbar, ScreenRect icon, bool above)
     {
-        if (await Task.Run(() => taskbar.Reach(() => TryOpen(icon, above)))) return;
+        bool animate = Ui.Motion.IsOn && !above;
+        if (await Task.Run(() => taskbar.Reach(() => TryOpen(icon, above, animate)))) return;
         app.Alerts.Show(new(T("Ikon tersembunyi tidak bisa dibuka"), T("Windows tidak menampilkan panelnya. Tampilkan taskbar sebentar dari Pengaturan Dock."), "\uE7BA") { Logged = false });
     }
 
-    private static bool TryOpen(ScreenRect icon, bool above)
+    private static bool TryOpen(ScreenRect icon, bool above, bool animate)
     {
         bool open = TrayPanel.IsOpen;
         // Taskbar yang baru dimunculkan perlu waktu untuk mengisi dirinya.
@@ -23,7 +24,7 @@ public static class TrayIcons
             if (!Press()) continue;
             if (open) return true; // klik kedua menutupnya
             if (!TrayPanel.WaitOpen(900)) return false;
-            TrayPanel.MoveBeside(icon, above);
+            TrayPanel.MoveBeside(icon, above, animate);
             return true;
         }
         return false;

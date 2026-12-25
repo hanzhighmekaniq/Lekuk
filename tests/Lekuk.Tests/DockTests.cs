@@ -132,6 +132,27 @@ public class DockTests
     }
 
     [Fact]
+    public void Aplikasi_yang_memperbarui_diri_tetap_satu_ikon()
+    {
+        const string telegram = @"C:\Users\U\AppData\Roaming\Telegram Desktop\Telegram.exe", discord = @"C:\Users\U\AppData\Local\Discord\";
+        var match = new AppMatch([new("Telegram", @"shell:AppsFolder\Telegram.TelegramDesktop", telegram), new("Discord", @"shell:AppsFolder\com.squirrel.Discord.Discord", discord + "Discord.exe")]);
+        var pinned = new DockItem(DockKind.App, "Telegram", @"shell:AppsFolder\Telegram.TelegramDesktop");
+        foreach (string path in new[] { telegram, telegram + ".old", telegram + ".OLD", telegram + "~" }) Assert.True(match.Is(pinned, match.Find("", path)));
+
+        var running = match.Find("", discord + @"app-1.0.9275\Discord.exe");
+        Assert.Equal("Discord", running.Name);
+        Assert.True(match.Is(new(DockKind.App, "Discord", @"shell:AppsFolder\com.squirrel.Discord.Discord"), running));
+        Assert.True(match.Is(new(DockKind.App, "Discord", discord + @"app-1.0.9001\Discord.exe"), running)); // disematkan dari versi sebelumnya
+        Assert.False(match.Is(pinned, running));
+
+        // Tanpa pintasan di Menu Mulai, nama dan alamatnya tetap yang bisa dibuka lagi.
+        var unlisted = match.Find("", @"D:\Alat\alat.exe.old");
+        Assert.Equal(("Alat", @"D:\Alat\alat.exe", @"D:\Alat\alat.exe"), (unlisted.Name, unlisted.Target, unlisted.Path));
+        Assert.True(match.Is(new(DockKind.App, "Lain", @"D:\Lain\app-1.0\lain.exe"), match.Find("", @"D:\Lain\app-1.1\lain.exe")));
+        Assert.Equal("Seru.exemplar", match.Find("", @"D:\seru.exemplar.exe").Name);
+    }
+
+    [Fact]
     public void Profil_peramban_dibaca_dari_berkasnya()
     {
         var found = BrowserProfiles.Read("""{"profile":{"info_cache":{"Profile 2":{"name":"Kerja"},"Default":{"name":"Budi"},"Profile 3":{}}}}""");

@@ -3,7 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using System.Windows.Media.Effects;
 using Lekuk.App.Ui;
 using Lekuk.Core;
@@ -20,27 +20,45 @@ public sealed class StageWindow : Window
     private readonly AppServices _app;
     private readonly DockHost _dock;
     private readonly StageHost _host;
-    private readonly StackPanel _cards = new() { VerticalAlignment = VerticalAlignment.Center };
-    private readonly Border _edge = new() { Width = 2, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) }, _area;
+    private readonly StackPanel _cards = new();
+    private readonly ScrollViewer _scroll = new() { CanContentScroll = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+    private readonly DispatcherTimer _leave = new() { Interval = TimeSpan.FromMilliseconds(180) };
+    private sealed record CardView(Button Button, Border Face, TextBlock Caption, KnownApp App);
+    private readonly Dictionary<nint, CardView> _views = [];
+    private nint[] _handles = [];
+    private HashSet<nint> _visible = [];
+    private readonly Border _edge = new() { Width = 3, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) }, _area;
     private readonly TranslateTransform _slide = new();
     private MonitorBounds _monitor;
     private nint _hwnd;
     private double _dpi = 1;
     private bool _hidden, _full, _inside;
-    private string _shown = "";
+    private (bool Right, int Count, string Icons)? _layout;
+    private nint _active;
 
     public StageWindow(AppServices app, DockHost dock, StageHost host, MonitorBounds monitor)
     {
         (_app, _dock, _host, _monitor) = (app, dock, host, monitor);
         (Title, WindowStyle, AllowsTransparency, Background, ResizeMode) = ("Stage Manager", WindowStyle.None, true, Brushes.Transparent, ResizeMode.NoResize);
         (ShowInTaskbar, ShowActivated, UseLayoutRounding, WindowStartupLocation, Topmost) = (false, false, true, WindowStartupLocation.Manual, true);
-        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Lekuk;component/Ui/Implicit.xaml", UriKind.Relative) });
+        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
         SetResourceReference(FontFamilyProperty, "TextFont");
         // Celah antar kartu ikut menangkap mouse supaya jajarannya tidak menutup saat mouse melintas.
-        _area = new Border { Child = _cards, RenderTransform = _slide, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0, 24, 0, 24), Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) };
-        Content = new Grid { Children = { _area, _edge } };
-        MouseEnter += (_, _) => { _inside = true; if (_hidden) { _host.Renew(Device); Slide(false); } };
-        MouseLeave += (_, _) => { _inside = false; CheckSpace(); };
+        _scroll.Content = _cards;
+        var glide = new SideScroll(_scroll, vertical: true, step: CardHeight + Gap);
+        _scroll.ScrollChanged += (_, _) => RenewVisible();
+        _area = new Border { Child = _scroll, Width = Wide, RenderTransform = _slide, VerticalAlignment = VerticalAlignment.Center, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) };
+        var surface = new Grid { Children = { _area, _edge } };
+        Content = surface;
+        surface.MouseWheel += (_, e) =>
+        {
+            if (e.Handled) return;
+            glide.Wheel(-e.Delta);
+            e.Handled = true;
+        };
+        MouseEnter += (_, _) => { _leave.Stop(); surface.Background = _edge.Background; _inside = true; Slide(false); RenewVisible(); };
+        MouseLeave += (_, _) => _leave.Start();
+        _leave.Tick += (_, _) => { _leave.Stop(); if (!IsMouseOver) { surface.Background = null; _inside = false; _visible.Clear(); CheckSpace(); } };
     }
 
     public string Device => _monitor.Device;
@@ -53,8 +71,9 @@ public sealed class StageWindow : Window
         OverlayWindow.MakeOverlay(_hwnd);
         Guard.Keep(this);
         Refresh();
-        Show();
+        if (_handles.Length > 0) Show();
         Locate();
+        CheckSpace();
     }
 
     public void MoveTo(MonitorBounds monitor)
@@ -68,13 +87,84 @@ public sealed class StageWindow : Window
     {
         if (_hwnd == 0) return;
         var apps = _host.For(Device);
-        string look = OnRight + "|" + string.Join('|', apps.Select(a => $"{a.App.Target},{string.Join(',', a.Windows.Take(2).Select(w => $"{w.Handle}:{_host.Picture(w.Handle)?.GetHashCode()}"))},{a.Windows.Length}"));
-        if (look == _shown) return;
-        _shown = look;
-        _cards.Children.Clear();
-        foreach (var app in apps) _cards.Children.Add(Card(app));
-        this.Show(_hwnd != 0 && !_full && apps.Count > 0);
-        Locate();
+        var settings = _app.Settings.Current;
+        var layout = (Right: OnRight, Count: settings.StageCount, Icons: settings.DockIconFolder);
+        bool relocate = _layout != layout;
+        if (_layout is { } old && (old.Right != layout.Right || old.Icons != layout.Icons))
+        {
+            _cards.Children.Clear();
+            _views.Clear();
+        }
+        _layout = layout;
+
+        // Pergantian fokus dan judul tidak perlu membuat ulang ikon, efek, atau tombol.
+        bool moved = apps.Count != _handles.Length;
+        if (moved) _handles = new nint[apps.Count];
+        nint active = _dock.Running.Active;
+        for (int i = 0; i < apps.Count; i++)
+        {
+            var app = apps[i];
+            var window = app.Windows[0];
+            nint handle = window.Handle;
+            if (!_views.TryGetValue(handle, out var view) || view.App != app.App)
+            {
+                if (view is not null) _cards.Children.Remove(view.Button);
+                _views[handle] = view = Card(app);
+                _cards.Children.Insert(i, view.Button);
+                moved = true;
+            }
+            else
+            {
+                if (_cards.Children[i] != view.Button)
+                {
+                    _cards.Children.Remove(view.Button);
+                    _cards.Children.Insert(i, view.Button);
+                    moved = true;
+                }
+                if (view.Caption.Text != window.Title)
+                {
+                    view.Caption.Text = window.Title;
+                    view.Button.ToolTip = window.Title;
+                    AutomationProperties.SetName(view.Button, window.Title);
+                }
+                if ((handle == _active) != (handle == active))
+                {
+                    view.Face.BorderThickness = new Thickness(handle == active ? 2 : 1);
+                    view.Face.SetResourceReference(Border.BorderBrushProperty, handle == active ? "Accent" : "Track");
+                }
+            }
+            _handles[i] = handle;
+        }
+        _active = active;
+        if (_views.Count != apps.Count) RemoveMissing(_handles.ToHashSet());
+        if (IsVisible != (!_full && apps.Count > 0)) this.Show(!_full && apps.Count > 0);
+        if (relocate) Locate();
+        if (moved || relocate) RenewVisible();
+    }
+
+    private void RemoveMissing(HashSet<nint> remaining)
+    {
+        foreach (var handle in _views.Keys.Where(h => !remaining.Contains(h)).ToArray())
+        {
+            _cards.Children.Remove(_views[handle].Button);
+            _views.Remove(handle);
+            _visible.Remove(handle);
+        }
+    }
+
+    private void RenewVisible()
+    {
+        if (Fixed is not null || !_inside || _scroll.ViewportHeight <= 0) return;
+        int first = Math.Max(0, (int)(_scroll.VerticalOffset / (CardHeight + Gap)) - 1);
+        int last = (int)Math.Ceiling((_scroll.VerticalOffset + _scroll.ViewportHeight) / (CardHeight + Gap)) + 1;
+        var view = _handles.Skip(first).Take(last - first).ToHashSet();
+        foreach (var handle in view.Except(_visible)) _ = _dock.Pictures.Take(handle);
+        _visible = view;
+    }
+
+    internal void UpdatePicture(nint handle)
+    {
+        if (_views.TryGetValue(handle, out var view)) Paint(view.Face, handle, view.App.Name);
     }
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
@@ -89,73 +179,93 @@ public sealed class StageWindow : Window
         _dpi = Fixed is not null ? VisualTreeHelper.GetDpi(this).DpiScaleX : DisplayInfo.ScaleOf(_monitor);
         var work = DisplayInfo.WorkAreas().FirstOrDefault(a => a.Device == Device);
         if (work.Scale == 0) work = new(Device, _monitor.Left, _monitor.Top, _monitor.Width, _monitor.Height, _dpi, false);
-        double tall = _app.Settings.Current.StageCount * (CardHeight + Gap) + 70;
-        (Width, Height) = (Wide, Math.Min(tall, work.Height / _dpi));
+        (Width, Height) = (Wide, work.Height / _dpi);
+        _area.MaxHeight = Math.Min(Height, _app.Settings.Current.StageCount * (CardHeight + Gap));
+        _edge.Margin = new Thickness(0, 5, 0, 5);
         _area.HorizontalAlignment = _edge.HorizontalAlignment = OnRight ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         if (Fixed is { } at) { OverlayWindow.Move(_hwnd, at.X, at.Y); return; }
         int x = OnRight ? work.Left + work.Width - (int)Math.Round(Wide * _dpi) : work.Left;
         OverlayWindow.Move(_hwnd, x, work.Top + (int)Math.Max(0, (work.Height - Height * _dpi) / 2));
     }
 
-    private FrameworkElement Card(RunningApp app)
+    private CardView Card(RunningApp app)
     {
         var stack = new Grid { Width = CardWidth, Height = CardHeight };
-        // Jendela kedua mengintip di belakang, tanda ada lebih dari satu.
-        if (app.Windows.Length > 1) stack.Children.Add(Face(app.Windows[1], new Thickness(OnRight ? -9 : 9, -9, OnRight ? 9 : -9, 9), 0.75));
-        stack.Children.Add(Face(app.Windows[0], default, 1));
-        var icon = new Image { Width = 34, Height = 34, HorizontalAlignment = OnRight ? HorizontalAlignment.Right : HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(-6, 0, -6, -12) };
+        var window = app.Windows[0];
+        var face = new Border { CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(1), Effect = new DropShadowEffect { BlurRadius = 16, ShadowDepth = 4, Direction = 270, Opacity = 0.38, RenderingBias = RenderingBias.Performance } };
+        face.SetResourceReference(Border.BorderBrushProperty, "Track");
+        RenderOptions.SetBitmapScalingMode(face, BitmapScalingMode.HighQuality);
+        Paint(face, window.Handle, app.App.Name);
+        if (_dock.Running.Active == window.Handle)
+        {
+            face.BorderThickness = new Thickness(2);
+            face.SetResourceReference(Border.BorderBrushProperty, "Accent");
+        }
+        stack.Children.Add(face);
+        var caption = Make.Text(window.Title, null, 11);
+        caption.Foreground = Brushes.White;
+        caption.TextTrimming = TextTrimming.CharacterEllipsis;
+        stack.Children.Add(new Border { Child = caption, Margin = new Thickness(2), Padding = new Thickness(32, 4, 6, 4),
+            CornerRadius = new CornerRadius(0, 0, 7, 7), VerticalAlignment = VerticalAlignment.Bottom,
+            Background = new SolidColorBrush(Color.FromArgb(200, 12, 14, 21)) });
+        var icon = new Image { Width = 34, Height = 34, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(-6, 0, -6, -12) };
         RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
         Load();
         stack.Children.Add(icon);
 
-        var (skew, zoom) = (new SkewTransform(0, OnRight ? -5 : 5), new ScaleTransform(0.94, 0.94));
+        var zoom = new ScaleTransform(0.97, 0.97);
         stack.RenderTransformOrigin = new Point(0.5, 0.5);
-        stack.RenderTransform = new TransformGroup { Children = { skew, zoom } };
-        var button = new Button { Content = stack, Focusable = false, Margin = new Thickness(OnRight ? 18 : Side, Gap / 2, OnRight ? Side : 18, Gap / 2), ToolTip = app.Windows.Length == 1 ? app.Windows[0].Title : $"{app.App.Name}, {T("{0} jendela", app.Windows.Length)}" };
+        stack.RenderTransform = zoom;
+        var button = new Button { Content = stack, Focusable = false, Margin = new Thickness(OnRight ? 18 : Side, Gap / 2, OnRight ? Side : 18, Gap / 2), ToolTip = window.Title };
         button.Template = new ControlTemplate(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
-        AutomationProperties.SetName(button, app.App.Name);
-        button.MouseEnter += (_, _) => Lean(0, 1.04);
-        button.MouseLeave += (_, _) => Lean(OnRight ? -5 : 5, 0.94);
-        button.Click += (_, _) => { AppWindows.Activate((app.Windows.FirstOrDefault(w => !AppWindows.IsMinimized(w.Handle)) ?? app.Windows[0]).Handle); _inside = false; };
+        AutomationProperties.SetName(button, window.Title);
+        button.MouseEnter += (_, _) => Lean(1.03);
+        button.MouseLeave += (_, _) => Lean(0.97);
+        button.Click += (_, _) =>
+        {
+            AppWindows.Activate(window.Handle);
+            _inside = false;
+            ((Grid)Content).Background = null;
+            _visible.Clear();
+            CheckSpace();
+        };
         button.MouseRightButtonUp += (_, e) =>
         {
             e.Handled = true;
             var menu = new Flyout(this, 260);
             menu.Title(app.App.Name);
-            foreach (var w in app.Windows.Take(8)) menu.Item("\uE737", w.Title, () => AppWindows.Activate(w.Handle));
+            menu.Item("\uE737", caption.Text, () => AppWindows.Activate(window.Handle));
             menu.Line();
-            menu.Item("\uE8BB", T("Tutup semua jendela"), () => _app.CloseWindows(app.Windows));
+            menu.Item("\uE8BB", T("Tutup jendela"), () => _app.CloseWindows(app.Windows));
             menu.Item("\uE713", T("Pengaturan Stage Manager"), () => _app.OpenSettings("Stage Manager"));
             menu.OpenAtMouse();
         };
-        return button;
+        return new(button, face, caption, app.App);
 
-        void Lean(double angle, double scale)
+        void Lean(double scale)
         {
-            var ease = new CubicEase();
-            skew.Play(SkewTransform.AngleYProperty, angle, 170, ease);
-            zoom.Play(ScaleTransform.ScaleXProperty, scale, 170, ease);
-            zoom.Play(ScaleTransform.ScaleYProperty, scale, 170, ease);
+            zoom.Play(ScaleTransform.ScaleXProperty, scale, 240, Motion.Spring);
+            zoom.Play(ScaleTransform.ScaleYProperty, scale, 240, Motion.Spring);
         }
 
         async void Load() => icon.Source = await DockIcons.GetAsync(app.App.Target, app.App.Name, "", _app.Settings.Current.DockIconFolder, 68) ?? (app.App.Path.Length > 0 ? await IconLoader.GetAsync(app.App.Path, 68, true) : null);
     }
 
-    private Border Face(AppWindow window, Thickness margin, double opacity)
+    private void Paint(Border face, nint handle, string name)
     {
-        var face = new Border { CornerRadius = new CornerRadius(9), Margin = margin, Opacity = opacity, BorderThickness = new Thickness(1), Effect = new DropShadowEffect { BlurRadius = 16, ShadowDepth = 4, Direction = 270, Opacity = 0.38, RenderingBias = RenderingBias.Performance } };
-        face.SetResourceReference(Border.BorderBrushProperty, "Track");
-        if (_host.Picture(window.Handle) is { } picture) face.Background = new ImageBrush(picture) { Stretch = Stretch.UniformToFill, AlignmentY = AlignmentY.Top };
+        if (_host.Picture(handle) is { } picture)
+        {
+            face.Child = null;
+            face.Background = new ImageBrush(picture) { Stretch = Stretch.UniformToFill, AlignmentY = AlignmentY.Top };
+        }
         else
         {
             // Belum pernah terlihat sejak Lekuk berjalan, misalnya jendela yang sudah diperkecil sejak awal.
             face.SetResourceReference(Border.BackgroundProperty, "Panel");
-            var title = Make.Text(window.Title, "Dim", 12);
+            var title = Make.Text(name, "Dim", 12);
             (title.TextWrapping, title.TextTrimming, title.Margin, title.TextAlignment, title.HorizontalAlignment) = (TextWrapping.Wrap, TextTrimming.CharacterEllipsis, new Thickness(12, 10, 12, 26), TextAlignment.Center, HorizontalAlignment.Center);
             face.Child = title;
         }
-        RenderOptions.SetBitmapScalingMode(face, BitmapScalingMode.HighQuality);
-        return face;
     }
 
     /// <summary>Jajarannya menyingkir bila ada jendela di tempatnya, dan kembali saat mouse menyentuh tepi layar.</summary>
@@ -179,12 +289,14 @@ public sealed class StageWindow : Window
     {
         if (_hidden == hide) return;
         _hidden = hide;
+        _area.IsHitTestVisible = !hide;
         double away = OnRight ? Wide : -Wide;
-        _slide.Play(TranslateTransform.XProperty, hide ? away : 0, 220, new CubicEase());
+        _slide.Play(TranslateTransform.XProperty, hide ? away : 0, 220, new System.Windows.Media.Animation.CubicEase());
     }
 
     protected override void OnClosed(EventArgs e)
     {
+        _leave.Stop();
         _hwnd = 0;
         base.OnClosed(e);
     }

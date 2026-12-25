@@ -3,6 +3,8 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Lekuk.App.Ui;
@@ -30,12 +32,12 @@ public static class Diagnostics
             Directory.CreateDirectory(folder);
             var app = App.CreateServices(folder);
             app.Settings.Update(s => s.LyricsOnline = false); // data contoh tidak boleh memicu jaringan
-            var window = new NotchWindow(app) { IsOffscreen = mode == "--snapshot" };
+            var window = new NotchWindow(app) { IsOffscreen = mode is "--snapshot" or "--measure-ui" };
             window.Show();
             app.StartClock();
             await Task.Delay(1200);
             if (mode == "--snapshot") await SnapshotAsync(app, window, folder);
-            else await PerformanceAsync(app, window, folder, mode == "--measure");
+            else await PerformanceAsync(app, window, folder, mode is "--measure" or "--measure-ui");
         }
         catch (Exception ex)
         {
@@ -133,6 +135,23 @@ public static class Diagnostics
         await Task.Delay(420);
         Save(window, "hal-99-semua");
         window.SelectPage(NotchPage.Home);
+        if (Wanted("klik-notifikasi"))
+        {
+            int invoked = 0;
+            app.Alerts.Show(new("Contoh", "Periksa seluruh bidang klik", "\uE91C") { Sound = AlertSound.None, Clicked = () => invoked++ });
+            await Task.Delay(620);
+            var alert = window.AlertCard;
+            double w = alert.ActualWidth, h = alert.ActualHeight;
+            foreach (var at in new Point[] { new(7, h / 2), new(40, h / 2), new(w / 2, 4), new(92, h / 2), new(105, h - 6) })
+            {
+                var hit = alert.InputHitTest(at) as DependencyObject;
+                while (hit is not null and not Button) hit = VisualTreeHelper.GetParent(hit);
+                if (hit != alert.Whole) throw new InvalidOperationException($"Kartu tidak bisa diklik di {at}.");
+            }
+            Save(window, "klik-notifikasi");
+            alert.Whole.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (invoked != 1) throw new InvalidOperationException("Aksi klik kartu harus dijalankan sekali.");
+        }
         if (only.Length == 0 || only.Any(o => "pesan-tutup-tangkap".Contains(o.Split('-')[0])))
         {
         app.Alerts.Show(new(T("Sesi fokus selesai"), T("Jeda {0} menit.", 5), "\uE916") { Actions = [new(T("Mulai"), () => { }), new(T("Nanti"), () => { })] });
@@ -213,6 +232,24 @@ public static class Diagnostics
         // Di luar layar supaya tidak menutupi pekerjaan pengguna.
         var settings = new SettingsWindow(app) { ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, Left = -9000, Top = 0 };
         settings.Show();
+        if (Wanted("judul-pengaturan"))
+        {
+            // RenderTargetBitmap hanya memotret isi WPF. Sertakan bingkai yang digambar Windows.
+            var original = app.Settings.Current.Theme;
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(settings).Handle;
+            foreach (var theme in new[] { NotchTheme.Dark, NotchTheme.Light, NotchTheme.Windows, NotchTheme.Custom })
+            {
+                app.Settings.Update(s => s.Theme = theme);
+                await Task.Delay(300);
+                if (await Task.Run(() => Windows.WindowPicture.Read(hwnd, 2000)) is not { } shot) continue;
+                var frame = Images.FromPixels(shot.Data, shot.Width, shot.Height);
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(new CroppedBitmap(frame, new Int32Rect(0, 0, shot.Width, Math.Min(shot.Height, 142)))));
+                using var file = File.Create(Path.Combine(folder, $"judul-pengaturan-{theme}.png"));
+                encoder.Save(file);
+            }
+            app.Settings.Update(s => s.Theme = original);
+        }
         for (int i = 0; i < settings.SectionCount; i++)
         {
             if (!Wanted($"atur-{i:00}-{SettingsWindow.SectionTitles[i]}")) continue;
@@ -238,6 +275,89 @@ public static class Diagnostics
             await Task.Delay(250);
             string after = string.Join(' ', Labels().Where(l => l is "Satu" or "Dua" or "Tiga"));
             Check("daftar di pengaturan mengikuti perubahan dari luar", (before, after) == ("Satu Dua Tiga", "Tiga Satu"), $"{before} -> {after}");
+
+            settings.Select("Kalender");
+            settings.UpdateLayout();
+            var calendar = Descendants(settings.RowsPanel).OfType<SettingsSwitch>()
+                .Single(toggle => Equals(toggle.Tag, app.Settings.Current.Calendars[0].Id));
+            bool enabled = app.Settings.Current.Calendars[0].Enabled;
+            calendar.IsChecked = !enabled;
+            bool switched = app.Settings.Current.Calendars[0].Enabled != enabled;
+            calendar.IsChecked = enabled;
+            Check("kalender dapat dimatikan dan dinyalakan kembali", switched && app.Settings.Current.Calendars[0].Enabled == enabled);
+
+            settings.Find.Text = T("FPS animasi");
+            settings.Sections.SelectedIndex = 0;
+            await Task.Delay(300);
+            Check("pencarian membuka baris yang sesuai", settings.SectionTitle.Text == T("Tampilan") && settings.Scroll.VerticalOffset > 0);
+            if (Wanted("cari-pengaturan")) Save(settings, "cari-pengaturan");
+            settings.Find.Clear();
+            settings.UpdateLayout();
+            CheckEditors();
+            var colors = Descendants(settings.RowsPanel).OfType<RadioButton>().Where(b => b.Style == settings.FindResource("AccentChoice")).ToArray();
+            colors[0].IsChecked = true;
+            colors[1].IsChecked = true;
+            Check("aksen berubah tanpa menutup jendela", app.Settings.Current.Accent == AppSettings.AccentChoices[1]);
+            settings.ResetButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            settings.UndoButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check("urungkan pemulihan pengaturan", app.Settings.Current.Accent == AppSettings.AccentChoices[1] && !settings.UndoButton.IsVisible);
+
+            settings.Width = settings.MinWidth;
+            settings.Height = 560;
+            app.Settings.Update(s => (s.Theme, s.Style) = (NotchTheme.Light, NotchStyle.Floating));
+            for (int i = 0; i < settings.SectionCount; i++)
+            {
+                settings.Select(i);
+                await Task.Delay(45);
+                settings.UpdateLayout();
+                if (SettingsWindow.SectionTitles[i] == "Tampilan") CheckEditors();
+                if (SettingsWindow.SectionTitles[i] == "Harian")
+                {
+                    var hours = Descendants(settings.RowsPanel).OfType<Slider>().ToList();
+                    var from = hours.Single(slider => slider.Maximum == 22);
+                    var until = hours.Single(slider => slider.Maximum == 24);
+                    from.Value = 22;
+                    until.Value = 8;
+                    Check("jam akhir mengikuti batas jam mulai", until.Value == 23 && app.Settings.Current.WaterTo == 23);
+                }
+                var clipped = Descendants(settings.RowsPanel).OfType<SettingsPair>().Where(p => p.IsVisible)
+                    .Where(p => p.Editor.RenderSize.Width > p.ActualWidth + 1 || p.Children[0].RenderSize.Width < 1)
+                    .Select(p => ((Border)p.Parent).Tag).ToList();
+                Check($"lebar minimum, {SettingsWindow.SectionTitles[i]}", clipped.Count == 0, string.Join(", ", clipped));
+                if (only.Length > 0 && Wanted($"sempit-{i:00}"))
+                {
+                    await Task.Delay(250);
+                    Save(settings, $"sempit-{i:00}");
+                }
+            }
+
+            void CheckEditors()
+            {
+                var items = Descendants(settings.RowsPanel).ToList();
+                var box = items.OfType<ComboBox>().First();
+                var opener = (ToggleButton)box.Template.FindName("Opener", box);
+                Check($"bidang klik pilihan, {app.Settings.Current.Theme}", opener.ActualWidth >= box.ActualWidth - 1 && opener.ActualHeight >= 30,
+                    $"{opener.ActualWidth:F0} × {opener.ActualHeight:F0}");
+                var slider = items.OfType<Slider>().First(t => t.Minimum == 40 && t.Maximum == 100);
+                slider.Value = 100;
+                settings.UpdateLayout();
+                var track = (Track)slider.Template.FindName("PART_Track", slider);
+                Check($"isian penggeser, {app.Settings.Current.Theme}", track.DecreaseRepeatButton.ActualWidth > slider.ActualWidth * 0.8);
+                var offset = items.OfType<Slider>().Single(t => t.Minimum < 0 && t.Maximum == -t.Minimum || t.Minimum == 0 && t.Maximum == 0);
+                app.Settings.Update(s => s.NotchOffset = 20);
+                Check("geser notch memperbarui nilai posisi", offset.Value == Math.Min(20, offset.Maximum));
+                app.Settings.Update(s => s.NotchOffset = 0);
+            }
+
+            static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+            {
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+                {
+                    var child = VisualTreeHelper.GetChild(root, i);
+                    yield return child;
+                    foreach (var item in Descendants(child)) yield return item;
+                }
+            }
 
             string notes = Path.Combine(folder, "catatan-galat");
             Directory.CreateDirectory(notes);
@@ -415,8 +535,10 @@ public static class Diagnostics
             process.Refresh();
             idle = Math.Round((process.TotalProcessorTime - cpu) / clock.Elapsed * 100, 2);
         }
+        var resident = process.WorkingSet64 / 1048576;
+        var desktop = window.IsOffscreen ? await Docking.DockSamples.MeasureAsync(app) : null;
         File.WriteAllText(Path.Combine(folder, "hasil.json"), JsonSerializer.Serialize(
-            new { animasi = results, cpuDiamPersenSatuCore = idle, memoriMB = process.WorkingSet64 / 1048576 },
+            new { animasi = results, cpuDiamPersenSatuCore = idle, memoriMB = resident, desktop },
             new JsonSerializerOptions { WriteIndented = true }));
     }
 

@@ -50,7 +50,7 @@ public sealed class MediaService : IDisposable
 
     public void Set(MediaInfo? info, byte[]? cover)
     {
-        bool newTrack = info?.TrackKey != Current?.TrackKey
+        bool newTrack = info?.AppId != Current?.AppId || info?.TrackKey != Current?.TrackKey
             || (info is not null && Math.Abs((info.Duration - Current!.Duration).TotalSeconds) > 2);
         if (newTrack || DateTimeOffset.Now - _seek?.At > TimeSpan.FromSeconds(10)) _seek = null;
         Current = _seek is { } seek ? info?.AfterSeek(seek.Position, seek.At) : info;
@@ -87,6 +87,8 @@ public sealed class MediaService : IDisposable
     private async Task FindLyricsAsync()
     {
         _search?.Cancel();
+        _search?.Dispose();
+        _search = null;
         if (Current is not { } media) { ShowLyrics(null, LyricsState.None); return; }
         if (!_settings.Current.LyricsOnline) { ShowLyrics(null, LyricsState.Disabled); return; }
 
@@ -97,8 +99,20 @@ public sealed class MediaService : IDisposable
             await Task.Delay(500, cancel); // durasi sering menyusul sesaat setelah judul
             media = Current ?? media;
             if (!LyricsQuery.LooksLikeSong(media)) { ShowLyrics(null, LyricsState.NotSong); return; }
-            var found = await Task.Run(() => _library.FindAsync(media, cancel), cancel);
-            if (cancel.IsCancellationRequested) return;
+            LyricsResult? found = null;
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    found = await Task.Run(() => _library.FindAsync(media, cancel), cancel);
+                    break;
+                }
+                catch (Exception ex) when (!cancel.IsCancellationRequested && attempt < 2 && Transient(ex))
+                {
+                    await Task.Delay(attempt == 0 ? 2500 : 9000, cancel);
+                }
+            }
+            cancel.ThrowIfCancellationRequested();
             if (found?.Lyrics is { } lyrics) ShowLyrics(lyrics, LyricsState.Found);
             else ShowLyrics(null, found?.Instrumental == true ? LyricsState.Instrumental : LyricsState.NotFound);
         }
@@ -109,12 +123,17 @@ public sealed class MediaService : IDisposable
         }
     }
 
+    private static bool Transient(Exception ex) => ex is IOException or OperationCanceledException
+        or HttpRequestException { StatusCode: null or System.Net.HttpStatusCode.RequestTimeout }
+        or HttpRequestException { StatusCode: >= System.Net.HttpStatusCode.InternalServerError };
+
     private static bool Same(byte[]? a, byte[]? b) =>
         ReferenceEquals(a, b) || (a is not null && b is not null && a.AsSpan().SequenceEqual(b));
 
     public void Dispose()
     {
         _search?.Cancel();
+        _search?.Dispose();
         _watcher.Dispose();
     }
 }

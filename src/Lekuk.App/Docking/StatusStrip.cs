@@ -68,21 +68,21 @@ public sealed class StatusStrip : StackPanel
                 Put(item, logo, area => LogoClicked(area));
                 break;
             case BarItem.AppName: AddApp(); break;
-            case BarItem.Search: Icon(item, () => "\uE721", _ => OpenFinder()); break;
-            case BarItem.Assistant: Icon(item, () => "\uE8F2", _ => _app.OpenPage(NotchPage.Chat)); break;
-            case BarItem.Notifications: Icon(item, () => "\uEA8F", _ => _app.OpenPage(NotchPage.Notifications)); break;
-            case BarItem.Control: Icon(item, () => "\uE9E9", _ => OpenControl()); break;
-            case BarItem.Tray: Icon(item, () => "\uE70E", area => _host.OpenTray(OnScreen(area), _above)); break;
+            case BarItem.Search: Icon(item, () => "\uE721", OpenFinder); break;
+            case BarItem.Assistant: Icon(item, () => "\uE8F2", area => OpenPanel(NotchPage.Chat, area)); break;
+            case BarItem.Notifications: Icon(item, () => "\uEA8F", area => OpenPanel(NotchPage.Notifications, area)); break;
+            case BarItem.Control: Icon(item, () => "\uE9E9", area => OpenControl(area)); break;
+            case BarItem.Tray: Icon(item, () => _above ? "\uE70E" : "\uE70D", area => _host.OpenTray(OnScreen(area), _above)); break;
             case BarItem.Wifi:
                 Icon(item, () => _app.System.FreshNetwork switch
                 {
                     { IsWifi: true, Bars: { } bars } => bars switch { <= 1 => "\uE872", 2 => "\uE873", 3 => "\uE874", _ => "\uE701" },
                     { Online: true } => "\uE839",
                     _ => "\uEB55",
-                }, _ => OpenControl(ControlModule.Wifi), () => _app.System.Network is { Online: true } n ? n.Name : T("Tidak tersambung"), "ms-settings:network");
+                }, area => OpenControl(area, ControlModule.Wifi), () => _app.System.Network is { Online: true } n ? n.Name : T("Tidak tersambung"), "ms-settings:network");
                 break;
             case BarItem.Bluetooth:
-                Icon(item, () => "\uE702", _ => OpenControl(ControlModule.Bluetooth), () => _app.System.Radios.Bluetooth == true ? T("Bluetooth aktif") : T("Bluetooth mati"), "ms-settings:bluetooth",
+                Icon(item, () => "\uE702", area => OpenControl(area, ControlModule.Bluetooth), () => _app.System.Radios.Bluetooth == true ? T("Bluetooth aktif") : T("Bluetooth mati"), "ms-settings:bluetooth",
                     faded: () => _app.System.Radios.Bluetooth != true, hidden: () => _app.System.Radios.Bluetooth is null);
                 break;
             case BarItem.Volume: AddVolume(); break;
@@ -104,7 +104,7 @@ public sealed class StatusStrip : StackPanel
         button = new Button { Content = content, Height = _height - 4, Padding = new Thickness(7, 0, 7, 0), MinWidth = 30, Focusable = false, VerticalAlignment = VerticalAlignment.Center, Tag = item };
         button.SetResourceReference(StyleProperty, "BarButton");
         bool panel = item is BarItem.Control or BarItem.Wifi or BarItem.Bluetooth or BarItem.Search;
-        button.Click += (_, e) => { e.Handled = true; if (!panel) Shade?.Close(null); click(AreaOf(button)); };
+        button.Click += (_, e) => { e.Handled = true; if (!panel && item is not (BarItem.Assistant or BarItem.Notifications or BarItem.Clock or BarItem.Weather or BarItem.Cpu or BarItem.Ram)) Shade?.Close(null); click(AreaOf(button)); };
         if (panel) button.MouseWheel += (_, e) =>
         {
             if (Shade is not { } at) return;
@@ -112,6 +112,8 @@ public sealed class StatusStrip : StackPanel
             if (e.Delta > 0) { at.Close(null); return; }
             var window = PanelOf(button)!();
             at.Close(window);
+            var area = AreaOf(button);
+            window.Anchor(area.X + area.Width / 2);
             window.Open(at.Monitor(), at.Top());
         };
         button.MouseRightButtonUp += (_, e) => { e.Handled = true; Menu(button, item, settings); };
@@ -122,11 +124,12 @@ public sealed class StatusStrip : StackPanel
     }
 
     /// <param name="list">Langsung membuka daftar ini, misalnya jaringan Wi-Fi.</param>
-    private void OpenControl(ControlModule? list = null)
+    private void OpenControl(Rect area, ControlModule? list = null)
     {
         if (Shade is not { } at) { _app.OpenPage(NotchPage.Control); return; }
         var window = at.Window();
         at.Close(window);
+        window.Anchor(area.X + area.Width / 2);
         var page = (ControlPage)window.Page;
         // Diklik dari daftar lain: isinya saja yang berganti.
         if (window.IsOpen && page.Shown != list) { page.ShowList(list); return; }
@@ -134,10 +137,20 @@ public sealed class StatusStrip : StackPanel
         window.Toggle(at.Monitor(), at.Top());
     }
 
-    private void OpenFinder()
+    private void OpenPanel(NotchPage id, Rect area)
+    {
+        if (Shade is not { } at || _owner is not BarWindow { Owns: { } bars }) { _app.OpenPage(id); return; }
+        var window = bars.Panel(id);
+        at.Close(window);
+        window.Anchor(area.X + area.Width / 2);
+        window.Toggle(at.Monitor(), at.Top());
+    }
+
+    private void OpenFinder(Rect area)
     {
         if (Shade is not { } at) { _app.OpenPage(NotchPage.Search); return; }
         var window = at.Finder();
+        window.Anchor(area.X + area.Width / 2);
         at.Close(window);
         window.Toggle(at.Monitor(), at.Top());
     }
@@ -158,7 +171,7 @@ public sealed class StatusStrip : StackPanel
         var moved = e.GetPosition(_owner) - from;
         if (!_pulling && (moved.Y < 8 || moved.Y < Math.Abs(moved.X) || window.IsOpen)) return;
         // Tombol yang tertekan kehilangan mouse, jadi tarikan tidak ikut dihitung sebagai klik.
-        if (!_pulling) { _pulling = true; at.Close(window); CaptureMouse(); }
+        if (!_pulling) { _pulling = true; at.Close(window); window.Anchor(from.X); CaptureMouse(); }
         window.Pull(at.Monitor(), at.Top(), Math.Max(0, moved.Y));
         e.Handled = true;
     }
@@ -186,7 +199,9 @@ public sealed class StatusStrip : StackPanel
     private Flyout Panel(double width)
     {
         Current?.Close();
-        return Current = new Flyout(_owner, width);
+        Current = new Flyout(_owner, width);
+        if (_owner is DockWindow dock) Current.Closed += dock.Wake;
+        return Current;
     }
 
     private void Menu(Button button, BarItem item, string settings)
@@ -194,7 +209,7 @@ public sealed class StatusStrip : StackPanel
         var menu = Panel(248);
         menu.Title(NameOf(item));
         if (settings.Length > 0) menu.Item("\uE713", T("Pengaturan Windows"), () => Shell.Open(settings));
-        if (item == BarItem.Clock) menu.Item("\uE787", T("Buka kalender"), () => _app.OpenPage(NotchPage.Calendar));
+        if (item == BarItem.Clock) menu.Item("\uE787", T("Buka kalender"), () => OpenPanel(NotchPage.Calendar, AreaOf(button)));
         if (!_above) menu.Item("\uED1A", T("Sembunyikan dari bar"), () => _app.Settings.Update(s => (s.BarLeft, s.BarRight) = ([.. s.BarLeft.Where(i => i != item)], [.. s.BarRight.Where(i => i != item)])));
         menu.Item("\uE713", _above ? T("Pengaturan Dock") : T("Pengaturan bar atas"), () => _app.OpenSettings(_above ? "Dock" : "Bar atas"));
         menu.OpenBeside(AreaOf(button), _above);
@@ -237,8 +252,32 @@ public sealed class StatusStrip : StackPanel
         var label = Label(12.5);
         (label.Margin, label.Width) = (new Thickness(5, 0, 0, 0), width);
         System.Windows.Documents.Typography.SetNumeralAlignment(label, FontNumeralAlignment.Tabular);
-        var button = Put(item, Line(glyph, label), _ => _app.OpenPage(NotchPage.System));
+        var button = Put(item, Line(glyph, label), item == BarItem.Network ? OpenNetwork : area => OpenPanel(NotchPage.System, area));
         _updates.Add(() => { string? now = text(); Make.Show(button, now is not null); Text(label, now ?? ""); });
+    }
+
+    private void OpenNetwork(Rect area)
+    {
+        var menu = Panel(272);
+        menu.Title(T("Kecepatan internet"));
+        var status = Make.Text("", "Dim", 13);
+        status.Margin = new Thickness(8, 2, 8, 6);
+        menu.Items.Add(status);
+        void Read()
+        {
+            _app.Stats.WantDetails();
+            var speed = _app.Stats.Network;
+            status.Text = _app.System.Network is { Online: true } link
+                ? link.Name + "\n\n↓  " + T("Unduh") + "   " + SystemStats.SpeedText(speed?.Down) +
+                    "\n↑  " + T("Unggah") + "   " + SystemStats.SpeedText(speed?.Up)
+                : T("Tidak tersambung");
+        }
+        Read();
+        _app.Tick += Read;
+        menu.Closed += () => _app.Tick -= Read;
+        menu.Line();
+        menu.Item("\uE713", T("Pengaturan Windows"), () => Shell.Open("ms-settings:network"));
+        menu.OpenBeside(area, _above);
     }
 
     private void AddVolume()
@@ -247,15 +286,26 @@ public sealed class StatusStrip : StackPanel
         var glyph = Make.Glyph("\uE995", 15);
         button = Put(BarItem.Volume, glyph, area =>
         {
-            var menu = Panel(272);
-            menu.Title(_app.System.Audio.Device?.Name ?? T("Volume"));
+            var menu = Panel(320);
+            menu.Title(T("Volume"));
             var slider = new Slider { Minimum = 0, Maximum = 100, Value = (_app.System.Audio.Volume ?? 0) * 100, Margin = new Thickness(8, 2, 8, 8) };
+            slider.SetResourceReference(StyleProperty, "NotchSlider");
             AutomationProperties.SetName(slider, T("Volume"));
             slider.ValueChanged += (_, e) => { _app.System.SetVolume((float)e.NewValue / 100); Refresh(); };
             menu.Items.Add(slider);
             menu.Item(_app.System.Audio.Muted ? "\uE995" : "\uE74F", _app.System.Audio.Muted ? T("Bunyikan") : T("Senyapkan"), () => _app.System.SetMuted(!_app.System.Audio.Muted));
-            menu.Item("\uE7F5", T("Pilih perangkat suara"), () => Shell.Open("ms-settings:sound"));
+            menu.Line();
+            menu.Title(T("Pilih perangkat suara"));
+            var devices = new StackPanel();
+            menu.Items.Add(new ScrollViewer { Content = devices, MaxHeight = 204, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
+            var notice = Make.Text("…", "Dim", 12);
+            notice.Margin = new Thickness(8, 4, 8, 4);
+            notice.TextWrapping = TextWrapping.Wrap;
+            menu.Items.Add(notice);
+            menu.Line();
+            menu.Item("\uE713", T("Pengaturan Windows"), () => Shell.Open("ms-settings:sound"));
             menu.OpenBeside(area, _above);
+            _ = ListOutputs(menu, devices, notice);
         }, "ms-settings:sound");
         // Roda mouse langsung mengubah volume, seperti di taskbar.
         button.MouseWheel += (_, e) => { e.Handled = true; _app.System.SetVolume(Math.Clamp((_app.System.Audio.Volume ?? 0) + (e.Delta > 0 ? 0.02f : -0.02f), 0, 1)); Refresh(); };
@@ -268,12 +318,65 @@ public sealed class StatusStrip : StackPanel
         });
     }
 
+    private async Task ListOutputs(Flyout menu, StackPanel devices, TextBlock notice)
+    {
+        var (outputs, current) = SoundList.Sample?.Invoke() ?? await Task.Run(AudioLinks.Outputs);
+        if (!menu.IsOpen && SoundList.Sample is null) return;
+        notice.Text = T("Tidak ada perangkat suara");
+        Make.Show(notice, outputs.Length == 0);
+        foreach (var device in outputs)
+        {
+            var row = menu.Item(device.IsHeadset ? "\uE7F6" : "\uE7F5", device.Name, async () =>
+            {
+                devices.IsEnabled = false;
+                if (SoundList.Sample is not null || device.Id == current || await Task.Run(() => AudioLinks.Use(device.Id)))
+                {
+                    menu.Close();
+                    Refresh();
+                    return;
+                }
+                devices.IsEnabled = true;
+                notice.Text = T("Windows menolak mengubah {0}", T("Suara"));
+                Make.Show(notice, true);
+            }, keep: true);
+            menu.Items.Remove(row);
+            devices.Children.Add(row);
+            row.ToolTip = device.Name;
+            if (device.Id != current) continue;
+            row.SetResourceReference(BackgroundProperty, "Soft");
+            menu.Hint(row, "✓");
+            AutomationProperties.SetHelpText(row, T("Aktif"));
+        }
+    }
+
+    private void OpenBattery(Rect area)
+    {
+        var power = _app.Stats.Power;
+        if (power.Percent is not { } percent) return;
+        var menu = Panel(286);
+        menu.Title(T("Baterai {0}%", percent));
+        var meter = new Border { Height = 7, Margin = new Thickness(8, 1, 8, 10), CornerRadius = new CornerRadius(4), Background = Theme.Track };
+        var fill = new Border { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(4),
+            Background = percent <= 20 && !power.PluggedIn ? Theme.Red : Theme.Accent };
+        meter.Child = fill;
+        meter.SizeChanged += (_, _) => fill.Width = meter.ActualWidth * percent / 100.0;
+        AutomationProperties.SetName(meter, T("Baterai"));
+        menu.Items.Add(meter);
+        menu.Note((power.PluggedIn ? T("Terhubung listrik") : T("Memakai baterai")) + "   ·   " +
+            (power.BatterySaver ? T("Hemat daya aktif") : T("Hemat daya mati")));
+        if (!power.PluggedIn && power.Remaining is { } remaining)
+            menu.Note(T("Perkiraan sisa waktu {0}", $"{(int)remaining.TotalHours} {T("jam")} {remaining.Minutes} {T("mnt")}"));
+        menu.Line();
+        menu.Item("\uE713", T("Daya") + "  ·  " + T("Pengaturan Windows"), () => Shell.Open("ms-settings:powersleep"));
+        menu.OpenBeside(area, _above);
+    }
+
     private void AddBattery()
     {
         var glyph = Make.Glyph("\uE83F", 17);
         var label = Label(12.5);
         label.Margin = new Thickness(5, 0, 0, 0);
-        var button = Put(BarItem.Battery, Line(glyph, label), _ => _app.OpenPage(NotchPage.System), "ms-settings:batterysaver");
+        var button = Put(BarItem.Battery, Line(glyph, label), OpenBattery, "ms-settings:batterysaver");
         _updates.Add(() =>
         {
             var power = _app.Stats.Power;
@@ -284,7 +387,7 @@ public sealed class StatusStrip : StackPanel
             if (percent <= 20 && !power.PluggedIn) glyph.Foreground = Theme.Red; else glyph.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
             Make.Show(label, _app.Settings.Current.BarBatteryPercent);
             Text(label, percent + "%");
-            string tip = power.PluggedIn ? T("Baterai {0}%, mengisi daya", percent) : T("Baterai {0}%", percent);
+            string tip = T("Baterai {0}%", percent) + (power.PluggedIn ? "  ·  " + T("Terhubung listrik") : "");
             if (!Equals(button.ToolTip, tip)) button.ToolTip = tip;
         });
     }
@@ -320,7 +423,7 @@ public sealed class StatusStrip : StackPanel
         var icon = new WeatherIcon { Width = 17, Height = 17 };
         var label = Label(12.5);
         label.Margin = new Thickness(5, 0, 0, 0);
-        var button = Put(BarItem.Weather, Line(icon, label), _ => _app.OpenPage(NotchPage.Weather));
+        var button = Put(BarItem.Weather, Line(icon, label), area => OpenPanel(NotchPage.Weather, area));
         _updates.Add(() =>
         {
             _app.Weather.Ensure();
@@ -337,7 +440,7 @@ public sealed class StatusStrip : StackPanel
         var label = Label();
         label.FontWeight = FontWeights.SemiBold;
         System.Windows.Documents.Typography.SetNumeralAlignment(label, FontNumeralAlignment.Tabular);
-        var button = Put(BarItem.Clock, label, _ => _app.OpenPage(NotchPage.Calendar), "ms-settings:dateandtime");
+        var button = Put(BarItem.Clock, label, area => OpenPanel(NotchPage.Calendar, area), "ms-settings:dateandtime");
         _updates.Add(() =>
         {
             var (now, s) = (DateTime.Now, _app.Settings.Current);

@@ -29,7 +29,7 @@ public partial class SettingsWindow
         Note("Contoh: jawab dengan santai, atau selalu beri contoh kode C#.");
 
         Header("Privasi");
-        Note("Pertanyaan dikirim langsung ke penyedia yang dipilih, tanpa server perantara. Lekuk tidak menyimpan obrolan ke disk.");
+        Note("Pertanyaan dikirim langsung ke penyedia yang dipilih, tanpa server perantara. HanzDeck tidak menyimpan obrolan ke disk.");
         Note("OpenAI dan Gemini diminta tidak menyimpan percakapan. Claude Opus 5.6 mewajibkan penyimpanan 30 hari di Anthropic; pilih model lain bila itu tidak sesuai untuk Anda.");
         Note("Bila pengaman Claude menolak pertanyaan yang sebenarnya wajar, Anthropic mencoba menjawabnya dengan model pengganti.");
     }
@@ -37,7 +37,7 @@ public partial class SettingsWindow
     private void KeyRow(ProviderInfo provider)
     {
         bool saved = _app.Chat.HasKey(provider.Id);
-        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        var panel = new WrapPanel();
         var note = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -4, 0, 8), Visibility = Visibility.Collapsed };
         if (saved)
         {
@@ -49,7 +49,7 @@ public partial class SettingsWindow
             Row(provider.Name, panel, panel);
             return;
         }
-        var box = new PasswordBox { Width = 220, MaxLength = 1000, VerticalAlignment = VerticalAlignment.Center };
+        var box = new PasswordBox { Width = 196, MaxLength = 1000, VerticalAlignment = VerticalAlignment.Center };
         var save = new Button { Content = T("Simpan"), Margin = new Thickness(8, 0, 0, 0), IsEnabled = false };
         var create = new Button { Content = T("Buat"), Margin = new Thickness(8, 0, 0, 0), ToolTip = provider.KeyPage };
         AutomationProperties.SetName(save, T("Simpan API key {0}", provider.Name));
@@ -77,7 +77,7 @@ public partial class SettingsWindow
                 // Kunci pertama yang dimasukkan sekaligus menentukan penyedianya.
                 if (!_app.Chat.IsReady) _app.Chat.Use(provider.Id);
                 Build();
-                if (problem is not null) Note(problem);
+                if (problem is not null) Say(problem);
             }
             else note.Text = problem;
         }

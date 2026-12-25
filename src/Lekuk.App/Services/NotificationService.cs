@@ -68,7 +68,7 @@ public sealed class NotificationService(SettingsService settings, AlertService a
         _items = found;
         // Yang sudah ada sebelum Lekuk berjalan tidak dimunculkan lagi.
         if (_primed && settings.Current.NotificationPopups)
-            foreach (var n in fresh.Where(n => n.App != "Lekuk" && !settings.Current.MutedApps.Contains(n.App) && DateTimeOffset.Now - n.At < TimeSpan.FromMinutes(1)).Take(3).Reverse()) Popup(n);
+            foreach (var n in fresh.Where(n => n.App is not ("HanzDeck" or "Lekuk") && !settings.Current.MutedApps.Contains(n.App) && DateTimeOffset.Now - n.At < TimeSpan.FromMinutes(1)).Take(3).Reverse()) Popup(n);
         _primed = true;
         Changed?.Invoke();
     }

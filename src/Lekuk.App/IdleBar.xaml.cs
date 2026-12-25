@@ -33,6 +33,7 @@ public partial class IdleBar : UserControl
         InitializeComponent();
         Lyric.RenderTransform = _roll;
         _nextLine.Tick += (_, _) => Sing();
+        Unloaded += (_, _) => _nextLine.Stop();
     }
 
     public bool IsGreeting => Hello.Visibility == Visibility.Visible;
@@ -109,7 +110,7 @@ public partial class IdleBar : UserControl
         {
             StatusRing.Battery => power.Percent / 100.0,
             StatusRing.Water => app.Water.Progress,
-            StatusRing.Tasks => app.Tasks.Progress,
+            StatusRing.Tasks => app.Tasks.Book.Progress,
             _ => null,
         };
         bool low = s.Ring == StatusRing.Battery && IsLow(power);
@@ -142,20 +143,23 @@ public partial class IdleBar : UserControl
     private void Sing()
     {
         _nextLine.Stop();
-        if (_app?.Media is not { Current: { IsPlaying: true } media, Lyrics: { IsSynced: true } lyrics }) return;
+        if (_app?.Media is not { Current: { IsPlaying: true } media, Lyrics: { } lyrics }) return;
         var position = _app.Media.LyricPosition;
-        int index = lyrics.IndexAt(position);
+        int index = lyrics.PreviewIndex(position, media.Duration);
         var wait = lyrics.UntilNext(position);
         if (wait is { } soon)
         {
-            _nextLine.Interval = TimeSpan.FromMilliseconds(Math.Clamp(soon.TotalMilliseconds + 5, 15, 10_000));
+            _nextLine.Interval = TimeSpan.FromMilliseconds(Math.Clamp(soon.TotalMilliseconds / Math.Max(0.1, media.Rate) + 5, 15, 10_000));
             _nextLine.Start();
         }
         // Sebelum baris pertama, judulnya memperkenalkan lagunya.
-        string text = index < 0 ? media.Title : lyrics.Lines[index].Text is { Length: > 0 } words ? words : "♪", line = $"{media.TrackKey}|{index}|{text}";
+        string text = index < 0 ? media.Title : lyrics.Lines[index].Text is { Length: > 0 } words ? words : "♪";
+        if (!lyrics.IsSynced) text = "≈ " + text;
+        string line = $"{media.AppId}|{media.TrackKey}|{index}|{text}";
         if (line == _line) return;
         _line = line;
         Lyric.Text = text;
+        Lyric.MaxWidth = double.PositiveInfinity;
         double room = LyricBox.Width, over = Need(Lyric) - room;
         Canvas.SetLeft(Lyric, Math.Max(0, -over / 2));
         Lyric.Play(OpacityProperty, 1, 180, from: 0);
@@ -193,12 +197,14 @@ public partial class IdleBar : UserControl
         var session = s.ShowAiInBar ? app.Ai.Sessions.Ordered().FirstOrDefault(x => x.NeedsAttention || x.State == AiState.Working
             || (x.State is AiState.Done or AiState.Failed && now - x.StateSince < FinishedVisible)) : null;
         bool urgent = session is { NeedsAttention: true };
+        if (!urgent && s.ShowMusicInBar && s.LyricsInBar && app.Media.Lyrics is not null && app.Media.Current is { IsPlaying: true } playing)
+            return new(playing.Title, session is null ? null : AiPage.StateColor(session.State), app.Media.Cover, app.Media.Cover is null ? "\uE8D6" : null, true);
         if (!urgent && s.ShowTimerInBar && app.Timers.RunningText(now) is { } time) return new(time, Glyph: "\uE916");
         if (!urgent && s.PrayerInBar && app.Prayer.IsReady && app.Prayer.Next(now) is { } prayer && prayer.At - now < TimeSpan.FromMinutes(15))
             return new($"{prayer.Name} {PrayerService.Left(prayer.At - now)}", Glyph: "\uE823");
         // Selama lagu diputar, status AI yang tidak mendesak cukup berupa titik di sebelahnya.
         if (!urgent && s.ShowMusicInBar && app.Media.Current is { IsPlaying: true } media)
-            return new(media.Title, session is null ? null : AiPage.StateColor(session.State), app.Media.Cover, app.Media.Cover is null ? "\uE8D6" : null, s.LyricsInBar && app.Media.Lyrics is { IsSynced: true });
+            return new(media.Title, session is null ? null : AiPage.StateColor(session.State), app.Media.Cover, app.Media.Cover is null ? "\uE8D6" : null);
         return session is null ? null : new(AiText.Short(session, now), Dot: AiPage.StateColor(session.State));
     }
 

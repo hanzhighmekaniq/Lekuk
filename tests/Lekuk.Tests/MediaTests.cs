@@ -21,6 +21,30 @@ public sealed class MediaTests : IDisposable
         Assert.Equal(["Awal lagi", "Reff", "Reff"], l.Lines.Select(x => x.Text));
     }
 
+    [Fact]
+    public void Preview_ignores_bad_stamps_and_preserves_plain_text()
+    {
+        var timed = Lyrics.FromLrc("[offset:99999999999999]\n[00:99]X\n\uFEFF[00:01.00]A")!;
+        Assert.Single(timed.Lines);
+        Assert.Equal(0, timed.PreviewIndex(Sec(1), Sec(10)));
+        var plain = Lyrics.FromPlain("\nA\n\nB\n")!;
+        Assert.False(plain.IsSynced);
+        Assert.Equal(1, plain.PreviewIndex(Sec(-1), Sec(10)));
+        Assert.Equal(3, plain.PreviewIndex(Sec(5), Sec(10)));
+        Assert.Equal(3, plain.PreviewIndex(Sec(11), Sec(10)));
+        Assert.Equal(1, plain.PreviewIndex(Sec(3), TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task Empty_results_do_not_hide_a_valid_later_match()
+    {
+        var server = new FakeHttp(path => path.StartsWith("/api/get") ? """{"syncedLyrics":"[bad]"}"""
+            : """[{"duration":200,"syncedLyrics":"[00:01] "},{"duration":201,"plainLyrics":"AB"}]""");
+        var library = new LrcLib(new HttpClient(server), _folder);
+        var result = await library.FindAsync(Song("x", "y"), default);
+        Assert.Equal("AB", Assert.Single(result!.Lyrics!.Lines).Text);
+    }
+
     [Theory]
     [InlineData(0, -1, 5.0)]
     [InlineData(5, 0, 5.0)]
@@ -49,6 +73,8 @@ public sealed class MediaTests : IDisposable
         Assert.Equal(Sec(100), m.PositionNow(t + Sec(50)));
         Assert.Equal(Sec(90), (m with { IsPlaying = false }).PositionNow(t + Sec(50)));
         Assert.Equal(t, MediaInfo.TrustedUpdate(DateTimeOffset.MinValue, t));
+        Assert.Equal(t, MediaInfo.PlaybackUpdate(t - Sec(600), t, Sec(10), Sec(200)));
+        Assert.Equal(t - Sec(5), MediaInfo.PlaybackUpdate(t - Sec(5), t, Sec(10), Sec(200)));
     }
 
     [Fact]

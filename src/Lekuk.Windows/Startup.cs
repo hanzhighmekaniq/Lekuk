@@ -18,6 +18,17 @@ public static class Startup
         return approved?.GetValue(name) is not byte[] { Length: > 0 } state || (state[0] & 1) == 0;
     }
 
+    /// <summary>Mengarahkan catatan yang masih menunjuk nama program lama; pilihan mati di Task Manager tidak disentuh.</summary>
+    public static void Move(string name, string oldProgram, string command)
+    {
+        try
+        {
+            using var run = Registry.CurrentUser.OpenSubKey(Run, true);
+            if (run?.GetValue(name) is string now && now.Contains('\\' + oldProgram, StringComparison.OrdinalIgnoreCase)) run.SetValue(name, command);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or SecurityException or IOException) { }
+    }
+
     /// <returns>Salah bila Windows menolak perubahannya.</returns>
     public static bool Set(string name, string command, bool on)
     {

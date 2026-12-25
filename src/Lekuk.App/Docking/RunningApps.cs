@@ -38,7 +38,13 @@ public sealed class RunningApps : IDisposable
     public event Action? Changed;
 
     public bool IsFlashing(RunningApp app) => app.Windows.Any(w => _flashing.Contains(w.Handle));
-    public RunningApp? Of(nint window) => _apps.FirstOrDefault(a => a.Windows.Any(w => w.Handle == window));
+    public RunningApp? Of(nint window)
+    {
+        foreach (var app in _apps)
+            foreach (var item in app.Windows)
+                if (item.Handle == window) return app;
+        return null;
+    }
 
     /// <summary>Mulai memantau; berhenti setelah semua pemakainya selesai.</summary>
     public void Use(bool on)

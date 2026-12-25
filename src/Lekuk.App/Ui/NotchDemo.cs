@@ -29,7 +29,7 @@ public sealed class NotchDemo : Grid
         _app = app;
         _app.Stats.Sample();
         (Height, VerticalAlignment) = (270, VerticalAlignment.Top);
-        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Lekuk;component/Ui/Implicit.xaml", UriKind.Relative) });
+        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
         SetResourceReference(TextElement.ForegroundProperty, "Fg");
         SetResourceReference(TextElement.FontFamilyProperty, "TextFont");
         _page = new HomePage(app) { Margin = new Thickness(0, 36, 0, 0) }.Reads();

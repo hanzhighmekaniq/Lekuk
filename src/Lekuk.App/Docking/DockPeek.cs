@@ -75,7 +75,8 @@ public sealed class DockPeek : IDisposable
         _panel.Play(UIElement.OpacityProperty, 1, 130);
         _slide.Play(TranslateTransform.YProperty, 0, 170, new CubicEase());
         dock.HideName();
-        foreach (var window in tile.Running!.Windows) _ = _host.Pictures.Take(window.Handle);
+        foreach (var (handle, card) in _cards)
+            if (card.Picture is not null) _ = _host.Pictures.Take(handle);
         LoadIcon(tile);
     }
 
@@ -86,7 +87,7 @@ public sealed class DockPeek : IDisposable
             Title = T("Dock"), WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false,
             UseLayoutRounding = true, WindowStartupLocation = WindowStartupLocation.Manual, Topmost = true, Content = _panel, Left = -20000, Top = 0,
         };
-        _view.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Lekuk;component/Ui/Implicit.xaml", UriKind.Relative) });
+        _view.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
         _view.SetResourceReference(Control.FontFamilyProperty, "TextFont");
         _hwnd = new WindowInteropHelper(_view).EnsureHandle();
         OverlayWindow.MakeOverlay(_hwnd);
@@ -104,7 +105,14 @@ public sealed class DockPeek : IDisposable
         if (before is null || _view is null) return;
         _panel.IsHitTestVisible = false;
         _slide.Play(TranslateTransform.YProperty, 8, 110);
-        _panel.Play(UIElement.OpacityProperty, 0, 110, done: () => { if (_shown is null) _view?.Hide(); });
+        _panel.Play(UIElement.OpacityProperty, 0, 110, done: () =>
+        {
+            if (_shown is not null) return;
+            _view?.Hide();
+            _panel.Child = null;
+            _icon = null;
+            _cards.Clear();
+        });
         before.Value.Dock.Wake(); // Dock yang disembunyikan boleh turun lagi
     }
 
@@ -120,10 +128,11 @@ public sealed class DockPeek : IDisposable
             foreach (var window in windows) if (_cards[window.Handle].Title is var title && title.Text != window.Title) title.Text = window.Title;
             return;
         }
-        var fresh = windows.Where(w => !_cards.ContainsKey(w.Handle)).ToList();
+        var fresh = windows.Where(w => !_cards.TryGetValue(w.Handle, out var old) || old.Picture is null).ToList();
         Build();
         Locate();
-        foreach (var window in fresh) _ = _host.Pictures.Take(window.Handle);
+        foreach (var window in fresh)
+            if (_cards[window.Handle].Picture is not null) _ = _host.Pictures.Take(window.Handle);
     }
 
     private void Build()

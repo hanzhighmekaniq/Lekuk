@@ -21,19 +21,19 @@ public partial class SettingsWindow
         var s = _settings.Current;
         Header("Umum");
         // Instance uji memakai folder data lain dan tidak boleh ikut berjalan saat Windows dimulai.
-        var start = new CheckBox { IsChecked = StartsWithWindows, MinWidth = 0, IsEnabled = _app.Folder == AppServices.DefaultFolder };
+        var start = new SettingsSwitch { IsChecked = StartsWithWindows, MinWidth = 0, IsEnabled = _app.Folder == AppServices.DefaultFolder };
         start.WhenToggled(on => { if (!SetStartsWithWindows(on)) { Say(T("Windows menolak perubahan ini.")); Build(); } });
         Row("Mulai saat masuk Windows", start, start);
-        Toggle("Sapaan saat Lekuk dimulai", s.Greeting, (x, v) => x.Greeting = v);
-        Toggle("Sematkan terbuka saat Lekuk dimulai", s.KeepOpen, (x, v) => x.KeepOpen = v);
+        Toggle("Sapaan saat HanzDeck dimulai", s.Greeting, (x, v) => x.Greeting = v);
+        Toggle("Sematkan terbuka saat HanzDeck dimulai", s.KeepOpen, (x, v) => x.KeepOpen = v);
 
         Header("Bahasa dan waktu");
         Choice("Bahasa", [("Ikuti Windows", AppLanguage.Windows), .. L.Available.Select(l => (l.Name, l.Id))], s.Language, (x, v) => { x.Language = v; Dispatcher.BeginInvoke(Build); });
         if (L.Resolve(s.Language, CultureInfo.CurrentUICulture) != L.Current)
         {
-            var restart = new Button { Content = T("Mulai ulang Lekuk"), Style = (Style)FindResource("AccentButtonStyle") };
+            var restart = new Button { Content = T("Mulai ulang HanzDeck"), Style = (Style)FindResource("PrimaryAction") };
             restart.Click += (_, _) => { _settings.Flush(); _app.Restart("Umum"); };
-            Row("Bahasa berganti setelah Lekuk dimulai ulang", restart, restart);
+            Row("Bahasa berganti setelah HanzDeck dimulai ulang", restart, restart);
         }
         Choice("Format jam", [("Ikuti Windows", ClockStyle.Auto), ("24 jam", ClockStyle.Hours24), ("12 jam", ClockStyle.Hours12)], s.Clock, (x, v) => x.Clock = v);
 
@@ -53,6 +53,8 @@ public partial class SettingsWindow
 
     private static string StartCommand => $"\"{Environment.ProcessPath}\" {Program.StartedByWindows}";
     public static bool StartsWithWindows => Startup.IsOn("Lekuk", Environment.ProcessPath!);
+    /// <summary>Sebelum bernama HanzDeck, programnya bernama Lekuk.exe.</summary>
+    public static void KeepStartsWithWindows() => Startup.Move("Lekuk", "Lekuk.exe", StartCommand);
     public static bool SetStartsWithWindows(bool on) => Startup.Set("Lekuk", StartCommand, on);
 
     private void PresetRow(SettingsPreset preset)
@@ -65,13 +67,21 @@ public partial class SettingsWindow
             Build();
             Offer(T("Susunan {0} dipakai.", T(preset.Name)), before);
         };
-        Row(preset.Name, use, use, preset.Note);
+        var (glyph, tint) = preset.Name switch
+        {
+            "Mirip macOS" => ("\uE7F4", "#407BE6"),
+            "Minimalis" => ("\uE916", "#596579"),
+            "Produktif" => ("\uE9D5", "#168870"),
+            "Ibadah" => ("\uE823", "#8355BC"),
+            _ => ("\uEC0A", "#CA662F"),
+        };
+        Row(preset.Name, use, use, preset.Note, Tile(glyph, tint, 32));
         AutomationProperties.SetName(use, T("Pakai susunan {0}", T(preset.Name)));
     }
 
     private void Export()
     {
-        var dialog = new SaveFileDialog { Title = T("Simpan tata letak"), FileName = T("Tata letak Lekuk") + ".json", Filter = "JSON|*.json" };
+        var dialog = new SaveFileDialog { Title = T("Simpan tata letak"), FileName = T("Tata letak HanzDeck") + ".json", Filter = "JSON|*.json" };
         if (dialog.ShowDialog(this) != true) return;
         try
         {
@@ -88,7 +98,7 @@ public partial class SettingsWindow
         AppSettings? next = null;
         try { if (new FileInfo(dialog.FileName).Length < 4_000_000) next = LayoutFile.Read(File.ReadAllText(dialog.FileName), _settings.Current, Profile, Path.Exists); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-        if (next is null) { Say(T("Ini bukan berkas tata letak Lekuk. Tidak ada yang diubah.")); return; }
+        if (next is null) { Say(T("Ini bukan berkas tata letak HanzDeck. Tidak ada yang diubah.")); return; }
         var before = _settings.Current.Clone();
         _settings.Replace(next);
         Build();
@@ -98,14 +108,14 @@ public partial class SettingsWindow
     private void BuildAbout()
     {
         Header("Tentang");
-        Row(T("Lekuk {0}", typeof(SettingsWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]), new TextBlock(), Rows);
+        Row(T("HanzDeck {0}", typeof(SettingsWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]), new TextBlock(), Rows);
         Action("Pengaturan, tugas, dan catatan tersimpan di folder ini", "Buka folder", () => Shell.Open(_app.Folder));
         if (ErrorLog.FileIn(_app.Folder) is { } errors) Action("Catatan galat, hanya tersimpan di komputer ini", "Buka", () => Shell.Open(errors));
         string licenses = Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt");
         if (File.Exists(licenses)) Action("Lisensi komponen yang dipakai", "Buka", () => Shell.Open(licenses));
 
         Header("Yang dikirim ke internet");
-        Note("Lekuk tidak punya server sendiri dan tidak mengumpulkan data pemakaian. Sambungan hanya terjadi untuk fitur berikut.");
+        Note("HanzDeck tidak punya server sendiri dan tidak mengumpulkan data pemakaian. Sambungan hanya terjadi untuk fitur berikut.");
         foreach (var (name, note) in new[]
         {
             ("Cuaca", "Koordinat kota yang Anda pilih dikirim ke Open-Meteo, paling sering tiap 30 menit."),
@@ -123,10 +133,10 @@ public partial class SettingsWindow
     /// <summary>Pilihan warna siap pakai, dengan kolom untuk warna lain.</summary>
     private void ColorRow(string label, string current, Action<AppSettings, string> set)
     {
-        var swatches = new WrapPanel { Width = 356 };
+        var swatches = new WrapPanel { MaxWidth = 356 };
         foreach (var (name, color) in SurfaceColors)
         {
-            var chip = new RadioButton { GroupName = label, IsChecked = string.Equals(color, current, StringComparison.OrdinalIgnoreCase), Style = null, Margin = new Thickness(0, 0, 2, 0), ToolTip = T(name), Cursor = Cursors.Hand, Template = SwatchTemplate([color, color]) };
+            var chip = new RadioButton { IsChecked = string.Equals(color, current, StringComparison.OrdinalIgnoreCase), Style = null, Margin = new Thickness(0, 0, 2, 0), ToolTip = T(name), Cursor = Cursors.Hand, Template = SwatchTemplate([color, color]) };
             AutomationProperties.SetName(chip, T(name));
             chip.Checked += (_, _) => { _settings.Update(x => set(x, color)); Build(); };
             swatches.Children.Add(chip);
@@ -143,7 +153,8 @@ public partial class SettingsWindow
             string text = box.Text.Trim() is { Length: 6 } bare ? "#" + bare : box.Text.Trim();
             if (!AppSettings.IsHexColor(text)) { box.Text = current; return; }
             if (string.Equals(text, current, StringComparison.OrdinalIgnoreCase)) return;
-            _settings.Update(x => set(x, text.ToUpperInvariant()));
+            current = text.ToUpperInvariant();
+            _settings.Update(x => set(x, current));
             Dispatcher.BeginInvoke(Build);
         }
     }

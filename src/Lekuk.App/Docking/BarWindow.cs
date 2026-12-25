@@ -26,14 +26,16 @@ public sealed class BarWindow : Window
     private nint _hwnd;
     private MonitorBounds _monitor;
     private double _dpi = 1;
-    private bool _full, _hide, _moving;
+    private bool _full, _hide, _moving, _maximized, _shared;
+    private readonly BarHover _hover = new();
+    private double _destination;
 
     public BarWindow(AppServices app, DockHost host, MonitorBounds monitor)
     {
         (_app, _host, _monitor) = (app, host, monitor);
         (Title, WindowStyle, AllowsTransparency, Background, ResizeMode) = (T("Bar atas"), WindowStyle.None, true, Brushes.Transparent, ResizeMode.NoResize);
         (ShowInTaskbar, ShowActivated, UseLayoutRounding, WindowStartupLocation, Topmost) = (false, false, true, WindowStartupLocation.Manual, true);
-        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Lekuk;component/Ui/Implicit.xaml", UriKind.Relative) });
+        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
         SetResourceReference(FontFamilyProperty, "TextFont");
         _left = new(app, host, this, false) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6, 0, 0, 0) };
         _right = new(app, host, this, false) { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 6, 0) };
@@ -71,7 +73,7 @@ public sealed class BarWindow : Window
         var s = Settings;
         _dpi = Fixed is not null ? VisualTreeHelper.GetDpi(this).DpiScaleX : DisplayInfo.ScaleOf(_monitor);
         (Width, Height) = (Wide, s.BarHeight);
-        bool shared = _app.NotchMonitor.Device == Device;
+        bool shared = _shared = _app.NotchMonitor.Device == Device;
         double side = shared ? (Wide - NotchSpace) / 2 : Wide / 2, shift = shared ? NotchRules.Offset(s.NotchOffset, Wide, NotchRules.Scale(s.ScalePercent, Wide) / 100.0) : 0;
         (_left.MaxWidth, _right.MaxWidth) = (Math.Max(120, side + shift - 6), Math.Max(120, side - shift - 6));
         _ = DressAsync();
@@ -121,11 +123,25 @@ public sealed class BarWindow : Window
         bool full = _app.IsFullscreenOn(_monitor);
         if (full != _full) { _full = full; if (full) Hide(); else { Show(); Locate(); Refresh(); } }
         nint active = _host.Running.Active;
-        bool hide = Settings.BarHideMaximized && active != 0 && AppWindows.IsMaximized(active) && _host.Running.Of(active)?.Windows.Any(w => w.Handle == active && w.Monitor == Device) == true
-            && _left.Current?.IsOpen != true && _right.Current?.IsOpen != true && Owns?.IsShadeOpen != true;
-        if (hide == _hide) return;
+        _maximized = !Settings.BarAutoHide && Settings.BarHideMaximized && active != 0 && AppWindows.IsMaximized(active) &&
+            _host.Running.Of(active)?.Windows.Any(w => w.Handle == active && w.Monitor == Device) == true;
+        CheckEdge(DisplayInfo.Cursor());
+    }
+
+    internal void CheckEdge((int X, int Y) cursor)
+    {
+        if (_hwnd == 0 || Fixed is not null) return;
+        bool sameScreen = cursor.X >= _monitor.Left && cursor.X < _monitor.Left + _monitor.Width;
+        bool hold = _left.Current?.IsOpen == true || _right.Current?.IsOpen == true ||
+            Owns?.HasPanelOn(Device) == true || _app.StartOnTop() == Device || (_shared && _app.KeepTopBar()) || (_hover.Revealed && TrayPanel.IsOpen);
+        bool hide = (Settings.BarAutoHide || _maximized) && !_hover.Update(Environment.TickCount64,
+            sameScreen ? (cursor.Y - _monitor.Top) / _dpi : -1, Settings.BarHeight, hold);
+        if (_shared) _app.HideIdleNotch(hide && Settings.BarAutoHide);
+        double y = hide ? -Settings.BarHeight - 1 : 0;
+        if (hide == _hide && y == _destination) return;
+        _destination = y;
         _hide = hide;
-        _slide.Play(TranslateTransform.YProperty, hide ? -Settings.BarHeight : 0, 180, new CubicEase());
+        _slide.Play(TranslateTransform.YProperty, y, hide ? 180 : 220, new CubicEase());
     }
 
     private void Locate(bool again = false)
@@ -134,7 +150,7 @@ public sealed class BarWindow : Window
         if (Fixed is { } at) { OverlayWindow.Move(_hwnd, at.X, at.Y); return; }
         int top = _monitor.Top;
         // Bila boleh menghilang, jendela maksimal harus bisa memakai tempatnya.
-        if (Settings.BarHideMaximized) _bar!.Release();
+        if (Settings.BarAutoHide || Settings.BarHideMaximized) _bar!.Release();
         else top = _bar!.Reserve(true, _monitor, (int)Math.Round(Settings.BarHeight * _dpi), again).Top;
         OverlayWindow.Move(_hwnd, _monitor.Left, top);
         StayBehindNotch();

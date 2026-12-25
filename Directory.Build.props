@@ -4,9 +4,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Version>1.0.0</Version>
-    <Product>Lekuk</Product>
-    <Authors>Lekuk</Authors>
-    <Description>Lekuk</Description>
+    <Product>HanzDeck</Product>
+    <Authors>HanzDeck</Authors>
+    <Description>HanzDeck</Description>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

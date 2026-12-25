@@ -31,6 +31,7 @@ public static class Program
     /// <summary>LEKUK_DATA memindahkan folder data, misalnya untuk pengujian, dan membuat instance terpisah.</summary>
     public static string? CustomFolder { get; } = Environment.GetEnvironmentVariable("LEKUK_DATA") is { Length: > 0 } folder
         && Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) is var full && !full.Equals(DefaultFolder, StringComparison.OrdinalIgnoreCase) ? full : null;
+    /// <summary>Folder data, kunci rahasia, dan catatan di registry tetap bernama Lekuk, nama lamanya, supaya data pengguna tidak hilang.</summary>
     public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lekuk");
 
     /// <summary>Folder data lain berarti instance terpisah, misalnya untuk pengujian.</summary>

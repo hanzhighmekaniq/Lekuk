@@ -39,7 +39,7 @@ public partial class IntroWindow : Window
         InitializeComponent();
         _steps =
         [
-            new("Selamat datang di Lekuk", "Notch di tepi atas layar, berisi jam, musik, tugas, dan alat lain yang sering dipakai. Mulai dengan memilih bahasa.", BuildLanguage),
+            new("Selamat datang di HanzDeck", "Notch di tepi atas layar, berisi jam, musik, tugas, dan alat lain yang sering dipakai. Mulai dengan memilih bahasa.", BuildLanguage),
             new("Pilih titik awalnya", "Setiap susunan bisa diubah lagi kapan saja di Pengaturan.", BuildPreset),
             new("Sesuaikan tampilannya", "Contoh di atas langsung berubah mengikuti pilihan Anda.", BuildLook),
             new("Terakhir", "Hanya cara membuka yang perlu dipilih. Yang lain boleh dilewati dan bisa diatur nanti.", BuildRest),
@@ -71,7 +71,7 @@ public partial class IntroWindow : Window
         Progress.Text = T("Langkah {0} dari {1}", _step + 1, _steps.Length);
         BackButton.Content = T("Kembali");
         BackButton.Visibility = _step > 0 ? Visibility.Visible : Visibility.Collapsed;
-        NextButton.Content = _step == _steps.Length - 1 ? T("Mulai pakai Lekuk") : T("Lanjut");
+        NextButton.Content = _step == _steps.Length - 1 ? T("Mulai pakai HanzDeck") : T("Lanjut");
         AutomationProperties.SetName(this, $"{T(now.Title)}. {Progress.Text}");
         Choices.Children.Clear();
         now.Build();

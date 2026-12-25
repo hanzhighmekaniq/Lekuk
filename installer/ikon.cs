@@ -2,7 +2,7 @@
 #:property UseWPF=true
 #:property PublishAot=false
 #:property TreatWarningsAsErrors=false
-// Menggambar ikon Lekuk dan gambar installernya: dotnet run installer/ikon.cs -- <keluaran.ico> <folder gambar installer>
+// Menggambar ikon HanzDeck dan gambar installernya: dotnet run installer/ikon.cs -- <keluaran.ico> <folder gambar installer>
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
@@ -54,14 +54,17 @@ static byte[] Png(int size)
 {
     // Pada ukuran kecil tepinya dirapatkan ke piksel dan tandanya diperbesar supaya tetap terbaca.
     bool small = size <= 24;
-    double edge = small ? 0 : Math.Round(size * 0.05), side = size - 2 * edge, wide = Math.Round(side * (small ? 0.72 : 0.6)), high = wide * 16 / 30;
-    var mark = Geometry.Parse("M0,0 H30 V3 H27 C25,3 24,4 24,6 V9 C24,13.5 21,16 17,16 H13 C9,16 6,13.5 6,9 V6 C6,4 5,3 3,3 H0 Z").Clone();
-    mark.Transform = new MatrixTransform(wide / 30, 0, 0, wide / 30, Math.Round((size - wide) / 2), Math.Round((size - high) / 2));
+    double edge = small ? 0 : Math.Round(size * 0.05), side = size - 2 * edge;
     var drawing = new DrawingVisual();
     using (var dc = drawing.RenderOpen())
     {
-        dc.DrawRoundedRectangle(new LinearGradientBrush(Color.FromRgb(0x32, 0x32, 0x3A), Color.FromRgb(0x14, 0x14, 0x18), 90), null, new Rect(edge, edge, side, side), side * 0.25, side * 0.25);
-        dc.DrawGeometry(new SolidColorBrush(Color.FromRgb(0x34, 0xC7, 0x59)), null, mark);
+        dc.DrawRoundedRectangle(new LinearGradientBrush(Color.FromRgb(0x5A, 0x4B, 0xE0), Color.FromRgb(0x1A, 0x15, 0x4E), 70), null, new Rect(edge, edge, side, side), side * 0.25, side * 0.25);
+        // Huruf H dari tujuh ubin aplikasi, sama dengan src/Lekuk.App/Ui/Logo.cs. Baris tengahnya seperti dock; ubin kuning yang sedang dipakai.
+        double high = side * (small ? 0.72 : 0.6), tile = Math.Round(high * 0.3), gap = Math.Max(1, Math.Round(high * 0.05)), start = Math.Floor((size - 3 * tile - 2 * gap) / 2);
+        for (int column = 0; column < 3; column++)
+            for (int row = 0; row < 3; row++)
+                if (column != 1 || row == 1)
+                    dc.DrawRoundedRectangle(column == 1 ? new SolidColorBrush(Color.FromRgb(0xFF, 0xD1, 0x5C)) : Brushes.White, null, new Rect(start + column * (tile + gap), start + row * (tile + gap), tile, tile), tile * 0.25, tile * 0.25);
     }
     return Encode(drawing, size, size);
 }

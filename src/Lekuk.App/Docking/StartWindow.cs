@@ -50,7 +50,7 @@ public sealed class StartWindow : Window
         (_app, _host) = (app, host);
         (Title, WindowStyle, AllowsTransparency, Background, ResizeMode) = (T("Menu Mulai"), WindowStyle.None, true, Brushes.Transparent, ResizeMode.NoResize);
         (ShowInTaskbar, UseLayoutRounding, WindowStartupLocation, Topmost) = (false, true, WindowStartupLocation.Manual, true);
-        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Lekuk;component/Ui/Implicit.xaml", UriKind.Relative) });
+        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
         Resources["KeyboardMode"] = true;
         SetResourceReference(FontFamilyProperty, "TextFont");
         SetResourceReference(ForegroundProperty, "Fg");
@@ -107,6 +107,7 @@ public sealed class StartWindow : Window
 
     internal bool Passive { get; init; }
     public bool IsOpen => IsVisible && !_closing;
+    internal string? TopDevice { get; private set; }
     private AppSettings Settings => _app.Settings.Current;
 
     private void BuildList()
@@ -150,6 +151,7 @@ public sealed class StartWindow : Window
         // Menunya tampil dulu dengan daftar terakhir, supaya yang langsung diketik tidak masuk ke aplikasi lain.
         await DressAsync();
         if (Passive) await LoadAsync(); else Fill();
+        TopDevice = anchor?.FromTop == true ? _monitor.Device : null;
         Place(anchor);
         Appear(anchor?.FromTop == true);
         Show();
@@ -229,13 +231,15 @@ public sealed class StartWindow : Window
         }
         ((DockPanel)_root.Children[1]).Margin = default;
         var (width, height) = Size(s.StartSize);
-        height = Math.Min(height, tall - 24);
+        // Jika bar tidak memesan ruang, menu tetap mulai di bawahnya.
+        double inset = anchor?.FromTop == true ? Math.Max(0, s.BarHeight - (area.Top - _monitor.Top) / _dpi) : 0;
+        height = Math.Min(height, tall - inset - 24);
         const double edge = 10, room = 16; // ruang untuk bayangan geser
         double center = s.StartPlace switch { StartPlace.Left => 0, StartPlace.Right => wide, StartPlace.Center => wide / 2, _ => anchor is { } at ? at.Center * _monitor.Width / _dpi - (area.Left - _monitor.Left) / _dpi : wide / 2 };
         double left = Math.Clamp(center - width / 2, edge, Math.Max(edge, wide - width - edge));
         // Tombol di bar atas ada di pojok; menunya rata kiri dengan tombolnya.
         if (anchor is { FromTop: true } && s.StartPlace == StartPlace.Auto) left = Math.Clamp(center - 24, edge, Math.Max(edge, wide - width - edge));
-        double top = anchor?.FromTop == true ? edge : tall - height - edge;
+        double top = anchor?.FromTop == true ? edge + inset : tall - height - edge;
         (Width, Height) = (width, height + room);
         _root.Margin = anchor?.FromTop == true ? new Thickness(0, 0, 0, room) : new Thickness(0, room, 0, 0);
         double x = area.Left / _dpi + left, y = area.Top / _dpi + top - (anchor?.FromTop == true ? 0 : room);

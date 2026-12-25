@@ -12,8 +12,10 @@ public static class WindowPicture
         if (IsIconic(hwnd) || !IsWindowVisible(hwnd) || IsHungAppWindow(hwnd) || !GetWindowRect(hwnd, out var outer)) return null;
         int width = outer.Right - outer.Left, height = outer.Bottom - outer.Top;
         var seen = AppWindows.Bounds(hwnd);
-        if (seen.Width < 40 || seen.Height < 40 || (long)width * height > 60_000_000) return null;
-        int small = Math.Min(most, seen.Width), tall = Math.Max(1, (int)((long)seen.Height * small / seen.Width));
+        if (most < 1 || width <= 0 || height <= 0 || seen.Width < 40 || seen.Height < 40 || (long)width * height > 60_000_000) return null;
+        // Batasi juga jendela potret agar bitmap tidak tumbuh tanpa batas.
+        double scale = Math.Min(1, Math.Min((double)most / seen.Width, 1.5 * most / seen.Height));
+        int small = Math.Max(1, (int)Math.Round(seen.Width * scale)), tall = Math.Max(1, (int)Math.Round(seen.Height * scale));
         nint screen = GetDC(0), full = 0, half = 0, large = 0, little = 0;
         try
         {

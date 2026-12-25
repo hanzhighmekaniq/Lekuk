@@ -8,6 +8,19 @@ public enum StartPlace { Auto, Left, Center, Right }
 public enum StartSize { Small, Medium, Large }
 public enum StageSide { Left, Right }
 
+/// <summary>Jangkauan saat terbuka lebih lebar daripada pemicu di tepi layar.</summary>
+public sealed class BarHover
+{
+    private long _until;
+    public bool Revealed { get; private set; }
+
+    public bool Update(long now, double distance, double height, bool hold)
+    {
+        if (hold || distance >= 0 && distance < (Revealed ? height + 7 : 3)) _until = now + 280;
+        return Revealed = now < _until;
+    }
+}
+
 public static class BarRules
 {
     public static BarItem[] DefaultLeft => [BarItem.Logo, BarItem.AppName];

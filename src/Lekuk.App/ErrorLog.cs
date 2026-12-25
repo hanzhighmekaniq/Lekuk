@@ -40,7 +40,7 @@ public sealed class ErrorLog(string folder)
             {
                 string file = Path.Combine(folder, "galat.txt");
                 if (File.Exists(file) && new FileInfo(file).Length > Largest) File.Delete(file);
-                File.AppendAllText(file, $"{now:yyyy-MM-dd HH:mm:ss}  Lekuk {typeof(ErrorLog).Assembly.GetName().Version?.ToString(3)}\r\n{ex}\r\n\r\n");
+                File.AppendAllText(file, $"{now:yyyy-MM-dd HH:mm:ss}  HanzDeck {typeof(ErrorLog).Assembly.GetName().Version?.ToString(3)}\r\n{ex}\r\n\r\n");
             }
             catch (Exception failed) when (failed is IOException or UnauthorizedAccessException) { }
             _recent.Enqueue(now);

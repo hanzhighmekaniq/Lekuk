@@ -35,6 +35,10 @@ public partial class NotchWindow : Window
     private ClosedLook _look = ClosedLook.Full;
     private bool _split, _navShown = true, _moved;
     private (int Cursor, double Offset)? _grab;
+    private readonly ScaleTransform _grip = new();
+    private readonly TranslateTransform _reveal = new();
+    private double _panelScale = 1;
+    private bool _tucked;
     private PageView? _view;
     private NotchPage _page;
     private NotchPage? _guest;
@@ -74,7 +78,18 @@ public partial class NotchWindow : Window
 
         Root.MouseEnter += (_, _) => { Controller.PointerEntered(_time.Elapsed); ArmDelay(); };
         Root.MouseLeave += (_, _) => { Controller.PointerLeft(_time.Elapsed); ArmDelay(); };
-        Root.MouseLeftButtonUp += (_, _) => { if (EndMove()) return; Controller.Clicked(_time.Elapsed); ArmDelay(); UpdatePin(); };
+        Root.MouseLeftButtonUp += (_, e) =>
+        {
+            if (EndMove()) return;
+            if (HasCard) { e.Handled = true; AlertCard.InvokeCard(); return; }
+            Controller.Clicked(_time.Elapsed);
+            ArmDelay();
+            UpdatePin();
+        };
+        Root.RenderTransformOrigin = new Point(0.5, 0);
+        Root.RenderTransform = new TransformGroup { Children = { _grip, _reveal } };
+        _app.KeepTopBar = () => IsVisible && (Controller.IsOpen || Root.IsMouseOver || _grab is not null || _hudShown || Idle.IsGreeting || _alert is not null);
+        _app.HideIdleNotch = HideIdle;
         Root.MouseLeftButtonDown += (_, e) => BeginMove(e);
         Root.MouseMove += (_, e) => ContinueMove(e);
         Root.LostMouseCapture += (_, _) => EndMove();
@@ -199,7 +214,7 @@ public partial class NotchWindow : Window
     /// <summary>Titik tengah bawah notch dalam piksel layar, beserta skala layarnya.</summary>
     internal (double Center, double Bottom, double Dpi) Below()
     {
-        double height = Controller.IsOpen ? OpenContent.Height : Shape.ClosedHeight;
+        double height = Controller.IsOpen ? OpenContent.Height * _panelScale : Shape.ClosedHeight;
         var point = Root.PointToScreen(new Point(CanvasWidth / 2, _top + height));
         return (point.X, point.Y, DisplayInfo.ScaleOf(_monitor));
     }
@@ -231,12 +246,15 @@ public partial class NotchWindow : Window
         _top = floating ? s.TopMargin : 0;
         _monitor = _app.NotchMonitor;
         _scale = NotchRules.Scale(s.ScalePercent, _monitor.Width / DisplayInfo.ScaleOf(_monitor)) / 100.0;
-        _offset = s.NotchOffset;
+        if (_grab is null) _offset = s.NotchOffset;
         Shape.Configure(floating, Theme.Surface, Theme.Grain);
         ClosedHud.Height = BarTall;
         TopRow.Cursor = s.NotchLocked ? null : Cursors.SizeWE;
         Shape.Margin = ClosedPart.Margin = OpenContent.Margin = new Thickness(0, _top, 0, 0);
         Root.LayoutTransform = new ScaleTransform(_scale, _scale);
+        _panelScale = s.CompactNotch ? 0.88 : 1;
+        OpenContent.LayoutTransform = new ScaleTransform(_panelScale, _panelScale);
+        if (_tucked) { _tucked = false; HideIdle(true); }
         Root.Width = CanvasWidth;
         Width = CanvasWidth * _scale;
         double height = Math.Max(_canvasHeight, 208);
@@ -255,6 +273,7 @@ public partial class NotchWindow : Window
             Controller.Trigger = s.Trigger;
             UpdatePin();
         }
+        if (_view is not null || HasCard) Resize();
         ShowNav();
         UpdateLook();
         TakeVolumeKeys();
@@ -358,11 +377,21 @@ public partial class NotchWindow : Window
         Fade(Idle, 0, _hudShown ? 0 : 1);
     }
 
+    private void HideIdle(bool hide)
+    {
+        if (IsOffscreen || hide == _tucked) return;
+        _tucked = hide;
+        _reveal.Play(TranslateTransform.YProperty, hide ? -(_top + Math.Max(64, _closedHeight) + 3) * _scale : 0,
+            hide ? 180 : 245, hide ? Smooth : Motion.Spring);
+    }
+
     private void BeginMove(MouseButtonEventArgs e)
     {
+        if (HasCard) return;
         if (_app.Settings.Current.NotchLocked || Controller.IsOpen && e.GetPosition(OpenContent).Y > HeaderHeight) return;
-        (_grab, _moved) = ((DisplayInfo.Cursor().X, _offset), false);
-        Root.CaptureMouse();
+        if (!Root.CaptureMouse()) return;
+        double dpi = DisplayInfo.ScaleOf(_monitor);
+        (_grab, _moved) = ((DisplayInfo.Cursor().X, NotchRules.Offset(_offset, _monitor.Width / dpi, _scale)), false);
     }
 
     private void ContinueMove(MouseEventArgs e)
@@ -371,6 +400,7 @@ public partial class NotchWindow : Window
         if (e.LeftButton != MouseButtonState.Pressed) { EndMove(); return; }
         int moved = DisplayInfo.Cursor().X - from.Cursor;
         if (!_moved && Math.Abs(moved) < 6) return;
+        if (!_moved) Motion.Press(_grip, Controller.IsOpen ? 1.012 : 1.035, Controller.IsOpen ? 0.988 : 0.95);
         _moved = true;
         double dpi = DisplayInfo.ScaleOf(_monitor);
         _offset = NotchRules.Offset(from.Offset + moved / dpi, _monitor.Width / dpi, _scale);
@@ -384,7 +414,11 @@ public partial class NotchWindow : Window
         bool moved = _moved;
         (_grab, _moved) = (null, false);
         Root.ReleaseMouseCapture();
-        if (moved) _app.Settings.Update(s => s.NotchOffset = (int)Math.Round(_offset));
+        if (moved)
+        {
+            Motion.Release(_grip);
+            _app.Settings.Update(s => s.NotchOffset = (int)Math.Round(_offset));
+        }
         return moved;
     }
 
@@ -417,6 +451,7 @@ public partial class NotchWindow : Window
 
     private void OnOpenChanged(bool open)
     {
+        if (open) HideIdle(false);
         OpenContent.IsHitTestVisible = open;
         if (open)
         {
@@ -448,7 +483,8 @@ public partial class NotchWindow : Window
         _closedClip.Rect = new Rect(Math.Max(0, (CanvasWidth - Shape.Current.Width) / 2), 0, Shape.Current.Width, Shape.Current.Height);
         OpenContent.Opacity = Math.Clamp((p - 0.55) / 0.45, 0, 1);
         var size = Shape.Current;
-        _clip.Rect = new Rect((OpenContent.Width - size.Width) / 2, 0, size.Width, size.Height);
+        double w = size.Width / _panelScale, h = size.Height / _panelScale;
+        _clip.Rect = new Rect((OpenContent.Width - w) / 2, 0, w, h);
     }
 
     private void ShowPage(NotchPage id)
@@ -523,10 +559,11 @@ public partial class NotchWindow : Window
         (OpenContent.Width, OpenContent.Height) = (size.Width, size.Height);
         // Selagi mulai terbuka, langsung pakai ukuran akhir agar hanya ada satu gerakan.
         bool instant = !Controller.IsOpen || Shape.Progress < 0.05;
-        SetCanvas(instant ? size.Height : Math.Max(_canvasHeight, size.Height));
-        Animate(NotchShape.OpenWidthProperty, size.Width, instant ? 0 : 240);
-        Animate(NotchShape.OpenHeightProperty, size.Height, instant ? 0 : 240,
-            done: () => { if (OpenContent.Height == size.Height) SetCanvas(size.Height); });
+        double height = size.Height * _panelScale;
+        SetCanvas(instant ? height : Math.Max(_canvasHeight, height));
+        Animate(NotchShape.OpenWidthProperty, size.Width * _panelScale, instant ? 0 : 240);
+        Animate(NotchShape.OpenHeightProperty, height, instant ? 0 : 240,
+            done: () => { if (OpenContent.Height * _panelScale == height) SetCanvas(height); });
         OnGeometry();
     }
 
@@ -653,11 +690,16 @@ public partial class NotchWindow : Window
             content.Children.Add(icon);
             content.Children.Add(label);
             var tab = new RadioButton { Content = content, Tag = id, Padding = new Thickness(9, 5, 9, 5), ToolTip = title };
-            tab.SetResourceReference(StyleProperty, "Chip");
+            tab.SetResourceReference(StyleProperty, "IslandTab");
             AutomationProperties.SetName(tab, title);
             tab.Checked += (_, _) =>
             {
                 label.Visibility = Visibility.Visible;
+                var lift = new ScaleTransform();
+                content.RenderTransformOrigin = new Point(0.5, 0.5);
+                content.RenderTransform = lift;
+                lift.Play(ScaleTransform.ScaleXProperty, 1, 275, Motion.Spring, from: 0.9);
+                lift.Play(ScaleTransform.ScaleYProperty, 1, 275, Motion.Spring, from: 0.9);
                 // Setelah labelnya punya ukuran; sisakan tempat di kedua sisi supaya tidak ikut memudar di tepi.
                 Dispatcher.BeginInvoke(() => tab.BringIntoView(new Rect(-44, 0, tab.ActualWidth + 88, 1)), DispatcherPriority.Loaded);
                 if (_page != id) SelectPage(id);

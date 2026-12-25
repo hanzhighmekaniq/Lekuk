@@ -16,7 +16,7 @@ public partial class SettingsWindow
     {
         var s = _settings.Current;
         Header("Widget");
-        var on = new CheckBox { IsChecked = s.WidgetsOn, MinWidth = 0 };
+        var on = new SettingsSwitch { IsChecked = s.WidgetsOn, MinWidth = 0 };
         on.WhenToggled(v => { WidgetHost.Enable(_app, v); Dispatcher.BeginInvoke(Build); });
         Row("Tampilkan widget di desktop", on, on);
         Note("Geser untuk memindahkan, klik untuk membuka halamannya, klik kanan untuk ukuran dan warna.");
@@ -30,6 +30,7 @@ public partial class SettingsWindow
         Header("Galeri");
         Note("Klik ukurannya untuk menambahkan widget itu ke desktop.");
         var gallery = new UniformGrid { Columns = 2, Margin = new Thickness(-6, 4, -6, 0) };
+        gallery.SizeChanged += (_, _) => gallery.Columns = gallery.ActualWidth < 535 ? 1 : 2;
         Rows.Children.Add(gallery);
         Header("Di desktop sekarang");
         var list = new StackPanel();
@@ -53,7 +54,7 @@ public partial class SettingsWindow
             Background = new LinearGradientBrush(Color.FromRgb(0x6B, 0x84, 0xA3), Color.FromRgb(0x47, 0x5A, 0x78), 60),
             Child = new Viewbox { Child = card, StretchDirection = StretchDirection.DownOnly },
         };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        var buttons = new WrapPanel();
         foreach (var option in WidgetGrid.Sizes(kind))
         {
             var button = new Button { Content = T(WidgetText.Name(option)), FontSize = 12.5, Padding = new Thickness(8, 3, 8, 4), Margin = new Thickness(4, 0, 0, 0) };
@@ -66,10 +67,9 @@ public partial class SettingsWindow
             };
             buttons.Children.Add(button);
         }
-        var foot = new DockPanel { Margin = new Thickness(2, 7, 0, 0) };
-        DockPanel.SetDock(buttons, Dock.Right);
+        var foot = new StackPanel { Margin = new Thickness(0, 7, 0, 0) };
+        foot.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 0, 5) });
         foot.Children.Add(buttons);
-        foot.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
         var item = new StackPanel { Margin = new Thickness(6, 0, 6, 18) };
         item.Children.Add(stage);
         item.Children.Add(foot);

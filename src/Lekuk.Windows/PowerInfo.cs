@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace Lekuk.Windows;
 
 /// <param name="Percent">Null bila perangkat tidak punya baterai.</param>
-public readonly record struct PowerState(int? Percent, bool PluggedIn, bool BatterySaver);
+public readonly record struct PowerState(int? Percent, bool PluggedIn, bool BatterySaver, TimeSpan? Remaining = null);
 
 public static class PowerInfo
 {
@@ -12,7 +12,7 @@ public static class PowerInfo
         if (!GetSystemPowerStatus(out var s)) return new(null, true, false);
         bool noBattery = s.BatteryFlag != 255 && (s.BatteryFlag & 128) != 0;
         int? percent = noBattery || s.BatteryLifePercent > 100 ? null : s.BatteryLifePercent;
-        return new(percent, s.ACLineStatus == 1, s.SystemStatusFlag == 1);
+        return new(percent, s.ACLineStatus == 1, s.SystemStatusFlag == 1, s.BatteryLifeTime > 0 ? TimeSpan.FromSeconds(s.BatteryLifeTime) : null);
     }
 
     [StructLayout(LayoutKind.Sequential)]

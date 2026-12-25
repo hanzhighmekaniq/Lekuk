@@ -153,7 +153,7 @@ public sealed class ControlPage : PageView
             ControlModule.Hotspot => Toggle("\uE88A", T("Hotspot"), () => system.Hotspot, system.SetHotspotAsync, T("Membagikan internet komputer ini")),
             ControlModule.Airplane => Toggle("\uE709", T("Mode pesawat"), () => system.Radios is { Wifi: null, Bluetooth: null } ? null : system.IsAirplane, system.SetAirplaneAsync, T("Mematikan Wi-Fi dan Bluetooth sekaligus")),
             ControlModule.Mute => Toggle("\uE74F", T("Senyap"), () => system.Audio.Volume is null ? null : system.Audio.Muted, Now(system.SetMuted)),
-            ControlModule.Quiet => Toggle("\uE708", T("Mode tenang"), () => App.Settings.Current.QuietMode, Now(on => App.Settings.Update(s => s.QuietMode = on)), T("Mematikan peringatan dan suara dari Lekuk")),
+            ControlModule.Quiet => Toggle("\uE708", T("Mode tenang"), () => App.Settings.Current.QuietMode, Now(on => App.Settings.Update(s => s.QuietMode = on)), T("Mematikan peringatan dan suara dari HanzDeck")),
             ControlModule.DarkMode => Toggle("\uE793", T("Mode gelap"), () => !system.IsLight, Now(on => system.SetLight(!on)), T("Tema gelap untuk Windows dan aplikasi")),
             ControlModule.Lock => Command("\uE72E", T("Kunci"), PowerActions.Lock, T("Mengunci Windows")),
             ControlModule.Capture => Command("\uE722", T("Tangkap layar"), () => { _leave(); _ = App.Capture.AreaAsync(); }, T("Pilih area, jendela, atau seluruh layar")),
@@ -266,7 +266,8 @@ public sealed class ControlPage : PageView
 
     private Border Slider(string label, Func<double?> value, Action<double> set, Func<(string Icon, string Label)> button, Action click, ControlModule? list = null)
     {
-        var icon = Make.IconButton("", label, click);
+        var icon = Make.IconButton("", label, () => { if (list is { } choices) ShowList(choices); else click(); });
+        Button? mute = null;
         icon.Margin = new Thickness(6, 0, 4, 0);
         var number = Make.Text("", null, 13);
         (number.Width, number.TextAlignment, number.Margin) = (40, TextAlignment.Right, new Thickness(8, 0, 14, 0));
@@ -284,19 +285,26 @@ public sealed class ControlPage : PageView
             if (!slider.IsMouseCaptureWithin) slider.Value = now ?? 0;
             number.Text = now is null ? "" : $"{Math.Round(slider.Value)}%";
             var (glyph, name) = button();
-            (icon.Content, icon.ToolTip) = (glyph, name);
-            AutomationProperties.SetName(icon, name);
+            icon.Content = glyph;
+            string hint = list is null ? name : T("Pilih perangkat suara");
+            icon.ToolTip = hint;
+            AutomationProperties.SetName(icon, hint);
+            if (mute is not null)
+            {
+                mute.Content = App.System.Audio.Muted ? "\uE995" : "\uE74F";
+                mute.ToolTip = name;
+                AutomationProperties.SetName(mute, name);
+            }
         });
         var panel = new DockPanel();
         DockPanel.SetDock(number, Dock.Right);
         panel.Children.Add(icon);
-        if (list is { } choices)
+        if (list is not null)
         {
-            var more = Make.IconButton("\uE76C", T("Pilih perangkat suara"), () => ShowList(choices));
-            Direction.Turn(more);
-            (more.FontSize, more.Margin) = (11, new Thickness(-8, 0, 4, 0));
-            DockPanel.SetDock(more, Dock.Right);
-            panel.Children.Add(more);
+            mute = Make.IconButton("\uE74F", T("Senyapkan"), click);
+            mute.Margin = new Thickness(-8, 0, 4, 0);
+            DockPanel.SetDock(mute, Dock.Right);
+            panel.Children.Add(mute);
         }
         panel.Children.Add(number);
         panel.Children.Add(slider);

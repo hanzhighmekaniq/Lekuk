@@ -40,6 +40,9 @@ public sealed class TaskBook
     public IReadOnlyList<TaskItem> Open => _open;
     public int DoneToday { get; private set; }
 
+    /// <summary>Bagian yang sudah selesai, 0 sampai 1: yang selesai hari ini dibanding semua tugas, termasuk yang tanpa jadwal atau untuk hari lain.</summary>
+    public double Progress => DoneToday + _open.Count is var all && all > 0 ? DoneToday / (double)all : 0;
+
     public IReadOnlyList<TaskItem> RecentDone(int count) =>
         _store.Read($"SELECT {Columns} FROM task WHERE done IS NOT NULL ORDER BY done DESC LIMIT $n", Map, ("$n", count));
 

@@ -19,14 +19,14 @@ public partial class SettingsWindow
         Note("Muncul sebentar di notch saat ada perubahan.");
         Toggle("Volume dan senyap", s.HudVolume, (x, v) => x.HudVolume = v);
         Toggle("Ganti indikator volume Windows", s.HudReplaceWindows, (x, v) => x.HudReplaceWindows = v);
-        Note("Lekuk menangani tombol volume di keyboard supaya indikator Windows tidak ikut muncul. Berhenti otomatis saat aplikasi layar penuh dipakai.");
+        Note("HanzDeck menangani tombol volume di keyboard supaya indikator Windows tidak ikut muncul. Berhenti otomatis saat aplikasi layar penuh dipakai.");
         Toggle("Kecerahan layar", s.HudBrightness, (x, v) => x.HudBrightness = v);
         Toggle("Pengisi daya dan baterai lemah", s.HudPower, (x, v) => x.HudPower = v);
         Toggle("Jaringan tersambung atau terputus", s.HudNetwork, (x, v) => x.HudNetwork = v);
         Toggle("Headset terhubung atau dilepas", s.HudHeadset, (x, v) => x.HudHeadset = v);
         Toggle("Jeda musik saat headset dilepas", s.HeadsetPausesMusic, (x, v) => x.HeadsetPausesMusic = v);
         Toggle("Caps Lock", s.HudCapsLock, (x, v) => x.HudCapsLock = v);
-        Note("Untuk Caps Lock, Windows mengirim setiap ketukan tombol ke Lekuk. Hanya Caps Lock yang diperiksa, yang lain langsung diabaikan dan tidak dicatat.");
+        Note("Untuk Caps Lock, Windows mengirim setiap ketukan tombol ke HanzDeck. Hanya Caps Lock yang diperiksa, yang lain langsung diabaikan dan tidak dicatat.");
         Action("Contoh indikator", "Coba", () => _app.Hud.Show(HudService.Volume(_app.System.Audio)));
     }
 
@@ -62,7 +62,7 @@ public partial class SettingsWindow
         foreach (var id in shown.Concat(Enum.GetValues<TItem>().Except(shown)))
         {
             int index = Array.IndexOf(shown, id);
-            var box = new CheckBox { IsChecked = index >= 0, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0), IsEnabled = index < 0 || shown.Length > least };
+            var box = new SettingsSwitch { IsChecked = index >= 0, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0), IsEnabled = index < 0 || shown.Length > least };
             box.WhenToggled(on => _settings.Update(s => set(s, on ? [.. get(s).Append(id).Distinct()] : [.. get(s).Where(x => !x.Equals(id))])));
             var panel = ListButtons(list, id, row++,
                 Move("\uE70E", "Naikkan", index > 0, () => EditList(get, set, id, (now, at) => Swap(now, at, at - 1))),
@@ -80,10 +80,10 @@ public partial class SettingsWindow
         foreach (var key in keys)
         {
             var field = new Button { Content = Display(key), MinWidth = 170 };
-            var on = new CheckBox { IsChecked = key.Enabled, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0), IsEnabled = key.Keys.Length > 0 };
+            var on = new SettingsSwitch { IsChecked = key.Enabled, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0), IsEnabled = key.Keys.Length > 0 };
             on.WhenToggled(v => Save(key with { Enabled = v }));
             field.Click += (_, _) => Record(field, key);
-            var panel = new StackPanel { Orientation = Orientation.Horizontal };
+            var panel = new WrapPanel();
             panel.Children.Add(field);
             panel.Children.Add(on);
             Row(ActionName(key.Action), panel, on);
@@ -104,6 +104,8 @@ public partial class SettingsWindow
 
         void Record(Button field, Hotkey key)
         {
+            if (_recording) return;
+            _recording = true;
             field.Content = T("Tekan kombinasinya");
             _app.Input.Suspend(true);
             field.PreviewKeyDown += OnKey;
@@ -111,6 +113,7 @@ public partial class SettingsWindow
 
             void Stop()
             {
+                _recording = false;
                 field.PreviewKeyDown -= OnKey;
                 field.LostKeyboardFocus -= OnLeave;
                 _app.Input.Suspend(false);
@@ -163,7 +166,7 @@ public partial class SettingsWindow
     {
         var s = _settings.Current;
         Header("Notifikasi Windows");
-        var on = new CheckBox { IsChecked = s.WindowsNotifications, MinWidth = 0 };
+        var on = new SettingsSwitch { IsChecked = s.WindowsNotifications, MinWidth = 0 };
         on.WhenToggled(async wanted =>
         {
             if (!wanted) _settings.Update(x => x.WindowsNotifications = false);

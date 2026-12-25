@@ -153,6 +153,8 @@ public sealed class AppSettings
 
     public CalendarSource[] Calendars { get; set; } = [];
     public DayOfWeek WeekStart { get; set; } = DayOfWeek.Monday;
+    public bool IndonesianHolidays { get; set; } = true;
+    public bool InternationalDays { get; set; } = true;
     public bool CalendarWeekView { get; set; }
     /// <summary>0 berarti tanpa pengingat acara.</summary>
     public int EventAlertMinutes { get; set; } = 10;
@@ -331,6 +333,8 @@ public sealed class AppSettings
     public string BarColor { get; set; } = "";
     public int BarOpacity { get; set; } = 45;
     /// <summary>Menghilang saat jendela aktif dimaksimalkan, sehingga jendelanya memakai seluruh layar.</summary>
+    public bool BarAutoHide { get; set; } = true;
+    public bool CompactNotch { get; set; } = true;
     public bool BarHideMaximized { get; set; }
     public bool BarDate { get; set; } = true;
     public bool BarSeconds { get; set; }

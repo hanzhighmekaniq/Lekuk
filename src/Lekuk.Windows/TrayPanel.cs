@@ -15,7 +15,7 @@ public static class TrayPanel
 
     /// <summary>Memindahkannya ke dekat ikon yang diklik; bawaannya selalu di pojok kanan bawah.</summary>
     /// <param name="icon">Letak ikonnya di layar, dalam piksel.</param>
-    public static void MoveBeside(ScreenRect icon, bool above)
+    public static void MoveBeside(ScreenRect icon, bool above, bool animate = false)
     {
         nint hwnd = Find();
         if (hwnd == 0 || !GetWindowRect(hwnd, out var panel)) return;
@@ -26,7 +26,19 @@ public static class TrayPanel
         int width = panel.Right - panel.Left, height = panel.Bottom - panel.Top;
         int x = Math.Clamp(middle.X - width / 2, info.Monitor.Left + Gap, Math.Max(info.Monitor.Left + Gap, info.Monitor.Right - width - Gap));
         int y = above ? icon.Top - height - Gap : icon.Top + icon.Height + Gap;
-        SetWindowPos(hwnd, 0, x, Math.Clamp(y, info.Monitor.Top, Math.Max(info.Monitor.Top, info.Monitor.Bottom - height)), 0, 0, 0x15); // ukuran, urutan, dan fokusnya tetap
+        y = Math.Clamp(y, info.Monitor.Top, Math.Max(info.Monitor.Top, info.Monitor.Bottom - height));
+        // Explorer mengatur posisi awalnya sendiri. Turunkan panel dari tepi atas
+        // tanpa mengubah preferensi animasi Windows atau mengambil fokus.
+        long start = Environment.TickCount64;
+        while (animate && !above && IsWindowVisible(hwnd))
+        {
+            double t = (Environment.TickCount64 - start) / 155.0;
+            if (t >= 1) break;
+            int offset = (int)Math.Round(Math.Min(height, icon.Height + Gap) * Math.Pow(1 - t, 3));
+            SetWindowPos(hwnd, 0, x, Math.Max(info.Monitor.Top, y - offset), 0, 0, 0x15);
+            Thread.Sleep(12);
+        }
+        if (IsWindowVisible(hwnd)) SetWindowPos(hwnd, 0, x, y, 0, 0, 0x15); // ukuran, urutan, dan fokusnya tetap
     }
 
     private static nint Find()

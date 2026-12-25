@@ -33,14 +33,16 @@ public partial class MusicPage : PageView
         Seek.ValueChanged += (_, _) => { if (!_updating && !_dragging) Jump(); };
 
         _clock.Tick += (_, _) => ShowPosition();
-        App.Media.Changed += Refresh;
-        App.Settings.Changed += Refresh;
+        App.Media.Changed += RefreshIfShown;
+        App.Settings.Changed += RefreshIfShown;
     }
 
     public override Size PageSize => App.Media.Current is null ? new(560, 208) : new(560, _words is null ? 270 : 360);
 
     protected override void OnShown() => UpdateClock();
     protected override void OnHidden() { _clock.Stop(); Cassette.Spin(false); }
+
+    private void RefreshIfShown() { if (IsShown) Refresh(); }
 
     public override void Refresh()
     {

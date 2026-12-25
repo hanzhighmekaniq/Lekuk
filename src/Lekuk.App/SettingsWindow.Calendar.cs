@@ -16,6 +16,8 @@ public partial class SettingsWindow
     {
         var s = _settings.Current;
         Header("Kalender");
+        Toggle("Libur nasional dan cuti bersama Indonesia", s.IndonesianHolidays, (x, v) => x.IndonesianHolidays = v);
+        Toggle("Hari peringatan internasional", s.InternationalDays, (x, v) => x.InternationalDays = v);
         Choice("Hari pertama pekan", [("Senin", DayOfWeek.Monday), ("Minggu", DayOfWeek.Sunday)], s.WeekStart, (x, v) => x.WeekStart = v);
         Range("Ingatkan acara lebih awal", 0, 60, 5, T(" mnt"), s.EventAlertMinutes, (x, v) => x.EventAlertMinutes = v, 58);
         Header("Kalender yang ditampilkan");
@@ -24,20 +26,22 @@ public partial class SettingsWindow
         {
             var panel = new StackPanel { Orientation = Orientation.Horizontal };
             panel.Children.Add(Move("\uE74D", "Hapus", true, () => { _app.Calendar.Remove(source); Build(); }));
-            var show = new CheckBox { IsChecked = source.Enabled, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0) };
-            show.Click += (_, _) => { _settings.Update(x => x.Calendars = [.. x.Calendars.Select(c => c.Id == source.Id ? c with { Enabled = !source.Enabled } : c)]); _ = _app.Calendar.RefreshAsync(); };
+            var show = new SettingsSwitch { Tag = source.Id, IsChecked = source.Enabled, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0) };
+            show.WhenToggled(enabled =>
+            {
+                _settings.Update(x => x.Calendars = [.. x.Calendars.Select(c => c.Id == source.Id ? c with { Enabled = enabled } : c)]);
+                _ = _app.Calendar.RefreshAsync();
+            });
             panel.Children.Add(show);
-            var row = (DockPanel)Row(source.Name, panel, show);
-            row.Children.Insert(0, new Ellipse { Width = 10, Height = 10, Fill = CalendarService.Color(source), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center });
-            row.Children.RemoveAt(row.Children.Count - 1);
-            row.Children.Add(new TextBlock { Text = $"{source.Name}\n{_app.Calendar.Status(source)}", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            var dot = new Ellipse { Width = 10, Height = 10, Fill = CalendarService.Color(source), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+            Row(source.Name, panel, show, _app.Calendar.Status(source), dot);
         }
 
         Header("Tambah kalender");
         var address = new TextBox().Own();
         AutomationProperties.SetName(address, T("Alamat langganan iCalendar"));
         var add = new Button { Content = T("Langganan"), Margin = new Thickness(8, 0, 0, 0) };
-        var line = new DockPanel();
+        var line = new DockPanel { Margin = new Thickness(0, 10, 0, 0) };
         DockPanel.SetDock(add, Dock.Right);
         line.Children.Add(add);
         line.Children.Add(address);

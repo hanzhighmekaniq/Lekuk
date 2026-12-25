@@ -15,6 +15,59 @@ internal static class DockSamples
 {
     private const int Width = 1920, Height = 1080;
 
+    // Beban tetap agar alokasi selama animasi bisa dibandingkan antarrevisi.
+    internal static async Task<object> MeasureAsync(AppServices app)
+    {
+        app.Settings.Update(s =>
+        {
+            s.DockOn = s.StageOn = s.DockHideTaskbar = false;
+            s.DockSeeded = s.DockRunning = true;
+            s.DockItems = [new(DockKind.Start), new(DockKind.Search), new(DockKind.Notes), new(DockKind.Control)];
+            s.DockMaterial = DockMaterial.Flat;
+            s.DockIconFolder = "";
+        });
+        using var host = new DockHost(app);
+        using var stages = new StageHost(app, host);
+        var screen = new MonitorBounds(0, 0, Width, Height, "contoh");
+        var dock = new DockWindow(app, host, screen) { Fixed = (-20000, 0) };
+        var stage = new StageWindow(app, host, stages, screen) { Fixed = (-20000, 0) };
+        var apps = Enumerable.Range(0, 12).Select(i =>
+            new RunningApp(new KnownApp($"Contoh {i}", Environment.ProcessPath!),
+                [.. Enumerable.Range(i * 3 + 1, 3).Select(j => new AppWindow(j, "", "", $"Jendela {j}", false, screen.Device))])).ToList();
+        var match = new AppMatch(apps.Select(x => x.App));
+        host.Running.Show(match, apps, 1);
+        for (int i = 1; i <= 36; i++) host.Pictures.Put(i, Images.FromPixels(new byte[480 * 270 * 4], 480, 270));
+        dock.Open();
+        stage.Open();
+        await Task.Delay(700);
+        var clock = new System.Diagnostics.Stopwatch();
+        for (int i = 0; i < 40; i++) dock.SampleFrame(i * 22);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        clock.Start();
+        const int frames = 1200;
+        for (int i = 0; i < frames; i++) dock.SampleFrame(300 + i % 120 * 8);
+        clock.Stop();
+        long dockBytes = (GC.GetAllocatedBytesForCurrentThread() - start) / frames;
+        start = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 2; i <= 25; i++)
+        {
+            host.Running.Show(match, apps, i);
+            stage.Refresh();
+        }
+        long stageBytes = (GC.GetAllocatedBytesForCurrentThread() - start) / 24;
+        await Task.Delay(700);
+        var process = System.Diagnostics.Process.GetCurrentProcess();
+        var result = new
+        {
+            dockBytesPerFrame = dockBytes, dockUsPerFrame = Math.Round(clock.Elapsed.TotalMicroseconds / frames, 1),
+            stageBytesPerSwitch = stageBytes, previews = Enumerable.Range(1, 36).Count(i => host.Pictures.Of(i) is not null),
+            privateMiB = process.PrivateMemorySize64 / 1048576, workingSetMiB = process.WorkingSet64 / 1048576
+        };
+        stage.Close();
+        dock.Close();
+        return result;
+    }
+
     public static async Task RunAsync(AppServices app, Func<string, bool> wanted, Action<Window, string, Brush?> save)
     {
         if (Environment.GetEnvironmentVariable("LEKUK_FOTO") is { Length: > 0 } only && !only.Contains("dock")) return;
@@ -64,9 +117,9 @@ internal static class DockSamples
         {
             using var stages = new StageHost(app, host);
             BitmapSource Shade(int seed) => Images.FromPixels(WallpaperPainter.Paint(WallpaperPlan.Recipe(WallpaperKind.Abstract, seed, seed, 0, ""), 480, 300), 480, 300);
-            stages.Show([known[1].Target, known[6].Target], [(4, Shade(4)), (5, Shade(7))]);
+            stages.Show([(4, Shade(4)), (5, Shade(7))]);
             host.Running.Show(new(known), [.. host.Running.Apps, new(known[2], [Fake(6, "Kalkulator"), Fake(7, "Kalkulator")]), new(known[3], [Fake(8, "Gambar tanpa judul - Paint")])], 1);
-            stages.Show([known[1].Target, known[6].Target, known[2].Target, known[3].Target], [(6, Shade(3)), (7, Shade(5))]);
+            stages.Show([(6, Shade(3)), (7, Shade(5))]);
             foreach (var side in new[] { StageSide.Left, StageSide.Right })
             {
                 app.Settings.Update(s => s.StageSide = side);
@@ -74,8 +127,60 @@ internal static class DockSamples
                 stage.Open();
                 await Task.Delay(700);
                 save(stage, "dock-stage-" + side, new ImageBrush(picture) { Viewbox = new Rect(0, 0.2, 0.12, 0.6), Stretch = Stretch.Fill });
+                var order = stages.For("contoh").SelectMany(a => a.Windows).Select(w => (int)w.Handle);
+                if (!order.SequenceEqual([1, 2, 3, 4, 6, 7, 8, 5])) throw new InvalidOperationException("Urutan Stage Manager tidak sesuai Dock.");
+                var scroll = (ScrollViewer)((Border)((Grid)stage.Content).Children[0]).Child;
+                var wheel = new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, -120)
+                { RoutedEvent = System.Windows.Input.Mouse.PreviewMouseWheelEvent };
+                scroll.RaiseEvent(wheel);
+                await Task.Delay(320);
+                if (scroll.VerticalOffset < 100) throw new InvalidOperationException("Roda mouse tidak menggeser daftar.");
+                scroll.ScrollToEnd();
+                await Task.Delay(120);
+                if (scroll.VerticalOffset <= 0 || scroll.VerticalOffset < scroll.ScrollableHeight - 1) throw new InvalidOperationException("Jendela terakhir tidak terjangkau.");
+                save(stage, "dock-stage-akhir-" + side, new ImageBrush(picture) { Stretch = Stretch.Fill });
                 stage.Close();
             }
+        }
+
+        if (wanted("dock-panel"))
+        {
+            foreach (var id in new[] { NotchPage.Calendar, NotchPage.Chat, NotchPage.Weather, NotchPage.Notifications, NotchPage.System })
+            {
+                var info = Pages.PageCatalog.Get(id);
+                var shade = new ShadeWindow(app, T(info.Title), (_, focus) =>
+                    id == NotchPage.Chat ? new Pages.ChatPage(app, focus) : info.Create(app))
+                    { Passive = true, Left = -20000, Top = 0 };
+                shade.Anchor(id is NotchPage.Weather or NotchPage.Notifications ? 30 : 1890);
+                shade.Open(new(0, 0, Width, Height, "contoh"), 32);
+                await Task.Delay(380);
+                if (!shade.IsOpen || shade.ActualHeight < 95 || shade.Offset < -1) throw new InvalidOperationException("Panel bar tidak terbuka.");
+                save(shade, "dock-panel-" + id, new ImageBrush(picture));
+                shade.Dismiss(false);
+                await Task.Delay(260);
+                shade.Close();
+            }
+        }
+
+        if (wanted("dock-suara"))
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var sheet = new Window { WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false, Left = -9000, Top = 0, SizeToContent = SizeToContent.WidthAndHeight, Content = row };
+            sheet.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
+            var strip = new StatusStrip(app, host, sheet, false);
+            strip.Build([BarItem.Volume, BarItem.Battery], 34);
+            row.Children.Add(strip);
+            sheet.Show();
+            Pages.SoundList.Sample = () => ([new("a", "Speaker", false), new("b", "Headset Bluetooth", true)], "b");
+            Flyout.Passive = menu => row.Children.Add(menu.Detach());
+            try
+            {
+                foreach (Button icon in strip.Children) icon.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Task.Delay(200);
+                if (row.Children.Count < 2 || ((Border)row.Children[1]).ActualHeight < 195) throw new InvalidOperationException("Pemilih keluaran suara kosong.");
+                save(sheet, "dock-suara", null);
+            }
+            finally { Flyout.Passive = null; Pages.SoundList.Sample = null; sheet.Close(); }
         }
 
         if (wanted("dock-menu"))
@@ -92,7 +197,7 @@ internal static class DockSamples
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var card in cards) { card.VerticalAlignment = VerticalAlignment.Bottom; row.Children.Add(card); }
             var sheet = new Window { WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false, Left = -9000, Top = 0, SizeToContent = SizeToContent.WidthAndHeight, Content = row, Background = Brushes.Transparent };
-            sheet.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Lekuk;component/Ui/Implicit.xaml", UriKind.Relative) });
+            sheet.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
             sheet.Show();
             await Task.Delay(700);
             save(sheet, "dock-menu", null);
@@ -142,6 +247,8 @@ internal static class DockSamples
             for (int i = 0; i < 20; i++) { await Task.Delay(16); seen.Add(window.InputHitTest(spot) is DependencyObject d ? Up(d) : null); }
             Check("ikon di bawah mouse tetap sama saat membesar", seen.Count == 1 && seen.First() == aim, $"{seen.Count} ikon");
             void Change(Action<AppSettings> change) { app.Settings.Update(change); window.Apply(); } // jendela contoh ini tidak diurus DockHost
+            var above = new Point(spot.X, window.PlateArea.Top - 10);
+            Check("area penahan Dock menjangkau atas alas", window.InputHitTest(above) is not null);
             // Ikon sistem di ujung Dock tetap tombol biasa; klik pada ikon aplikasi ditangani Dock.
             Change(s => (s.DockItems, s.DockSystem) = (keep, DockSystem.Always));
             await Task.Delay(400);

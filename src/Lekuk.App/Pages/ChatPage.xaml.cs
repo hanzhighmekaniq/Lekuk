@@ -17,11 +17,14 @@ public partial class ChatPage : PageView
     private MarkdownView? _answer;
     private bool _stale = true, _follow = true, _choosing;
 
-    public ChatPage(AppServices app) : base(app)
+    private readonly Action<Control> _focus;
+
+    public ChatPage(AppServices app, Action<Control>? focus = null) : base(app)
     {
+        _focus = focus ?? (box => App.FocusField(box));
         InitializeComponent();
         Send.Click += (_, _) => { if (App.Chat.Talk.IsBusy) App.Chat.Stop(); else Submit(); };
-        NewChat.Click += (_, _) => { App.Chat.Clear(); App.FocusField(Box); };
+        NewChat.Click += (_, _) => { App.Chat.Clear(); _focus(Box); };
         Picker.Click += (_, _) => Choose(!_choosing);
         EnterKey.Click += (_, _) => App.OpenSettings("Tanya AI");
         CreateKey.Click += (_, _) => Shell.Open(App.Chat.Provider.KeyPage);
@@ -56,7 +59,7 @@ public partial class ChatPage : PageView
         _choosing = false;
     }
 
-    public override void OnSelected() { if (App.Chat.IsReady) App.FocusField(Box); }
+    public override void OnSelected() { if (App.Chat.IsReady) _focus(Box); }
 
     public override bool OnEscape()
     {
@@ -84,7 +87,7 @@ public partial class ChatPage : PageView
         if (LastCopied() is not { } text) return;
         // Diperlihatkan dulu; baru terkirim saat pengguna menekan Enter.
         Box.Text = idea + ":\n\n" + text;
-        App.FocusField(Box);
+        _focus(Box);
         Box.CaretIndex = Box.Text.Length;
         Box.ScrollToEnd();
     }
@@ -114,7 +117,7 @@ public partial class ChatPage : PageView
         Composer.Show(ready && !_choosing);
         NoKeyTitle.Text = T("Tanya AI butuh API key {0}", chat.Provider.Name);
         CreateKey.Content = T("Buka situs {0}", chat.Provider.Name);
-        StartText.Text = T("Tanya apa saja. Obrolan ini hanya ada di memori dan hilang saat Lekuk ditutup.");
+        StartText.Text = T("Tanya apa saja. Obrolan ini hanya ada di memori dan hilang saat HanzDeck ditutup.");
         string? copied = LastCopied();
         ClipPart.Show(copied is not null);
         ClipText.Text = copied is null ? "" : ClipboardHistory.Preview(copied);
@@ -239,7 +242,7 @@ public partial class ChatPage : PageView
         _choosing = open;
         Filter.Text = "";
         Build();
-        if (!open && App.Chat.IsReady) App.FocusField(Box);
+        if (!open && App.Chat.IsReady) _focus(Box);
     }
 
     private void ShowProviders()

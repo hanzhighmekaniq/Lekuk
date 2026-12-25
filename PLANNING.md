@@ -1,6 +1,7 @@
-# Lekuk: planning
+# HanzDeck: planning
 
-Notch interaktif untuk Windows. "Lekuk" adalah nama kerja dan bisa diganti.
+Notch interaktif untuk Windows. Dulu bernama "Lekuk"; sejak 25 Desember 2026 namanya **HanzDeck**.
+Yang tetap memakai nama lama supaya data pengguna tidak hilang: folder data `%LOCALAPPDATA%\Lekuk`, kunci di Credential Manager, catatan di registry, `LEKUK_DATA`, dan nama proyek di kode.
 Acuan fitur: `../Catatan fitur Aya Notch.txt` (tinjauan antarmuka Aya Notch v1.3.5, belum semua fungsinya diuji).
 
 Disusun 23 Desember 2026.
@@ -153,7 +154,7 @@ Hasil ukur Tahap 1 (23 Desember 2026, panel 144 Hz, skala 125%, tersambung listr
 | 60 | 60 | 58,9 FPS | 37,7 ms | 45,6 ms |
 | 30 | 30 | 31,1 FPS | 52,9 ms | 57,3 ms |
 
-CPU saat diam 0,31% dari satu core, memori 114 MB. Ukur ulang: `Lekuk.exe --measure <folder>`.
+CPU saat diam 0,31% dari satu core, memori 114 MB. Ukur ulang: `HanzDeck.exe --measure <folder>`.
 Mode 60 dan 30 rata-ratanya tepat, tetapi jarak antarframe belum merata.
 
 Belum diuji: hover dan klik dengan mouse asli, menu tray, skala 100/150%, dua monitor, monitor 60 Hz. Saat diuji, Aya Notch sedang berjalan dan menutupi posisi yang sama.
@@ -171,7 +172,7 @@ dan pintasan Beranda yang bisa diubah.
 Performa setelah Tahap 2 (panel 144 Hz, laptop sedang dipakai): 127-129 FPS, jeda terburuk 16-20 ms.
 Versi Tahap 1 dalam kondisi serupa: 132-136 FPS. CPU saat diam 0-0,2%, dengan satu lonjakan 4% yang tidak berulang.
 Pelajaran: penyimpanan JSON di thread tampilan membuat animasi macet sekitar 100 ms; sekarang di latar belakang.
-Ukur cepat: `Lekuk.exe --fps <folder>`. Gambar tampilan: `Lekuk.exe --snapshot <folder>`.
+Ukur cepat: `HanzDeck.exe --fps <folder>`. Gambar tampilan: `HanzDeck.exe --snapshot <folder>`.
 
 - [x] Tahap 3: status AI coding (60 tes lulus)
 
@@ -290,10 +291,10 @@ Windows, format jam 12/24, notch minimal dan tipis, pilihan layar dan posisi, se
 
 Bahasa: Indonesia, Inggris, Melayu, Spanyol, dan Rusia. Arab, Portugis, Turki, dan Polandia belum diterjemahkan, jadi tidak ditawarkan.
 Pemilik proyek memutuskan bahasa cukup sampai di sini (24 Desember 2026). Bila berkas terjemahannya ditambahkan ke `src/Lekuk.Core/Bahasa`,
-bahasanya muncul sendiri di aplikasi; di `installer/lekuk.iss` barisnya perlu ditambahkan lagi.
+bahasanya muncul sendiri di aplikasi; di `installer/hanzdeck.iss` barisnya perlu ditambahkan lagi.
 
 Installer: Inno Setup, untuk satu pengguna tanpa hak administrator, sekitar 63 MB. Buat ulang:
-`powershell -ExecutionPolicy Bypass -File installer\buat.ps1`. Hasilnya `artifacts\Lekuk-1.0.0-setup.exe`, tidak masuk Git.
+`powershell -ExecutionPolicy Bypass -File installer\buat.ps1`. Hasilnya `artifacts\HanzDeck-1.0.0-setup.exe`, tidak masuk Git.
 
 Belum diuji: pasang, perbarui, dan hapus di Windows bersih; terjemahan Melayu, Spanyol, dan Rusia oleh penutur aslinya.
 Installer belum ditandatangani, jadi SmartScreen bisa memberi peringatan.

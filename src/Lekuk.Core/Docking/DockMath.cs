@@ -14,10 +14,10 @@ public static class DockMath
     /// <param name="magnify">Skala terbesar; 1 berarti tanpa pembesaran.</param>
     /// <param name="strength">0 sampai 1, untuk peralihan halus saat mouse masuk dan keluar.</param>
     /// <param name="place">Sisi yang tidak ikut melebar.</param>
-    public static Slot[] Layout(IReadOnlyList<double> widths, double size, double gap, double mouse, double magnify, double strength, DockPlace place = DockPlace.Center)
+    public static Slot[] Layout(IReadOnlyList<double> widths, double size, double gap, double mouse, double magnify, double strength, DockPlace place = DockPlace.Center, Slot[]? reuse = null)
     {
         if (place != DockPlace.Center && strength > 0 && magnify > 1) mouse = Undo(widths, size, gap, mouse, magnify, strength, place);
-        var slots = new Slot[widths.Count];
+        var slots = reuse?.Length == widths.Count ? reuse : new Slot[widths.Count];
         double left = 0, before = 0, extra = 0;
         for (int i = 0; i < widths.Count; i++)
         {

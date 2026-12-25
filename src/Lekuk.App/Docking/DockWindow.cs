@@ -39,18 +39,22 @@ public sealed class DockWindow : Window
     private DockPlace _place;
     private double _mouse, _pull, _strength, _hidden;
     private bool _inside, _hide, _full, _moving, _framing, _raised, _names;
-    private TimeSpan _last;
+    private readonly FramePacer _pacer = new();
+    private readonly List<double> _widths = [];
+    private readonly List<DockTile> _row = [];
+    private DockMath.Slot[] _slots = [];
     private DockTile? _under, _pressed, _dragged, _into;
     private Point _pressAt, _dragAt;
     private int _gapAt = -1;
-    private Rect _plateArea;
+    private Rect _plateArea, _restArea;
+    private readonly System.Windows.Threading.DispatcherTimer _leaveDelay = new() { Interval = TimeSpan.FromMilliseconds(160) };
 
     public DockWindow(AppServices app, DockHost host, MonitorBounds monitor)
     {
         (_app, _host, _monitor) = (app, host, monitor);
         (Title, WindowStyle, AllowsTransparency, Background, ResizeMode) = (T("Dock"), WindowStyle.None, true, Brushes.Transparent, ResizeMode.NoResize);
         (ShowInTaskbar, ShowActivated, UseLayoutRounding, WindowStartupLocation, Topmost) = (false, false, false, WindowStartupLocation.Manual, true);
-        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Lekuk;component/Ui/Implicit.xaml", UriKind.Relative) });
+        Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
         SetResourceReference(FontFamilyProperty, "TextFont");
         AllowDrop = true;
 
@@ -59,7 +63,8 @@ public sealed class DockWindow : Window
         _bubble.SetResourceReference(Border.BorderBrushProperty, "Track");
         _name.SetResourceReference(TextBlock.ForegroundProperty, "Fg");
         _stage.RenderTransform = _slide;
-        _stage.Children.Add(_catch);
+        _catch.VerticalAlignment = VerticalAlignment.Bottom;
+        _catch.HorizontalAlignment = HorizontalAlignment.Left;
         _stage.Children.Add(_plate);
         _split.SetResourceReference(Border.BackgroundProperty, "Track");
         _stage.Children.Add(_split);
@@ -67,13 +72,20 @@ public sealed class DockWindow : Window
         // Lebarnya berubah bersama isinya, misalnya jam; ikon aplikasi menyesuaikan.
         _status.SizeChanged += (_, _) => { if (Tail > 0 && Shape(_tiles.Count(t => t.Kind != DockKind.Separator), _tiles.Count(t => t.Kind == DockKind.Separator))) Sync(); Wake(); };
         var root = new Grid();
+        root.Children.Add(_catch);
         root.Children.Add(_stage);
         root.Children.Add(_status);
         root.Children.Add(_edge);
         Content = root;
 
         MouseMove += (_, e) => PointerMove(e.GetPosition(this), e.LeftButton == MouseButtonState.Pressed);
-        MouseLeave += (_, _) => { if (_dragged is null) Leave(); };
+        MouseEnter += (_, _) => { _leaveDelay.Stop(); PointerMove(Mouse.GetPosition(this), false); };
+        MouseLeave += (_, _) => { if (_dragged is null) _leaveDelay.Start(); };
+        _leaveDelay.Tick += (_, _) =>
+        {
+            _leaveDelay.Stop();
+            if (!IsMouseOver && _dragged is null) Leave();
+        };
         // Ditandai selesai: tombol bawaan akan menahan mouse sendiri dan menghalangi geseran.
         // Ikon sistem di ujungnya tetap tombol biasa.
         PreviewMouseLeftButtonDown += (_, e) =>
@@ -128,7 +140,7 @@ public sealed class DockWindow : Window
         _dpi = Fixed is not null ? VisualTreeHelper.GetDpi(this).DpiScaleX : DisplayInfo.ScaleOf(_monitor);
         _place = s.DockPlace;
         _largest = IsBar ? 1 : s.DockMagnify / 100.0;
-        (_edge.Height, _edge.VerticalAlignment) = (2, VerticalAlignment.Bottom);
+        (_edge.Height, _edge.VerticalAlignment) = (4, VerticalAlignment.Bottom);
         _edge.Visibility = s.DockHiding == DockHiding.Never ? Visibility.Collapsed : Visibility.Visible;
         _plate.Opacity = s.DockFade / 100.0;
         (_status.HorizontalAlignment, _status.Margin) = IsBar ? (HorizontalAlignment.Right, new Thickness(0, 0, EndGap, 0)) : (HorizontalAlignment.Left, default);
@@ -311,7 +323,7 @@ public sealed class DockWindow : Window
         bool under = Settings is { DockSpace: DockSpace.Under, DockHiding: DockHiding.Never };
         if (!under && !_raised) return;
         nint front = OverlayWindow.Foreground();
-        bool raised = under && (_raised ? ForegroundWatch.ClassOf(front) is "Progman" or "WorkerW" : ForegroundWatch.IsBehindDesktop(_hwnd));
+        bool raised = under && (_raised ? ForegroundWatch.IsOnDesktop(front) : ForegroundWatch.IsBehindDesktop(_hwnd));
         if (raised == _raised) return;
         _raised = raised;
         Locate();
@@ -321,7 +333,7 @@ public sealed class DockWindow : Window
     private bool Covered()
     {
         var (x, y) = OverlayWindow.Position(_hwnd);
-        var mine = new Rect(x + _plateArea.X * _dpi, y + _plateArea.Y * _dpi, Math.Max(1, _plateArea.Width * _dpi), Math.Max(1, _plateArea.Height * _dpi));
+        var mine = new Rect(x + _restArea.X * _dpi, y + _restArea.Y * _dpi, Math.Max(1, _restArea.Width * _dpi), Math.Max(1, _restArea.Height * _dpi));
         return _host.Running.Apps.SelectMany(a => a.Windows).Any(w => w.Monitor == Device && !AppWindows.IsMinimized(w.Handle) && AppWindows.Bounds(w.Handle) is var b && mine.IntersectsWith(new Rect(b.Left, b.Top, b.Width, b.Height)));
     }
 
@@ -378,6 +390,7 @@ public sealed class DockWindow : Window
         CompositionTarget.Rendering -= OnFrame;
         _bar?.Release();
         _hwnd = 0;
+        _leaveDelay.Stop();
         base.OnClosed(e);
     }
 
@@ -387,18 +400,14 @@ public sealed class DockWindow : Window
     {
         if (_framing || _hwnd == 0) return;
         _framing = true;
-        _last = TimeSpan.Zero;
+        _pacer.Reset();
         CompositionTarget.Rendering += OnFrame;
     }
 
     private void OnFrame(object? sender, EventArgs e)
     {
         var now = ((RenderingEventArgs)e).RenderingTime;
-        if (_last == TimeSpan.Zero) _last = now - TimeSpan.FromMilliseconds(8);
-        double dt = (now - _last).TotalSeconds;
-        if (dt < 1.0 / Math.Max(30, _app.AnimationFps()) - 0.0015) return; // mengikuti batas FPS di pengaturan
-        _last = now;
-        dt = Math.Min(dt, 0.05);
+        if (!_pacer.TryAdvance(now, _app.AnimationFps(), out double dt)) return;
 
         bool animate = SystemParameters.ClientAreaAnimation, busy = false;
         double target = _inside && _dragged is null ? 1 : 0;
@@ -406,10 +415,12 @@ public sealed class DockWindow : Window
         _pull = _strength < 0.02 ? _mouse : Near(_pull, _mouse, dt, 0.022, 0.05);
         double hidden = _hide && !_inside && _dragged is null && !_host.Menus.IsOpenOn(this) && !_host.Peek.IsOpenOn(this) && _status.Current?.IsOpen != true ? 1 : 0;
         _hidden = Near(_hidden, hidden, dt, 0.07);
-        foreach (var tile in _tiles.ToList())
+        _stage.IsHitTestVisible = _status.IsHitTestVisible = hidden == 0;
+        for (int i = _tiles.Count - 1; i >= 0; i--)
         {
+            var tile = _tiles[i];
             tile.Presence = Near(tile.Presence, tile.IsLeaving ? 0 : 1, dt, 0.06);
-            if (tile.IsLeaving && tile.Presence <= 0) { _tiles.Remove(tile); Discard(tile); }
+            if (tile.IsLeaving && tile.Presence <= 0) { _tiles.RemoveAt(i); Discard(tile); continue; }
             busy |= tile.Presence != (tile.IsLeaving ? 0 : 1);
             if (tile.BounceFrom is { } from)
             {
@@ -431,19 +442,40 @@ public sealed class DockWindow : Window
     /// <summary>Lebar tiap isi dan ujung kirinya, tanpa ikon yang digeser tetapi dengan celah untuknya.</summary>
     private (List<double> Widths, double Left) Row(DockTile? without)
     {
-        var widths = _tiles.Where(t => t != without).Select(t => t.BaseWidth * t.Presence).ToList();
+        var widths = _widths;
+        widths.Clear();
+        foreach (var tile in _tiles)
+            if (tile != without) widths.Add(tile.BaseWidth * tile.Presence);
         if (without is not null && _gapAt >= 0) widths.Insert(Math.Min(_gapAt, widths.Count), without.BaseWidth);
         double total = widths.Sum() + _gap * Math.Max(0, widths.Count - 1), side = SideGap, tail = Tail, last = Wide - side - total - tail;
         // Di Dock selebar layar, ikon sistem menempel di kanan; di Dock melayang keduanya satu deretan.
         return (widths, _place switch { DockPlace.Left => side, DockPlace.Right => last, _ => IsBar ? Math.Min((Wide - total) / 2, last) : (Wide - total - tail) / 2 });
     }
 
+    private List<DockTile> RowTiles()
+    {
+        _row.Clear();
+        if (_dragged is null) return _tiles;
+        foreach (var tile in _tiles)
+            if (tile != _dragged) _row.Add(tile);
+        return _row;
+    }
+
+    // Pengukuran dengan lintasan kursor tetap, tanpa bergantung pada kecepatan monitor.
+    internal void SampleFrame(double x)
+    {
+        if (Fixed is null) return;
+        _pull = x;
+        _strength = 1;
+        Arrange(TimeSpan.Zero, false);
+    }
+
     private void Arrange(TimeSpan now, bool settled)
     {
         var (widths, left) = Row(_dragged);
-        var tiles = _tiles.Where(t => t != _dragged).ToList();
-        var slots = DockMath.Layout(widths, _size, _gap, _pull - left, _largest, _strength, _place);
-        double floor = _height - _bottom, icons = floor - 10 - (_names ? 16 : 0), top = icons;
+        var tiles = RowTiles();
+        var slots = _slots = DockMath.Layout(widths, _size, _gap, _pull - left, _largest, _strength, _place, _slots);
+        double floor = _height - _bottom, icons = floor - 10 - (_names ? 16 : 0);
         for (int i = 0, slot = 0; i < tiles.Count; i++, slot++)
         {
             if (slot == _gapAt && _dragged is not null) slot++;
@@ -457,14 +489,17 @@ public sealed class DockWindow : Window
             }
             double x = left + at.Left, center = x + at.Width / 2;
             tile.Move(x, icons - jump, at.Scale, settled);
-            top = Math.Min(top, icons - _size * at.Scale);
-            Canvas.SetLeft(tile.Dot, center - tile.Dot.Width / 2);
-            Canvas.SetTop(tile.Dot, floor - 7);
-            tile.Dot.Opacity = tile.Presence;
+            if (tile.Dot.Visibility == Visibility.Visible)
+            {
+                double dotLeft = center - tile.Dot.Width / 2;
+                if (Canvas.GetLeft(tile.Dot) != dotLeft) Canvas.SetLeft(tile.Dot, dotLeft);
+                if (Canvas.GetTop(tile.Dot) != floor - 7) Canvas.SetTop(tile.Dot, floor - 7);
+                if (tile.Dot.Opacity != tile.Presence) tile.Dot.Opacity = tile.Presence;
+            }
             if (tile.Label.Visibility != Visibility.Visible) continue;
-            tile.Label.Width = at.Width + _gap;
+            if (tile.Label.Width != at.Width + _gap) tile.Label.Width = at.Width + _gap;
             Canvas.SetLeft(tile.Label, center - tile.Label.Width / 2);
-            Canvas.SetTop(tile.Label, icons + 1);
+            if (Canvas.GetTop(tile.Label) != icons + 1) Canvas.SetTop(tile.Label, icons + 1);
         }
         if (_dragged is { } dragged)
         {
@@ -485,14 +520,25 @@ public sealed class DockWindow : Window
             end = _shift.X + _status.ActualWidth + EndGap;
         }
         _plateArea = IsBar ? new(0, floor - _plateHeight, Wide, _plateHeight) : new(start, floor - _plateHeight, Math.Max(0, end - start), _plateHeight);
+        // Area benturan tidak mengikuti pembesaran ikon atau gerak alas.
+        if (IsBar || slots.Length == 0) _restArea = _plateArea;
+        else
+        {
+            double restWidth = widths.Sum() + _gap * (widths.Count - 1) + _pad + (joined ? SplitGap * 2 + 1 + _status.ActualWidth + EndGap : _pad);
+            _restArea = new(left - _pad, floor - _plateHeight, restWidth, _plateHeight);
+        }
         double screenTop = -(_monitor.Height / _dpi - _height); // jendela Dock menempel di dasar layar
         _plate.Move(_plateArea, new(0, screenTop, Wide, _monitor.Height / _dpi));
-        // Celah di antara ikon yang membesar dan di bawah alas ikut menangkap mouse, supaya Dock tidak berkedip dan tepi layar tetap terhitung.
-        double reach = Math.Min(_plateArea.Y, _strength > 0 ? top : _plateArea.Y);
-        (_catch.Width, _catch.Height) = (_plateArea.Width, Math.Max(0, _height - reach));
-        Canvas.SetLeft(_catch, _plateArea.X);
-        Canvas.SetTop(_catch, reach);
-        (_edge.Width, _edge.HorizontalAlignment, _edge.Margin) = (_plateArea.Width, HorizontalAlignment.Left, new Thickness(_plateArea.X, 0, 0, 0));
+        // Area penahan diam di layar, terpisah dari alas yang bergerak.
+        double extra = _inside ? Math.Max(16, _size * (_largest - 1) - _pad + 12) : 0;
+        double x0 = Math.Max(0, Math.Min(_restArea.Left, _plateArea.Left) - (_inside ? 6 : 0));
+        double x1 = Math.Min(Wide, Math.Max(_restArea.Right, _plateArea.Right) + (_inside ? 6 : 0));
+        _catch.Width = Math.Max(0, x1 - x0);
+        _catch.Height = _bottom + _plateHeight + extra;
+        _catch.Margin = new Thickness(x0, 0, 0, 0);
+        _catch.Visibility = _inside || _hidden == 0 ? Visibility.Visible : Visibility.Collapsed;
+        (_edge.Width, _edge.HorizontalAlignment, _edge.Margin) = (_restArea.Width, HorizontalAlignment.Left, new Thickness(_restArea.X, 0, 0, 0));
+        _edge.IsHitTestVisible = !_inside && _hidden > 0;
         _slide.Y = _hidden * (_plateHeight + _bottom + 10);
         Point(slots, tiles, left, icons);
     }
@@ -533,7 +579,7 @@ public sealed class DockWindow : Window
         if (_dragged is not null)
         {
             _dragAt = at;
-            var others = _tiles.Where(t => t != _dragged).ToList();
+            var others = RowTiles();
             int into = -1;
             if (at.Y <= _height - _bottom - _plateHeight - DropOut) _gapAt = -1;
             else

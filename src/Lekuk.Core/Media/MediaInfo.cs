@@ -29,6 +29,14 @@ public sealed record MediaInfo(string AppId, string Title, string Artist, string
     public static DateTimeOffset TrustedUpdate(DateTimeOffset reported, DateTimeOffset now) =>
         reported > now || now - reported > TimeSpan.FromHours(12) ? now : reported;
 
+    // Waktu dari sesi sebelumnya bisa membuat posisi langsung meloncat ke akhir lagu.
+    public static DateTimeOffset PlaybackUpdate(DateTimeOffset reported, DateTimeOffset now, TimeSpan position, TimeSpan duration)
+    {
+        var timestamp = TrustedUpdate(reported, now);
+        return duration > TimeSpan.Zero && (now - timestamp).TotalSeconds + position.TotalSeconds > duration.TotalSeconds + 3
+            ? now : timestamp;
+    }
+
     public static string AppName(string appId)
     {
         string id = appId.ToLowerInvariant();

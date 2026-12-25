@@ -13,6 +13,7 @@ public sealed class BarHost : IDisposable
     private readonly DockHost _dock;
     private readonly Dictionary<string, BarWindow> _windows = [];
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
+    private readonly DispatcherTimer _edge = new() { Interval = TimeSpan.FromMilliseconds(48) };
     private bool _on;
     private string _look = "";
     private ShadeWindow? _shade, _finder;
@@ -20,13 +21,28 @@ public sealed class BarHost : IDisposable
     /// <summary>Panel Pusat Kontrol dan panel pencarian di pojok kanan; dibuat saat pertama kali diperlukan.</summary>
     internal ShadeWindow Shade => _shade ??= new(_app, T("Pusat Kontrol"), (leave, focus) => new ControlPage(_app, 4, leave, focus));
     internal ShadeWindow Finder => _finder ??= new(_app, T("Cari"), (leave, focus) => new SearchPage(_app, 460, leave, focus));
-    internal bool IsShadeOpen => _shade?.IsOpen == true || _finder?.IsOpen == true;
+    private readonly Dictionary<NotchPage, ShadeWindow> _panels = [];
+    internal ShadeWindow Panel(NotchPage id)
+    {
+        if (_panels.TryGetValue(id, out var panel)) return panel;
+        var page = PageCatalog.Get(id);
+        return _panels[id] = new(_app, T(page.Title), (_, focus) =>
+            id == NotchPage.Chat ? new ChatPage(_app, focus) : page.Create(_app));
+    }
+
+    private IEnumerable<ShadeWindow> Panels => _panels.Values.Append(_shade).Append(_finder).OfType<ShadeWindow>();
+    internal bool HasPanelOn(string device) => Panels.Any(p => p.IsVisible && p.Device == device);
     /// <param name="but">Panel yang dibiarkan terbuka.</param>
-    internal void CloseShade(ShadeWindow? but = null) { foreach (var panel in new[] { _shade, _finder }) if (panel != but) panel?.Dismiss(false); }
+    internal void CloseShade(ShadeWindow? but = null) { foreach (var panel in Panels) if (panel != but) panel.Dismiss(false); }
 
     public BarHost(AppServices app, DockHost dock)
     {
         (_app, _dock) = (app, dock);
+        _edge.Tick += (_, _) =>
+        {
+            var cursor = DisplayInfo.Cursor();
+            foreach (var bar in _windows.Values) bar.CheckEdge(cursor);
+        };
         app.Settings.Changed += Sync;
         app.ThemeChanged += Apply;
         app.Tick += OnTick;
@@ -43,7 +59,8 @@ public sealed class BarHost : IDisposable
         var s = _app.Settings.Current;
         if (_on != s.BarOn) { _on = s.BarOn; _dock.Running.Use(_on); if (!_on) CloseShade(); }
         Arrange();
-        string look = string.Join('|', s.Theme, s.Accent, s.StartLogo, s.StartImage, string.Join(',', s.BarLeft), string.Join(',', s.BarRight), s.BarHeight, s.BarMaterial, s.BarColor, s.BarOpacity, s.BarHideMaximized, s.BarDate, s.BarSeconds, s.BarBatteryPercent, s.Clock, s.NotchMonitor, s.NotchOffset, s.ScalePercent, s.SurfaceColor, s.ShowMusicInBar && s.LyricsInBar);
+        _edge.IsEnabled = _on && (s.BarAutoHide || s.BarHideMaximized);
+        string look = string.Join('|', s.BarOn, s.BarAllScreens, s.Theme, s.Accent, s.StartLogo, s.StartImage, string.Join(',', s.BarLeft), string.Join(',', s.BarRight), s.BarHeight, s.BarMaterial, s.BarColor, s.BarOpacity, s.BarAutoHide, s.BarHideMaximized, s.BarDate, s.BarSeconds, s.BarBatteryPercent, s.Clock, s.NotchMonitor, s.NotchOffset, s.ScalePercent, s.SurfaceColor, s.ShowMusicInBar && s.LyricsInBar);
         if (look == _look) return;
         _look = look;
         Apply();
@@ -66,7 +83,11 @@ public sealed class BarHost : IDisposable
         }
     }
 
-    private void Apply() { foreach (var w in _windows.Values) w.Apply(); }
+    private void Apply()
+    {
+        if (!_windows.ContainsKey(_app.NotchMonitor.Device) || !_app.Settings.Current.BarAutoHide) _app.HideIdleNotch(false);
+        foreach (var w in _windows.Values) { w.Apply(); w.CheckSpace(); }
+    }
     private void Refresh() { foreach (var w in _windows.Values) w.Refresh(); }
     private void OnForeground(nint hwnd) { foreach (var w in _windows.Values) w.CheckSpace(); }
     private void OnTick() { foreach (var w in _windows.Values) { w.CheckSpace(); w.Refresh(); } }
@@ -74,12 +95,12 @@ public sealed class BarHost : IDisposable
 
     public void Dispose()
     {
+        _edge.Stop();
         _app.Settings.Changed -= Sync;
         _app.Tick -= OnTick;
         SystemEvents.DisplaySettingsChanged -= OnDisplay;
         foreach (var w in _windows.Values) w.Close();
         _windows.Clear();
-        _shade?.Close();
-        _finder?.Close();
+        foreach (var panel in Panels) panel.Close();
     }
 }

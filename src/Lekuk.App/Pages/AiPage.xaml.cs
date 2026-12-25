@@ -33,7 +33,7 @@ public partial class AiPage : PageView
         (EmptyTitle.Text, EmptyText.Text) = App.Ai.Connection switch
         {
             AiConnection.NotConnected => (T("Pantau Claude Code dari sini"), T("Lihat sesi yang bekerja, butuh izin, atau sudah selesai.")),
-            AiConnection.PortBusy => (T("Tidak bisa menerima status"), T("Port {0} dipakai aplikasi lain. Tutup aplikasi itu, lalu buka ulang Lekuk.", ClaudeHooks.Port)),
+            AiConnection.PortBusy => (T("Tidak bisa menerima status"), T("Port {0} dipakai aplikasi lain. Tutup aplikasi itu, lalu buka ulang HanzDeck.", ClaudeHooks.Port)),
             _ => (T("Belum ada sesi"), T("Sesi Claude Code muncul di sini begitu ada aktivitas.")),
         };
     }

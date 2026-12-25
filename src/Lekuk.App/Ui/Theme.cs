@@ -19,13 +19,18 @@ public static class Theme
     /// <summary>Butiran halus di atas latar notch; null bila dimatikan.</summary>
     public static Brush? Grain { get; private set; }
 
+    private static (bool Light, NotchTheme Theme, string Accent, int Opacity, string Top, string Bottom, SurfaceFill Fill, int Grain)? _applied;
+
     public static void Apply(AppSettings s)
     {
         bool light = s.Theme == NotchTheme.Light || (s.Theme == NotchTheme.Windows && WindowsTheme.AppsUseLight());
+        var key = (light, s.Theme, s.Accent, s.OpacityPercent, s.SurfaceColor, s.SurfaceColor2, s.SurfaceFill, s.SurfaceGrain);
+        if (_applied == key) return;
         var tone = SurfaceTone.From(s, light);
         IsLight = tone.IsLight;
         Fill(Application.Current.Resources, s, tone);
         Grain = MakeGrain(s.SurfaceGrain);
+        _applied = key;
     }
 
     public static bool IsLightFor(PartTheme theme) => theme switch { PartTheme.Dark => false, PartTheme.Light => true, _ => IsLight };

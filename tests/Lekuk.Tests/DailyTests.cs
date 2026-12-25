@@ -135,6 +135,27 @@ public sealed class DailyTests : IDisposable
         Assert.Equal(2, book.Between(Now.Date, Now.Date.AddDays(1)).Count);
     }
 
+    [Fact]
+    public void Progress_follows_every_task_as_it_changes()
+    {
+        var (book, now) = (new TaskBook(_store), DateTime.Now);
+        Assert.Equal(0, book.Progress);
+        long first = book.Add(new("Pertama"), now);
+        Assert.Equal(0, book.Progress);
+        book.SetDone(first, true, now);
+        Assert.Equal(1, book.Progress);
+        long second = book.Add(new("Tanpa jadwal"), now);
+        Assert.Equal(1 / 2.0, book.Progress);
+        long third = book.Add(new("Besok", null, now.AddDays(1)), now);
+        Assert.Equal(1 / 3.0, book.Progress);
+        book.SetDone(second, true, now);
+        Assert.Equal(2 / 3.0, book.Progress);
+        book.Delete(third);
+        Assert.Equal(1, book.Progress);
+        book.SetDone(first, false, now);
+        Assert.Equal(1 / 2.0, book.Progress);
+    }
+
     [Theory]
     [InlineData("rapat besok jam 10 sampai 11")]
     [InlineData("bayar pajak 28 des")]

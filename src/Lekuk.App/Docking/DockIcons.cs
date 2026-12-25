@@ -30,7 +30,7 @@ public static class DockIcons
         try
         {
             bool vector = Path.GetExtension(file).Equals(".svg", StringComparison.OrdinalIgnoreCase);
-            return await Painter.Run(() => vector ? Svg(File.ReadAllText(file), pixels) : Images.Decode(File.ReadAllBytes(file), pixels));
+            return await Painter.Run(() => vector ? Svg(File.ReadAllText(file), pixels) : Images.DecodeFile(file, pixels));
         }
         catch (Exception) { return null; } // pustaka SVG melempar jenis kesalahannya sendiri untuk berkas yang tidak biasa
     }

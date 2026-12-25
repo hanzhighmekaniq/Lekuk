@@ -12,9 +12,22 @@ public static class Images
     public static BitmapSource? Decode(byte[]? bytes, int width)
     {
         if (bytes is null || bytes.Length == 0) return null;
+        using var stream = new MemoryStream(bytes, writable: false);
+        return Decode(stream, width);
+    }
+
+    // BitmapCacheOption.OnLoad melepaskan berkas setelah dekode. Tidak perlu menyalin seluruh foto ke byte[].
+    public static BitmapSource? DecodeFile(string path, int width)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return Decode(stream, width);
+    }
+
+    private static BitmapSource? Decode(Stream source, int width)
+    {
         try
         {
-            var frame = BitmapDecoder.Create(new MemoryStream(bytes), BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
+            var frame = BitmapDecoder.Create(source, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
             var rotation = Turn(frame);
             bool sideways = rotation is Rotation.Rotate90 or Rotation.Rotate270;
             int full = sideways ? frame.PixelHeight : frame.PixelWidth;
@@ -25,7 +38,8 @@ public static class Images
             // Ukuran dekode berlaku sebelum gambarnya diputar.
             if (width < full) { if (sideways) image.DecodePixelHeight = width; else image.DecodePixelWidth = width; }
             image.Rotation = rotation;
-            image.StreamSource = new MemoryStream(bytes);
+            source.Position = 0;
+            image.StreamSource = source;
             image.EndInit();
             image.Freeze();
             return image;

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Lekuk.Core;
 
 namespace Lekuk.Windows;
 
@@ -32,6 +33,18 @@ public static class OverlayWindow
 
     public static void SetTopmost(nint hwnd, bool on) => SetWindowPos(hwnd, on ? -1 : -2, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
 
+    /// <summary>Di atas semua jendela biasa, tetapi di belakang semua jendela lain yang juga selalu di atas, misalnya notch dan Pusat Kontrol.</summary>
+    public static void SetLowestTopmost(nint hwnd)
+    {
+        // Windows menaruh jendela yang baru dijadikan selalu di atas di urutan paling depan, jadi sesudahnya harus dimundurkan.
+        if (!AppWindows.IsTopmost(hwnd)) SetTopmost(hwnd, true);
+        nint last = 0, at = GetTopWindow(0);
+        for (int i = 0; at != 0 && i < 5000; i++, at = GetWindow(at, 2)) if (AppWindows.IsTopmost(at)) last = at;
+        if (last == 0 || last == hwnd) return;
+        PlaceBelow(hwnd, last);
+        if (!AppWindows.IsTopmost(hwnd)) SetTopmost(hwnd, true); // lebih baik terlalu depan daripada tertutup desktop
+    }
+
     /// <summary>Menaruh jendela tepat di belakang jendela lain; ikut selalu di atas bila jendela itu juga.</summary>
     public static void PlaceBelow(nint hwnd, nint above) => SetWindowPos(hwnd, above, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
 
@@ -60,6 +73,21 @@ public static class OverlayWindow
         DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
     }
 
+    /// <summary>Mewarnai bingkai bawaan tanpa mengganti tombol atau area seret Windows.</summary>
+    public static void SetTitleBar(nint hwnd, bool dark, Rgb? background, Rgb? text, Rgb? border)
+    {
+        const int ImmersiveDarkMode = 20, BorderColor = 34, CaptionColor = 35, TextColor = 36;
+        Set(ImmersiveDarkMode, dark ? 1 : 0);
+        if (!OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
+        Set(CaptionColor, ColorRef(background));
+        Set(TextColor, ColorRef(text));
+        Set(BorderColor, ColorRef(border));
+
+        // COLORREF berurutan 0x00BBGGRR. -1 mengembalikan warna pilihan Windows.
+        static int ColorRef(Rgb? color) => color is { } c ? c.R | c.G << 8 | c.B << 16 : -1;
+        void Set(int attribute, int value) => DwmSetWindowAttribute(hwnd, attribute, ref value, sizeof(int));
+    }
+
     public static nint Foreground() => GetForegroundWindow();
     public static void Activate(nint hwnd) { if (hwnd != 0) SetForegroundWindow(hwnd); }
 
@@ -70,6 +98,7 @@ public static class OverlayWindow
     }
 
     [DllImport("user32.dll")] private static extern nint GetWindow(nint hwnd, uint which);
+    [DllImport("user32.dll")] private static extern nint GetTopWindow(nint hwnd);
     private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
     [StructLayout(LayoutKind.Sequential)] private struct WINDOWPOS { public nint Window, After; public int X, Y, Width, Height; public uint Flags; }
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }

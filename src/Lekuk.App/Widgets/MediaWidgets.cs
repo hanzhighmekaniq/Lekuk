@@ -132,7 +132,7 @@ public sealed class GalleryWidget : WidgetView
             for (int tries = 0; tries < Math.Min(8, _files.Length); tries++) // berkas rusak dilewati
             {
                 _index = (_index + 1) % _files.Length;
-                try { if (Images.Decode(File.ReadAllBytes(_files[_index]), pixels) is { } image) return image; }
+                try { if (Images.DecodeFile(_files[_index], pixels) is { } image) return image; }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
             return null;
@@ -140,11 +140,14 @@ public sealed class GalleryWidget : WidgetView
         _busy = false;
         _hint.Text = picture is null ? T("Tidak ada foto di folder ini.") : "";
         if (picture is null) return;
-        _back.Background = _front.Background;
-        _front.Background = new ImageBrush(picture) { Stretch = Stretch.UniformToFill };
+        _back.Background = SystemParameters.ClientAreaAnimation ? _front.Background : null;
+        var current = new ImageBrush(picture) { Stretch = Stretch.UniformToFill };
+        _front.Background = current;
         if (!SystemParameters.ClientAreaAnimation) return;
         var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(500));
         Timeline.SetDesiredFrameRate(fade, 30);
+        fade.FillBehavior = FillBehavior.Stop;
+        fade.Completed += (_, _) => { if (_front.Background == current) _back.Background = null; };
         _front.BeginAnimation(OpacityProperty, fade);
     }
 

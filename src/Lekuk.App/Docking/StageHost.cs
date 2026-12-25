@@ -7,13 +7,12 @@ using Microsoft.Win32;
 
 namespace Lekuk.App.Docking;
 
-/// <summary>Stage Manager: aplikasi yang baru dipakai berjajar di tepi layar dengan gambar jendelanya.</summary>
+/// <summary>Stage Manager: jendela mengikuti urutan Dock dan berjajar di tepi layar dengan gambar jendelanya.</summary>
 public sealed class StageHost : IDisposable
 {
     private readonly AppServices _app;
     private readonly DockHost _dock;
     private readonly Dictionary<string, StageWindow> _windows = [];
-    private readonly Recency<string> _order = new();
     private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private bool _on, _waiting;
     private nint _active;
@@ -34,13 +33,16 @@ public sealed class StageHost : IDisposable
 
     public ImageSource? Picture(nint window) => _dock.Pictures.Of(window);
 
-    /// <summary>Aplikasi untuk layar ini, yang terbaru lebih dulu, tanpa yang sedang dipakai.</summary>
+    // Satu kartu per HWND, termasuk yang aktif. Grup dan pin ganda mengikuti
+    // kemunculan pertama di Dock. Jendela yang tak ditampilkan Dock tetap tersedia.
     public IReadOnlyList<RunningApp> For(string device)
     {
-        var apps = _dock.Running.Apps.ToDictionary(a => a.App.Target);
-        var active = _dock.Running.Of(_dock.Running.Active);
-        return [.. _order.Items.Where(apps.ContainsKey).Select(t => apps[t]).Where(a => a.App != active?.App).Select(a => a with { Windows = [.. a.Windows.Where(w => w.Monitor == device)] })
-            .Where(a => a.Windows.Length > 0).Take(_app.Settings.Current.StageCount)];
+        var windows = _dock.Running.Apps.SelectMany(a => a.Windows
+            .Where(w => w.Monitor == device).Select(w => a with { Windows = [w] }))
+            .ToDictionary(a => a.Windows[0].Handle);
+        var order = _dock.Entries().Where(e => e.Running is not null)
+            .SelectMany(e => e.Running!.Windows).Select(w => w.Handle);
+        return [.. order.Concat(windows.Keys).Distinct().Where(windows.ContainsKey).Select(h => windows[h])];
     }
 
     private void Sync()
@@ -81,7 +83,6 @@ public sealed class StageHost : IDisposable
     {
         if (!_on) return;
         var running = _dock.Running;
-        _order.Keep([.. running.Apps.Select(a => a.App.Target)]);
         if (running.Active != _active)
         {
             nint left = _active;
@@ -93,7 +94,6 @@ public sealed class StageHost : IDisposable
         if (_waiting && running.Of(_active) is { } now)
         {
             _waiting = false;
-            _order.Touch(now.App.Target);
             if (_app.Settings.Current.StageSingle) MinimizeOthers(now.App, _active);
         }
         Refresh();
@@ -110,15 +110,13 @@ public sealed class StageHost : IDisposable
             if (window.Monitor == device && !AppWindows.IsMinimized(window.Handle) && !AppWindows.IsTopmost(window.Handle)) AppWindows.Minimize(window.Handle);
     }
 
-    /// <summary>Memotret ulang jendela yang masih terlihat, saat jajarannya dibuka.</summary>
-    public void Renew(string device) { foreach (var window in For(device).SelectMany(a => a.Windows.Take(2))) _ = _dock.Pictures.Take(window.Handle); }
-
-    private void OnPicture(nint window) { if (_on) Refresh(); }
-
-    /// <summary>Contoh untuk pemeriksa tampilan.</summary>
-    internal void Show(IEnumerable<string> order, IEnumerable<(nint, ImageSource)> pictures)
+    private void OnPicture(nint window)
     {
-        foreach (string target in order.Reverse()) _order.Touch(target);
+        if (_on) foreach (var view in _windows.Values) view.UpdatePicture(window);
+    }
+
+    internal void Show(IEnumerable<(nint, ImageSource)> pictures)
+    {
         foreach (var (window, picture) in pictures) _dock.Pictures.Put(window, picture);
     }
 

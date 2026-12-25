@@ -1,8 +1,9 @@
-# Menguji pasang, perbarui, dan hapus Lekuk di akun Windows yang masih bersih. Jangan dijalankan di akun yang memakai Lekuk.
+# Menguji pasang, perbarui, dan hapus HanzDeck di akun Windows yang masih bersih. Jangan dijalankan di akun yang memakai HanzDeck.
+# Versi 0.9.9 masih bernama Lekuk. Folder data dan catatan di registry tetap memakai nama lama itu.
 # Berkas ini sengaja hanya memakai huruf ASCII, karena Windows PowerShell 5.1 membaca berkas tanpa BOM sebagai ANSI.
 param(
     [string]$Lama = "$PSScriptRoot\Lekuk-0.9.9-setup.exe",
-    [string]$Baru = "$PSScriptRoot\Lekuk-1.0.0-setup.exe",
+    [string]$Baru = "$PSScriptRoot\HanzDeck-1.0.0-setup.exe",
     [string]$Laporan = "$PSScriptRoot\laporan.txt"
 )
 $ErrorActionPreference = 'Stop'
@@ -17,7 +18,7 @@ $penanda = Join-Path $data 'uji-penanda.txt'
 $script:gagal = 0
 
 # Pengaman: uji hapus membuang data Lekuk, jadi berhenti sebelum menyentuh apa pun bila akun ini sudah memakainya.
-if ((Test-Path -LiteralPath $data) -or (Test-Path -LiteralPath $program) -or (Test-Path -LiteralPath $hapus)) {
+if ((Test-Path -LiteralPath $data) -or (Test-Path -LiteralPath $program) -or (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Programs\HanzDeck')) -or (Test-Path -LiteralPath $hapus)) {
     Write-Host 'BERHENTI: akun ini sudah memakai Lekuk. Jalankan uji ini di akun Windows yang baru.' -ForegroundColor Red
     Write-Host 'Tidak ada yang diubah.'
     exit 3
@@ -46,7 +47,7 @@ function Tunggu([double]$detik, [scriptblock]$sampai) {
     return [bool](& $sampai)
 }
 # Hanya Lekuk dari folder pemasangan akun ini; proses milik akun lain tidak ikut terhitung.
-function Berjalan { @(Get-Process Lekuk -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }).Count }
+function Berjalan { @(Get-Process Lekuk, HanzDeck -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }).Count }
 function Versi { if (Test-Path -LiteralPath $exe) { (Get-Item -LiteralPath $exe).VersionInfo.FileVersion -replace '^(\d+\.\d+\.\d+).*$', '$1' } else { 'tidak ada' } }
 function Terdaftar { if (Test-Path -LiteralPath $hapus) { (Get-ItemProperty -LiteralPath $hapus).DisplayVersion } else { 'tidak ada' } }
 function MulaiOtomatis { (Get-ItemProperty -LiteralPath $mulai -ErrorAction SilentlyContinue).Lekuk }
@@ -73,7 +74,7 @@ function BacaPengaturan {
 function Beda($a, $b) { @(@($a.Keys) + @($b.Keys) | Sort-Object -Unique | Where-Object { $a[$_] -ne $b[$_] }) }
 function CatatGalat {
     $galat = Join-Path $data 'galat.txt'
-    if (Test-Path -LiteralPath $galat) { Periksa 'Tidak ada catatan galat Lekuk' $false; Tulis (Get-Content -LiteralPath $galat -Raw) }
+    if (Test-Path -LiteralPath $galat) { Periksa 'Tidak ada catatan galat' $false; Tulis (Get-Content -LiteralPath $galat -Raw) }
 }
 function PeriksaTerhapus([int]$detik = 90) {
     $null = Tunggu $detik { -not (Test-Path -LiteralPath $hapus) -and -not (Test-Path -LiteralPath $program) }
@@ -82,10 +83,10 @@ function PeriksaTerhapus([int]$detik = 90) {
     Periksa 'Tidak terdaftar lagi di daftar aplikasi Windows' ((Terdaftar) -eq 'tidak ada')
     Periksa 'Pintasan Menu Mulai hilang' (-not (Test-Path -LiteralPath $pintasan))
     Periksa 'Tidak lagi mulai bersama Windows' (-not (MulaiOtomatis))
-    Periksa 'Lekuk tidak berjalan lagi' ((Berjalan) -eq 0)
+    Periksa 'HanzDeck tidak berjalan lagi' ((Berjalan) -eq 0)
 }
 
-Set-Content -LiteralPath $Laporan -Value "Uji pemasang Lekuk, $(Get-Date -Format 'yyyy-MM-dd HH:mm')" -Encoding UTF8
+Set-Content -LiteralPath $Laporan -Value "Uji pemasang HanzDeck, $(Get-Date -Format 'yyyy-MM-dd HH:mm')" -Encoding UTF8
 try {
     $os = Get-CimInstance Win32_OperatingSystem
     Tulis "$($os.Caption) build $($os.BuildNumber), bahasa $((Get-UICulture).Name)"
@@ -101,8 +102,8 @@ try {
 
     Tulis "`r`n2. Buka pertama kali" 'Cyan'
     Start-Process -FilePath $exe -ArgumentList '--bahasa', 'id'
-    Periksa 'Lekuk berjalan' (Tunggu 20 { (Berjalan) -gt 0 })
-    Write-Host '  Ikuti pengenalan Lekuk di layar sampai notch muncul di tengah atas.' -ForegroundColor Yellow
+    Periksa 'Aplikasi berjalan' (Tunggu 20 { (Berjalan) -gt 0 })
+    Write-Host '  Ikuti pengenalannya di layar sampai notch muncul di tengah atas.' -ForegroundColor Yellow
     $null = Read-Host '  >> Setelah notch muncul, klik jendela ini lalu tekan Enter'
     Tanya 'pengenalan tampil dan notch muncul' 'Apakah pengenalannya berjalan baik dan notch muncul?'
     Periksa 'Masih berjalan' ((Berjalan) -gt 0)
@@ -115,15 +116,18 @@ try {
     Start-Sleep -Seconds 2
     $sebelum = BacaPengaturan
     $kode = Pasang $Baru 'log-2-perbarui.txt'
+    $lamaExe = $exe; $lamaPintasan = $pintasan
+    $exe = Join-Path $program 'HanzDeck.exe'; $pintasan = Join-Path (Split-Path $pintasan) 'HanzDeck.lnk'
     Periksa 'Pemasang selesai tanpa galat' ($kode -eq 0) "kode $kode"
+    Periksa 'Program dan pintasan bernama Lekuk sudah dibuang' (-not (Test-Path -LiteralPath $lamaExe) -and -not (Test-Path -LiteralPath $lamaPintasan) -and (Test-Path -LiteralPath $pintasan))
     Periksa 'Versi program 1.0.0' ((Versi) -eq '1.0.0') (Versi)
     Periksa 'Versi di daftar aplikasi Windows ikut berubah' ((Terdaftar) -eq '1.0.0') (Terdaftar)
-    Periksa 'Lekuk terbuka lagi sendiri' (Tunggu 20 { (Berjalan) -gt 0 })
+    Periksa 'HanzDeck terbuka lagi sendiri' (Tunggu 20 { (Berjalan) -gt 0 })
     Start-Sleep -Seconds 5
     $beda = Beda $sebelum (BacaPengaturan)
     Periksa 'Pengaturan tidak berubah' ($sebelum.Count -gt 0 -and $beda.Count -eq 0) ($beda -join ', ')
     Periksa 'Data tidak hilang' (Test-Path -LiteralPath $penanda)
-    Periksa 'Tetap mulai bersama Windows' ([bool](MulaiOtomatis))
+    Periksa 'Tetap mulai bersama Windows' ((MulaiOtomatis) -like '*\HanzDeck.exe*')
     Tanya 'notch muncul lagi setelah diperbarui' 'Apakah notch muncul lagi, tanpa mengulang pengenalan?'
 
     Tulis "`r`n4. Hapus, data disimpan" 'Cyan'
@@ -133,10 +137,11 @@ try {
     Periksa 'Data masih ada' ((Test-Path -LiteralPath $penanda) -and (Test-Path -LiteralPath (Join-Path $data 'pengaturan.json')))
 
     Tulis "`r`n5. Pasang lagi, lalu hapus beserta datanya" 'Cyan'
+    $program = Join-Path $env:LOCALAPPDATA 'Programs\HanzDeck'; $exe = Join-Path $program 'HanzDeck.exe'
     $kode = Pasang $Baru 'log-4-pasang-lagi.txt'
     Periksa 'Pemasang selesai tanpa galat' ($kode -eq 0) "kode $kode"
     Start-Process -FilePath $exe
-    Periksa 'Lekuk berjalan' (Tunggu 20 { (Berjalan) -gt 0 })
+    Periksa 'Aplikasi berjalan' (Tunggu 20 { (Berjalan) -gt 0 })
     Tanya 'langsung memakai data lama' 'Apakah notch langsung muncul, tanpa mengulang pengenalan?'
     Write-Host '  Jendela penghapus akan muncul. Pilih Ya untuk menghapus, dan Ya lagi untuk menghapus datanya.' -ForegroundColor Yellow
     $null = Read-Host '  >> Tekan Enter untuk membukanya'

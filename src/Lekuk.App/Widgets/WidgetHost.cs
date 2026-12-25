@@ -20,13 +20,13 @@ public sealed class WidgetHost : IDisposable
         app.Settings.Changed += Sync;
         app.ThemeChanged += Repaint;
         app.Tick += Refresh;
-        app.Media.Changed += Refresh;
+        app.Media.Changed += RefreshMusic;
         app.Water.Changed += Refresh;
         app.Tasks.Changed += Refresh;
         app.Timers.Changed += Refresh;
         app.Notes.Changed += Refresh;
         app.Weather.Changed += Refresh;
-        app.FullscreenChanged += () => { foreach (var w in _windows.Values) w.UpdateVisibility(); };
+        app.FullscreenChanged += UpdateVisibility;
         app.Foreground.Changed += OnForeground;
         // Setelah berpindah jendela, urutannya baru tenang sesaat kemudian.
         _settle.Tick += (_, _) => { _settle.Stop(); CheckDesktop(); };
@@ -105,6 +105,15 @@ public sealed class WidgetHost : IDisposable
         }
     }
 
+    private void UpdateVisibility() { foreach (var w in _windows.Values) w.UpdateVisibility(); }
+
+    private void RefreshMusic()
+    {
+        if (_app.IsFullscreen) return;
+        foreach (var window in _windows.Values)
+            if (window.Kind == WidgetKind.Music) window.Refresh();
+    }
+
     private void Refresh()
     {
         if (_app.IsFullscreen) return;
@@ -125,7 +134,7 @@ public sealed class WidgetHost : IDisposable
     private void CheckDesktop()
     {
         if (_windows.Count == 0) return;
-        bool raised = _raised ? ForegroundWatch.ClassOf(OverlayWindow.Foreground()) is "Progman" or "WorkerW" && !_app.IsFullscreen
+        bool raised = _raised ? ForegroundWatch.IsOnDesktop(OverlayWindow.Foreground()) && !_app.IsFullscreen
             : _windows.Values.First().IsBehindDesktop;
         if (raised == _raised) return;
         _raised = raised;
@@ -137,6 +146,17 @@ public sealed class WidgetHost : IDisposable
     public void Dispose()
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplay;
+        _app.Settings.Changed -= Sync;
+        _app.ThemeChanged -= Repaint;
+        _app.Tick -= Refresh;
+        _app.Media.Changed -= RefreshMusic;
+        _app.Water.Changed -= Refresh;
+        _app.Tasks.Changed -= Refresh;
+        _app.Timers.Changed -= Refresh;
+        _app.Notes.Changed -= Refresh;
+        _app.Weather.Changed -= Refresh;
+        _app.Foreground.Changed -= OnForeground;
+        _app.FullscreenChanged -= UpdateVisibility;
         _settle.Stop();
         foreach (var window in _windows.Values) window.Close();
         _windows.Clear();

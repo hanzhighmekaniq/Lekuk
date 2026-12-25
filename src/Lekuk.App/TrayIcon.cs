@@ -46,9 +46,9 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add(fps);
 
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add(T("Tutup Lekuk"), null, (_, _) => exit());
+        menu.Items.Add(T("Tutup HanzDeck"), null, (_, _) => exit());
 
-        _icon = new Forms.NotifyIcon { Text = "Lekuk", ContextMenuStrip = menu };
+        _icon = new Forms.NotifyIcon { Text = "HanzDeck", ContextMenuStrip = menu };
         Paint();
         _icon.Visible = true;
         app.ThemeChanged += Paint;
@@ -86,10 +86,8 @@ public sealed class TrayIcon : IDisposable
         using (var g = Drawing.Graphics.FromImage(bitmap))
         {
             g.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.FillRectangle(color, 1, 5, 30, 3);
-            g.FillRectangle(color, 6, 5, 20, 11);
-            g.FillEllipse(color, 6, 8, 16, 16);
-            g.FillEllipse(color, 10, 8, 16, 16);
+            // Bentuk yang sama dengan logonya; ukurannya genap supaya tetap tajam saat dikecilkan ke 16 piksel.
+            foreach (var (column, row) in Ui.Logo.Tiles) g.FillRectangle(color, 2 + column * 10, 2 + row * 10, 8, 8);
         }
         // Ikon hidup selama aplikasi berjalan; Windows membebaskan handle saat proses berakhir.
         return Drawing.Icon.FromHandle(bitmap.GetHicon());

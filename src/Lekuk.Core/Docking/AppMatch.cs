@@ -33,10 +33,9 @@ public sealed class AppMatch
     /// <param name="id">AppUserModelID jendela; kosong bila tidak ada.</param>
     public KnownApp Find(string id, string path)
     {
+        path = Settled(path);
         if (id.Length > 0 && _byId.TryGetValue(id, out var app)) return app;
-        if (path.Length > 0 && !Own.Contains(id) && _byPath.TryGetValue(path, out app) && !IsWebApp(id)) return app;
-        // Discord, GitHub Desktop, dan sejenisnya: programnya di folder tiap versi, sedangkan pintasannya menuju Update.exe di folder induknya.
-        if (SquirrelRoot(path) is { } root && _byPath.TryGetValue(root + @"\Update.exe", out app)) return app;
+        if (path.Length > 0 && !Own.Contains(id) && !IsWebApp(id) && ByPath(path) is { } known) return known;
         if (IsExplorer(path) && _byId.TryGetValue("Microsoft.Windows.Explorer", out app)) return app;
         string name = System.IO.Path.GetFileNameWithoutExtension(FileName(path));
         return new(name.Length > 0 ? char.ToUpper(name[0]) + name[1..] : id, path.Length > 0 && !IsWebApp(id) && !Own.Contains(id) ? path : Folder + id, path);
@@ -59,8 +58,30 @@ public sealed class AppMatch
         if (item.Kind != DockKind.App) return false;
         if (Same(item.Target, app.Target) || item.Id.Length > 0 && Same(Folder + item.Id, app.Target)) return true;
         if (item.Arguments.Length > 0 || app.Path.Length == 0 || app.Target.StartsWith(Folder, StringComparison.OrdinalIgnoreCase) && Own.Contains(app.Target[Folder.Length..])) return false;
-        return Same(item.Target, app.Path) || Same(item.Program, app.Path) || item.Target.StartsWith(Folder, StringComparison.OrdinalIgnoreCase)
+        // Yang disematkan lewat berkas programnya tetap dikenali setelah aplikasinya berpindah ke folder versi baru.
+        return SameProgram(item.Target, app) || SameProgram(item.Program, app) || item.Target.StartsWith(Folder, StringComparison.OrdinalIgnoreCase)
             && _byId.TryGetValue(item.Target[Folder.Length..], out var known) && Same(known.Path, app.Path) && !IsWebApp(app.Target);
+    }
+
+    private bool SameProgram(string file, KnownApp app)
+    {
+        if (!file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return Same(file, app.Path);
+        file = Settled(file);
+        return Same(file, app.Path) || !IsWebApp(app.Target) && (ByPath(file) is { } known ? known == app : SquirrelRoot(file) is { } root && Same(root, SquirrelRoot(app.Path) ?? "") && Same(FileName(file), FileName(app.Path)));
+    }
+
+    private KnownApp? ByPath(string path)
+    {
+        if (_byPath.TryGetValue(path, out var app)) return app;
+        // Discord, GitHub Desktop, dan sejenisnya: programnya di folder tiap versi, sedangkan pintasannya menuju Update.exe atau program pembuka di folder induknya.
+        return SquirrelRoot(path) is { } root && (_byPath.TryGetValue(root + @"\Update.exe", out app) || _byPath.TryGetValue(root + @"\" + FileName(path), out app)) ? app : null;
+    }
+
+    /// <summary>Telegram dan sejenisnya memperbarui diri selagi berjalan: program yang masih terbuka diganti namanya menjadi "Telegram.exe.old".</summary>
+    private static string Settled(string path)
+    {
+        int name = path.LastIndexOfAny(['\\', '/']) + 1, end = path.LastIndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+        return end > name && end + 4 < path.Length && path[end + 4] is '.' or '~' or '_' or '-' ? path[..(end + 4)] : path;
     }
 
     // Aplikasi web dari Chrome dan Edge punya identitas sendiri walau programnya sama.

@@ -1,26 +1,26 @@
-﻿; Installer Lekuk untuk satu pengguna, tanpa hak administrator. Dibuat lewat buat.ps1, yang mengisi Versi, Sumber, dan Hasil.
+﻿; Installer HanzDeck untuk satu pengguna, tanpa hak administrator. Dibuat lewat buat.ps1, yang mengisi Versi, Sumber, dan Hasil.
 
 [Setup]
 AppId={{6B0E2C5D-8F43-4E1C-9C57-3D2A7F10B6E4}
-AppName=Lekuk
+AppName=HanzDeck
 AppVersion={#Versi}
-AppVerName=Lekuk {#Versi}
-AppPublisher=Lekuk
+AppVerName=HanzDeck {#Versi}
+AppPublisher=HanzDeck
 VersionInfoVersion={#Versi}
 SetupArchitecture=x64
 MinVersion=10.0.19041
 PrivilegesRequired=lowest
-DefaultDirName={localappdata}\Programs\Lekuk
+DefaultDirName={localappdata}\Programs\HanzDeck
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 AlwaysShowDirOnReadyPage=yes
-SetupMutex=Lekuk.Setup
-; Lekuk ditutup lewat --tutup di bawah; pilihan ini hanya cadangan bila berkasnya masih dipakai.
+SetupMutex=HanzDeck.Setup
+; HanzDeck ditutup lewat --tutup di bawah; pilihan ini hanya cadangan bila berkasnya masih dipakai.
 CloseApplications=yes
 RestartApplications=no
-UninstallDisplayName=Lekuk
-UninstallDisplayIcon={app}\Lekuk.exe
-SetupIconFile=..\src\Lekuk.App\Aset\lekuk.ico
+UninstallDisplayName=HanzDeck
+UninstallDisplayIcon={app}\HanzDeck.exe
+SetupIconFile=..\src\Lekuk.App\Aset\hanzdeck.ico
 WizardStyle=modern dynamic
 WizardImageFile=gambar\samping.png
 WizardImageFileDynamicDark=gambar\samping.png
@@ -31,7 +31,7 @@ ShowLanguageDialog=yes
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir={#Hasil}
-OutputBaseFilename=Lekuk-{#Versi}-setup
+OutputBaseFilename=HanzDeck-{#Versi}-setup
 
 [Languages]
 Name: "id"; MessagesFile: "bahasa\Indonesian.isl"
@@ -54,7 +54,7 @@ id.UninstallAppFullTitle=Hapus %1
 id.SelectLanguageTitle=Pilih bahasa
 id.SelectLanguageLabel=Bahasa untuk pemasangan ini:
 id.ExitSetupTitle=Batalkan pemasangan
-id.ExitSetupMessage=Lekuk belum terpasang. Bila keluar sekarang, tidak ada yang dipasang.%n%nKeluar?
+id.ExitSetupMessage=HanzDeck belum terpasang. Bila keluar sekarang, tidak ada yang dipasang.%n%nKeluar?
 id.WizardReady=Siap memasang
 id.ReadyLabel1=[name] siap dipasang di komputer Anda.
 id.ReadyLabel2a=Klik Pasang untuk melanjutkan.
@@ -73,22 +73,27 @@ id.UninstalledAll=%1 sudah dihapus dari komputer Anda.
 id.ButtonOK=OK
 
 [CustomMessages]
-id.HapusData=Hapus juga data Anda di Lekuk (tugas, catatan, pengaturan, dan API key)?%n%nPilih Tidak jika Anda berencana memasang Lekuk lagi.
-en.HapusData=Also delete your Lekuk data (tasks, notes, settings and API keys)?%n%nChoose No if you plan to install Lekuk again.
-ms.HapusData=Padam juga data Lekuk anda (tugasan, nota, tetapan dan kunci API)?%n%nPilih Tidak jika anda bercadang untuk memasang Lekuk semula.
-ru.HapusData=Удалить также ваши данные Lekuk (задачи, заметки, настройки и ключи API)?%n%nВыберите «Нет», если собираетесь установить Lekuk снова.
-es.HapusData=¿Eliminar también sus datos de Lekuk (tareas, notas, configuración y claves de API)?%n%nElija No si piensa volver a instalar Lekuk.
+id.HapusData=Hapus juga data Anda di HanzDeck (tugas, catatan, pengaturan, dan API key)?%n%nPilih Tidak jika Anda berencana memasang HanzDeck lagi.
+en.HapusData=Also delete your HanzDeck data (tasks, notes, settings and API keys)?%n%nChoose No if you plan to install HanzDeck again.
+ms.HapusData=Padam juga data HanzDeck anda (tugasan, nota, tetapan dan kunci API)?%n%nPilih Tidak jika anda bercadang untuk memasang HanzDeck semula.
+ru.HapusData=Удалить также ваши данные HanzDeck (задачи, заметки, настройки и ключи API)?%n%nВыберите «Нет», если собираетесь установить HanzDeck снова.
+es.HapusData=¿Eliminar también sus datos de HanzDeck (tareas, notas, configuración y claves de API)?%n%nElija No si piensa volver a instalar HanzDeck.
+
+[InstallDelete]
+; Dulu bernama Lekuk; berkas dan pintasan lamanya dibuang saat diperbarui.
+Type: files; Name: "{app}\Lekuk.*"
+Type: files; Name: "{autoprograms}\Lekuk.lnk"
 
 [Files]
 Source: "{#Sumber}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Lekuk"; Filename: "{app}\Lekuk.exe"
+Name: "{autoprograms}\HanzDeck"; Filename: "{app}\HanzDeck.exe"
 
 [Run]
-; Bahasa yang dipilih di sini juga menjadi bahasa Lekuk, kecuali Lekuk sudah pernah dipakai.
-Filename: "{app}\Lekuk.exe"; Parameters: "--bahasa {language}"; Description: "{cm:LaunchProgram,Lekuk}"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\Lekuk.exe"; Flags: nowait skipifnotsilent; Check: WasRunning
+; Bahasa yang dipilih di sini juga menjadi bahasa HanzDeck, kecuali HanzDeck sudah pernah dipakai.
+Filename: "{app}\HanzDeck.exe"; Parameters: "--bahasa {language}"; Description: "{cm:LaunchProgram,HanzDeck}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\HanzDeck.exe"; Flags: nowait skipifnotsilent; Check: WasRunning
 
 [Code]
 var
@@ -102,14 +107,16 @@ end;
 { Versi lama menutup dirinya sendiri: datanya tersimpan dan taskbar kembali lebih dulu. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
+  Exe: String;
   Code: Integer;
 begin
-  Running := FileExists(ExpandConstant('{app}\Lekuk.exe'))
-    and Exec(ExpandConstant('{app}\Lekuk.exe'), '--tutup', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 2);
+  Exe := ExpandConstant('{app}\HanzDeck.exe');
+  if not FileExists(Exe) then Exe := ExpandConstant('{app}\Lekuk.exe');
+  Running := FileExists(Exe) and Exec(Exe, '--tutup', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 2);
   Result := '';
 end;
 
-{ Yang pernah diubah di luar folder Lekuk dikembalikan sebelum berkasnya dihapus. }
+{ Yang pernah diubah di luar folder HanzDeck dikembalikan sebelum berkasnya dihapus. }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Args: String;
@@ -119,5 +126,5 @@ begin
   Args := '--bersihkan';
   if not UninstallSilent and (MsgBox(CustomMessage('HapusData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
     Args := Args + ' --data';
-  Exec(ExpandConstant('{app}\Lekuk.exe'), Args, '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Exec(ExpandConstant('{app}\HanzDeck.exe'), Args, '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;

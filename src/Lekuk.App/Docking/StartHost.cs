@@ -21,6 +21,7 @@ public sealed class StartHost : IDisposable
     {
         (_app, _dock) = (app, dock);
         app.ToggleStart = Toggle;
+        app.StartOnTop = () => _window is { IsOpen: true } menu ? menu.TopDevice : null;
         app.Input.Pressed += OnHotkey;
         app.Input.WindowsKey += OnWindowsKey;
     }

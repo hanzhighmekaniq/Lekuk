@@ -16,11 +16,11 @@ public partial class SettingsWindow
         Rebuilding("Tampilkan Dock", s.DockOn, (x, v) => x.DockOn = v);
         if (!s.DockOn) Note("Aplikasi favorit dan yang sedang berjalan di bawah layar. Saat pertama dinyalakan, isinya diambil dari aplikasi yang tersemat di taskbar.");
         Toggle("Sembunyikan taskbar Windows", s.DockHideTaskbar, (x, v) => x.DockHideTaskbar = v);
-        Note("Taskbar kembali sendiri saat Dock dimatikan atau Lekuk ditutup, juga bila Lekuk berhenti mendadak.");
+        Note("Taskbar kembali sendiri saat Dock dimatikan atau HanzDeck ditutup, juga bila HanzDeck berhenti mendadak.");
         Toggle("Tampilkan di semua layar", s.DockAllScreens, (x, v) => x.DockAllScreens = v);
 
         Header("Susunan");
-        var presets = new StackPanel { Orientation = Orientation.Horizontal };
+        var presets = new WrapPanel();
         foreach (var preset in DockPreset.All)
         {
             var button = new Button { Content = T(preset.Name), Margin = new Thickness(8, 0, 0, 0) };
@@ -75,7 +75,7 @@ public partial class SettingsWindow
             if (AppPicker.Pick(_app, this) is not { } item) return;
             AddItem(new(DockKind.App, item.Name, item.Target));
         });
-        var special = new ComboBox { Width = 210 };
+        var special = new ComboBox { Width = 222 };
         DockKind[] kinds = [.. Enum.GetValues<DockKind>().Where(k => k != DockKind.App && (!DockItem.IsSingle(k) || s.DockItems.All(i => i.Kind != k)))];
         special.Items.Add(T("Pilih"));
         foreach (var kind in kinds) special.Items.Add(T(DockText.Name(kind)));
@@ -108,7 +108,7 @@ public partial class SettingsWindow
             var dialog = new OpenFolderDialog { Title = T("Folder paket ikon") };
             if (dialog.ShowDialog(this) == true) Set(dialog.FolderName);
         };
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, Children = { name, pick } };
+        var panel = new WrapPanel { Children = { name, pick } };
         if (current.Length > 0)
         {
             var clear = new Button { Content = T("Hapus"), Margin = new Thickness(8, 0, 0, 0) };
@@ -128,7 +128,8 @@ public partial class SettingsWindow
         Toggle("Tampilkan bar atas", s.BarOn, (x, v) => x.BarOn = v);
         Note("Bar tipis di belakang notch, terpisah dari Dock. Aplikasi yang memakai menu klasik Windows, seperti File dan Edit, menunya ikut tampil di sini.");
         Toggle("Tampilkan di semua layar", s.BarAllScreens, (x, v) => x.BarAllScreens = v);
-        Toggle("Sembunyikan saat jendela dimaksimalkan", s.BarHideMaximized, (x, v) => x.BarHideMaximized = v);
+        Toggle("Tampilkan bar dan notch saat kursor di tepi atas", s.BarAutoHide, (x, v) => { x.BarAutoHide = v; Dispatcher.BeginInvoke(Build); });
+        if (!s.BarAutoHide) Toggle("Sembunyikan saat jendela dimaksimalkan", s.BarHideMaximized, (x, v) => x.BarHideMaximized = v);
 
         Header("Tampilan");
         Range("Tinggi bar", 24, 44, 1, " px", s.BarHeight, (x, v) => x.BarHeight = v);
@@ -153,7 +154,7 @@ public partial class SettingsWindow
         var s = _settings.Current;
         BarItem[] free = [.. Enum.GetValues<BarItem>().Except(s.BarLeft).Except(s.BarRight)];
         if (free.Length == 0) return;
-        var box = new ComboBox { Width = 210 };
+        var box = new ComboBox { Width = 222 };
         box.Items.Add(T("Pilih"));
         foreach (var item in free) box.Items.Add(T(BarText.Name(item)));
         box.SelectedIndex = 0;
@@ -175,7 +176,7 @@ public partial class SettingsWindow
         Choice("Letak", [("Di dekat tombolnya", StartPlace.Auto), ("Kiri", StartPlace.Left), ("Tengah", StartPlace.Center), ("Kanan", StartPlace.Right)], s.StartPlace, (x, v) => x.StartPlace = v);
         Choice("Ukuran", [("Kecil", StartSize.Small), ("Sedang", StartSize.Medium), ("Besar", StartSize.Large)], s.StartSize, (x, v) => x.StartSize = v);
         Note("Letak dan ukuran hanya berlaku untuk gaya klasik.");
-        Choice("Logo tombol", [("Lekuk", StartLogo.Lekuk), ("Windows", StartLogo.Windows), ("Kisi titik", StartLogo.Grid), ("Gambar sendiri", StartLogo.Image)], s.StartLogo, (x, v) => { x.StartLogo = v; Dispatcher.BeginInvoke(Build); });
+        Choice("Logo tombol", [("HanzDeck", StartLogo.Lekuk), ("Windows", StartLogo.Windows), ("Kisi titik", StartLogo.Grid), ("Gambar sendiri", StartLogo.Image)], s.StartLogo, (x, v) => { x.StartLogo = v; Dispatcher.BeginInvoke(Build); });
         if (s.StartLogo == StartLogo.Image)
         {
             var pick = new Button { Content = s.StartImage.Length == 0 ? T("Pilih gambar") : T("Ganti gambar") };
@@ -204,9 +205,9 @@ public partial class SettingsWindow
         var s = _settings.Current;
         Header("Stage Manager");
         Toggle("Tampilkan jajaran aplikasi di tepi layar", s.StageOn, (x, v) => x.StageOn = v);
-        Note("Aplikasi yang baru dipakai berjajar dengan gambar jendelanya. Gambarnya hanya disimpan di memori. Jajaran menyingkir bila ada jendela di tempatnya, dan muncul lagi saat mouse menyentuh tepi layar.");
+        Note("Gulir untuk melihat semua jendela sesuai urutan Dock. Saat tertutup aplikasi lain, arahkan kursor ke tepi layar untuk membukanya.");
         Choice("Sisi", [("Kiri", StageSide.Left), ("Kanan", StageSide.Right)], s.StageSide, (x, v) => x.StageSide = v);
-        Range("Jumlah aplikasi", 2, 6, 1, "", s.StageCount, (x, v) => x.StageCount = v);
+        Range("Jendela yang terlihat", 2, 6, 1, "", s.StageCount, (x, v) => x.StageCount = v);
         Toggle("Satu aplikasi pada satu waktu", s.StageSingle, (x, v) => x.StageSingle = v);
         Note("Jendela aplikasi lain diperkecil saat Anda berpindah. Jendela yang selalu di atas dibiarkan.");
     }

@@ -212,7 +212,7 @@ public sealed class TaskbarHider(string folder) : IDisposable
             // Saat baru masuk Windows, Explorer bisa lebih lambat daripada Lekuk.
             for (int i = 0; i < 240 && Taskbar.Windows().Count == 0; i++) Thread.Sleep(500);
             if (Taskbar.Windows().Count == 0) return T("Taskbar Windows tidak ditemukan.");
-            if ((_claim = TaskbarRecord.Claim()) is null) return T("Taskbar sudah disembunyikan oleh Lekuk lain yang sedang berjalan.");
+            if ((_claim = TaskbarRecord.Claim()) is null) return T("Taskbar sudah disembunyikan oleh HanzDeck lain yang sedang berjalan.");
             string? problem = TaskbarRecord.InTurn(Hide);
             if (problem is not null) Unclaim();
             return problem;

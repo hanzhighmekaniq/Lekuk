@@ -95,6 +95,9 @@ public sealed class AppServices : IDisposable
     /// <summary>Menempel clipboard ke aplikasi yang dipakai pengguna sebelum menyentuh notch.</summary>
     public Action PasteIntoPrevious { get; set; } = () => { };
 
+    internal Func<string?> StartOnTop { get; set; } = () => null;
+    internal Func<bool> KeepTopBar { get; set; } = () => false;
+    internal Action<bool> HideIdleNotch { get; set; } = _ => { };
     public Action CloseNotch { get; set; } = () => { };
     /// <summary>Menahan notch tetap terbuka selama halamannya dipakai tanpa mouse, misalnya saat prompter berjalan.</summary>
     public Action<bool> HoldNotch { get; set; } = _ => { };
