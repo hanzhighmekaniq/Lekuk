@@ -81,7 +81,7 @@ public partial class MusicPage : PageView
         CoverBox.Visibility = cassette ? Visibility.Collapsed : Visibility.Visible;
         Cassette.Visibility = cassette ? Visibility.Visible : Visibility.Collapsed;
         Cassette.Label = media.Title;
-        Cover.ImageSource = App.Media.Cover;
+        Cover.Source = App.Media.Cover;
         Track.Text = media.Title;
         Artist.Text = media.Artist;
         Source.Text = MediaInfo.AppName(media.AppId);

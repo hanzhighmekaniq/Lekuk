@@ -10,7 +10,7 @@ namespace Lekuk.App.Pages;
 /// <summary>Pesan Lekuk dan notifikasi Windows hari ini.</summary>
 public partial class NotificationsPage : PageView
 {
-    private bool _denied, _stale = true;
+    private bool _denied, _seen, _stale = true;
     private int _rows;
 
     public NotificationsPage(AppServices app) : base(app)
@@ -28,6 +28,7 @@ public partial class NotificationsPage : PageView
             _denied = !await App.Notices.EnableAsync();
             Invalidate();
         };
+        MouseEnter += (_, _) => _seen = true;
         App.Alerts.TodayChanged += Invalidate;
         App.Notices.Changed += Invalidate;
         App.Settings.Changed += Invalidate;
@@ -36,6 +37,11 @@ public partial class NotificationsPage : PageView
     public override Size PageSize => new(600, Math.Clamp(50 + 4 + 38 + (_rows == 0 ? 34 : _rows * 46) + (App.Notices.IsOn ? 0 : 68) + 14, 190, 336));
 
     public override void Refresh() { if (_stale) Build(); }
+
+    protected override void OnShown() => _seen = IsMouseOver;
+    public override void OnSelected() => _seen = true;
+    // Yang terlewat tetap ditandai selama halamannya terbuka, dan juga bila halaman ini hanya tampil sendiri sebentar.
+    protected override void OnHidden() { if (_seen) App.Alerts.SeeAll(); }
 
     private void Invalidate() { _stale = true; if (IsShown) Build(); }
 
@@ -47,7 +53,7 @@ public partial class NotificationsPage : PageView
         OfferText.Text = _denied ? T("Windows belum memberi izin. Aktifkan akses notifikasi untuk aplikasi desktop di Pengaturan Windows.") : T("Tampilkan juga notifikasi Windows di notch. Isinya hanya dibaca di komputer ini.");
         Allow.Content = _denied ? T("Buka pengaturan") : T("Izinkan");
 
-        var rows = App.Alerts.Today.Select(x => (x.At, Row: Row(x.At, x.Alert)))
+        var rows = App.Alerts.Today.Select(x => (x.At, Row: Row(x)))
             .Concat(App.Notices.Today.Select(n => (At: n.At.LocalDateTime, Row: Row(n)))).OrderByDescending(x => x.At).ToList();
         List.Children.Clear();
         foreach (var (_, row) in rows) List.Children.Add(row);
@@ -57,11 +63,18 @@ public partial class NotificationsPage : PageView
         RequestResize();
     }
 
-    private static FrameworkElement Row(DateTime at, Alert alert)
+    private static FrameworkElement Row(AlertEntry entry)
     {
+        var (at, alert, missed) = entry;
         var glyph = Make.Glyph(alert.Icon, 17);
         glyph.Width = 24;
-        return Make.Row(Body(glyph, alert.Title, alert.Body), null, Time(at));
+        var time = Time(at);
+        if (at.Date != DateTime.Today) time.Text = TaskText.Day(at, DateTime.Now) + ", " + time.Text;
+        if (!missed) return Make.Row(Body(glyph, alert.Title, alert.Body), null, time);
+        glyph.Tint("Accent");
+        time.Text = T("Terlewat, {0}", time.Text);
+        time.Tint("Accent");
+        return Make.Row(Body(glyph, alert.Title, alert.Body), null, time);
     }
 
     private FrameworkElement Row(WindowsNotification n)

@@ -1,11 +1,22 @@
 namespace Lekuk.Core.Shelf;
 
-public sealed record ClipItem(int Id, string Text, DateTimeOffset At, bool IsPinned);
+/// <param name="Small">Gambar kecil untuk daftar.</param>
+/// <param name="Hash">Sidik pikselnya, untuk mengenali gambar yang sama.</param>
+public sealed record ClipImage(byte[] Png, byte[] Small, int Width, int Height, string Hash);
 
-/// <summary>Riwayat teks yang hanya ada di memori.</summary>
+/// <param name="Text">Kosong untuk gambar.</param>
+public sealed record ClipItem(int Id, string Text, DateTimeOffset At, bool IsPinned, ClipImage? Image = null)
+{
+    /// <summary>Sama untuk isi yang sama.</summary>
+    public string Key => Image?.Hash ?? Text;
+}
+
+/// <summary>Riwayat teks dan gambar yang hanya ada di memori.</summary>
 public sealed class ClipboardHistory
 {
     public const int MaxLength = 200_000;
+    /// <summary>Jumlah semua gambar yang diingat, supaya memorinya tidak membengkak.</summary>
+    public const long MaxImageBytes = 48_000_000;
 
     private readonly List<ClipItem> _items = [];
     private int _nextId;
@@ -27,10 +38,20 @@ public sealed class ClipboardHistory
     public void Add(string text, DateTimeOffset now)
     {
         if (string.IsNullOrWhiteSpace(text) || text.Length > MaxLength) return;
-        int old = _items.FindIndex(i => i.Text == text);
+        Put(new(_nextId++, text, now, false));
+    }
+
+    public void Add(ClipImage image, DateTimeOffset now)
+    {
+        if (image.Png.Length <= MaxImageBytes) Put(new(_nextId++, "", now, false, image));
+    }
+
+    private void Put(ClipItem item)
+    {
+        int old = _items.FindIndex(i => i.Key == item.Key);
         bool pinned = old >= 0 && _items[old].IsPinned;
         if (old >= 0) _items.RemoveAt(old);
-        _items.Insert(0, new(_nextId++, text, now, pinned));
+        _items.Insert(0, item with { IsPinned = pinned });
         Trim();
         Changed?.Invoke();
     }
@@ -69,7 +90,18 @@ public sealed class ClipboardHistory
             _items.RemoveAt(last);
             removed = true;
         }
+        for (long total = _items.Sum(Size); total > MaxImageBytes;)
+        {
+            // Yang paling baru selalu disimpan.
+            int last = _items.FindLastIndex(i => i is { IsPinned: false, Image: not null });
+            if (last <= 0) break;
+            total -= Size(_items[last]);
+            _items.RemoveAt(last);
+            removed = true;
+        }
         return removed;
+
+        static long Size(ClipItem item) => item.Image is { } image ? image.Png.Length + image.Small.Length : 0;
     }
 }
 

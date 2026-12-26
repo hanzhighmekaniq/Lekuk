@@ -117,6 +117,9 @@ public partial class IdleBar : UserControl
         Show(Glyph, activity?.Glyph is not null);
         Glyph.Text = activity?.Glyph ?? "";
         Show(CenterPart, Center.Text.Length > 0 || eyes);
+        int missed = app.Alerts.Missed;
+        Show(Missed, missed > 0);
+        MissedText.Text = missed > 9 ? "9+" : missed.ToString(L.Culture);
 
         double? ring = s.Ring switch
         {
@@ -133,7 +136,7 @@ public partial class IdleBar : UserControl
         RingText.Text = $"{Math.Round((ring ?? 0) * 100)}%";
 
         // Mengukur ulang hanya bila isinya berubah.
-        string signature = $"{look}|{eyes}{s.EyeStyle}{shy}|{Logo.Visibility}|{Left.Text}|{Center.Text}|{Extra.Text}|{Right.Text}|{activity?.Glyph}|{activity?.Dot is null}|{activity?.Picture is null}|{sings}|{Ring.Visibility}{(s.RingPercent ? RingText.Text : "")}|{power.PluggedIn}";
+        string signature = $"{look}|{eyes}{s.EyeStyle}{shy}|{Logo.Visibility}|{Left.Text}|{Center.Text}|{Extra.Text}|{Right.Text}|{activity?.Glyph}|{activity?.Dot is null}|{activity?.Picture is null}|{sings}|{Ring.Visibility}{(s.RingPercent ? RingText.Text : "")}|{power.PluggedIn}|{missed}";
         if (signature == _measured)
         {
             if (sings && !open) Sing();
@@ -217,6 +220,7 @@ public partial class IdleBar : UserControl
         bool urgent = session is { NeedsAttention: true };
         if (!urgent && s.ShowMusicInBar && s.LyricsInBar && app.Media.Lyrics is not null && app.Media.Current is { IsPlaying: true } playing)
             return new(playing.Title, session is null ? null : AiPage.StateColor(session.State), app.Media.Cover, app.Media.Cover is null ? "\uE8D6" : null, true);
+        if (!urgent && app.Updates.Percent is { } percent) return new(T("Mengunduh {0}%", percent), Glyph: "\uE896");
         if (!urgent && s.ShowTimerInBar && app.Timers.RunningText(now) is { } time) return new(time, Glyph: "\uE916");
         if (!urgent && s.PrayerInBar && app.Prayer.IsReady && app.Prayer.Next(now) is { } prayer && prayer.At - now < TimeSpan.FromMinutes(15))
             return new($"{prayer.Name} {PrayerService.Left(prayer.At - now)}", Glyph: "\uE823");

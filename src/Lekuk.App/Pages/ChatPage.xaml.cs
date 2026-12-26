@@ -92,7 +92,7 @@ public partial class ChatPage : PageView
         Box.ScrollToEnd();
     }
 
-    private string? LastCopied() => App.Settings.Current.ClipboardEnabled ? App.Shelf.History.Items.MaxBy(i => i.At)?.Text : null;
+    private string? LastCopied() => App.Settings.Current.ClipboardEnabled ? App.Shelf.History.Items.Where(i => i.Image is null).MaxBy(i => i.At)?.Text : null;
 
     private void OnKey(object sender, KeyEventArgs e)
     {

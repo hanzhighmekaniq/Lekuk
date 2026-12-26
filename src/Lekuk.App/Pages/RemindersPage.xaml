@@ -15,7 +15,7 @@
             <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="List" /></ScrollViewer>
             <StackPanel x:Name="Empty" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="{ui:T 'Belum ada pengingat berulang'}" Style="{StaticResource Title}" HorizontalAlignment="Center" />
-                <TextBlock Text="{ui:T 'Tulis pesan dan jaraknya, misalnya setiap 30 menit atau setiap hari 21.00.'}" Style="{StaticResource Dim}" Margin="0,4,0,16" />
+                <TextBlock Text="{ui:T 'Tulis pesan dan jaraknya, misalnya setiap 30 menit, setiap hari 21.00, atau setiap senin jam 8.'}" Style="{StaticResource Dim}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="430" Margin="0,4,0,16" />
             </StackPanel>
             <ui:UndoBar x:Name="Undo" Grid.Row="2" />
         </Grid>

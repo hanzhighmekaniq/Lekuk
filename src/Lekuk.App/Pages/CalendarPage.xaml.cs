@@ -247,6 +247,14 @@ public partial class CalendarPage : PageView
         var main = new DockPanel();
         main.Children.Add(check);
         main.Children.Add(title);
+        if (task.Repeat is { } repeat && !done)
+        {
+            var mark = Make.Glyph("\uE8EE", 12);
+            (mark.ToolTip, mark.Margin) = (repeat.Text, new Thickness(8, 0, 0, 0));
+            mark.Tint("FgDim");
+            main.Children.Insert(1, mark);
+            DockPanel.SetDock(mark, System.Windows.Controls.Dock.Right);
+        }
         return Make.Row(main, null, task.AllDay ? [] : [Make.Text(TaskText.Clock(task.When!.Value))]);
     }
 

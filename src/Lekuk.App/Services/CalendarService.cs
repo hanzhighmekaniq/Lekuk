@@ -33,7 +33,9 @@ public sealed class CalendarService
     private readonly Dictionary<string, string> _tags = [];
     private List<AgendaItem> _items = [];
     private Task _work = Task.CompletedTask;
-    private DateTime _from = DateTime.Today.AddDays(-45), _to = DateTime.Today.AddDays(75), _day = DateTime.Today, _checked = DateTime.Now, _refreshed;
+    private DateTime _from = DateTime.Today.AddDays(-45), _to = DateTime.Today.AddDays(75), _day = DateTime.Today, _checked = DateTime.Now, _next;
+    private int _failures;
+    private bool _refreshing;
     private CalendarSource[] _known = [];
     private int _version;
 
@@ -103,7 +105,7 @@ public sealed class CalendarService
             Ensure(_day.AddDays(-7), _day.AddDays(45));
             Changed?.Invoke();
         }
-        if (now - _refreshed > RefreshEvery && _settings.Current.Calendars.Any(c => c is { IsFile: false, Enabled: true })) _ = RefreshAsync();
+        if (now >= _next && !_refreshing && _settings.Current.Calendars.Any(c => c is { IsFile: false, Enabled: true })) _ = RefreshAsync();
 
         var from = _checked;
         _checked = now;
@@ -120,20 +122,32 @@ public sealed class CalendarService
 
     public async Task RefreshAsync()
     {
-        _refreshed = DateTime.Now;
-        bool changed = false;
-        foreach (var source in _settings.Current.Calendars.Where(c => c is { IsFile: false, Enabled: true }))
+        if (_refreshing) return;
+        _refreshing = true;
+        bool changed = false, failed = false;
+        try
         {
-            if (_secrets.Read(SecretName(source.Id)) is not { } address || !Uri.TryCreate(address, UriKind.Absolute, out var uri))
+            foreach (var source in _settings.Current.Calendars.Where(c => c is { IsFile: false, Enabled: true }))
             {
-                _status[source.Id] = T("Alamatnya hilang. Hapus lalu tambahkan lagi.");
-                continue;
+                if (_secrets.Read(SecretName(source.Id)) is not { } address || !Uri.TryCreate(address, UriKind.Absolute, out var uri))
+                {
+                    _status[source.Id] = T("Alamatnya hilang. Hapus lalu tambahkan lagi.");
+                    continue;
+                }
+                var (text, error) = await DownloadAsync(uri, source.Id);
+                failed |= error is not null;
+                _status[source.Id] = error ?? T("Diperbarui {0}", TaskText.Clock(DateTime.Now));
+                if (text is null) continue;
+                await Task.Run(() => TryWrite(source.Id, text));
+                changed = true;
             }
-            var (text, error) = await DownloadAsync(uri, source.Id);
-            _status[source.Id] = error ?? T("Diperbarui {0}", TaskText.Clock(DateTime.Now));
-            if (text is null) continue;
-            await Task.Run(() => TryWrite(source.Id, text));
-            changed = true;
+        }
+        finally
+        {
+            // Saat baru masuk Windows internetnya sering belum siap, jadi yang gagal dicoba lagi lebih cepat, lalu makin jarang.
+            _failures = failed ? _failures + 1 : 0;
+            _next = DateTime.Now + Backoff.After(_failures, RefreshEvery);
+            _refreshing = false;
         }
         if (changed) Recompute();
         else Changed?.Invoke();

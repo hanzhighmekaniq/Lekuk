@@ -156,6 +156,30 @@ internal static class DockSamples
                 stage.Close();
             }
 
+            // Kartu yang menutup tetap terlihat sebentar, dan urutan yang lain tidak terganggu, juga bila jendelanya berganti lagi di tengah gerakan.
+            var moving = new StageWindow(app, host, stages, new(0, 0, Width, Height, "contoh")) { Fixed = (-20000, 0), Moves = true };
+            moving.Open();
+            await Task.Delay(300);
+            var shown = host.Running.Apps.ToList();
+            int whole = moving.Cards.Count();
+            void Leave(params int[] gone)
+            {
+                host.Running.Show(new(known), [.. shown.Select(a => a with { Windows = [.. a.Windows.Where(w => !gone.Contains((int)w.Handle))] }).Where(a => a.Windows.Length > 0)], 1);
+                moving.Refresh();
+            }
+            bool Tidy() => moving.Cards.SequenceEqual(stages.For("contoh").SelectMany(a => a.Windows).Select(w => (UIElement)moving.At(w.Handle).Card));
+            Leave(2, 6);
+            bool fading = moving.Cards.Count() == whole;
+            await Task.Delay(80);
+            Leave(6, 7);
+            await Task.Delay(500);
+            bool settled = Tidy() && moving.Cards.Count() == whole - 2;
+            Leave();
+            await Task.Delay(500);
+            bool back = Tidy() && moving.Cards.Count() == whole && moving.Cards.All(c => c is FrameworkElement { ActualHeight: > 90 });
+            moving.Close();
+            if (System.Windows.SystemParameters.ClientAreaAnimation && !fading || !settled || !back) throw new InvalidOperationException($"Kartu Stage Manager tidak beres setelah bergerak: {fading} {settled} {back}.");
+
             // Tombol X menutup jendelanya saja, tanpa membukanya lebih dulu.
             bool closed = false, activated = false;
             var real = new Window { Title = "Uji tutup", Left = -20000, Top = 0, Width = 200, Height = 120, ShowActivated = false, ShowInTaskbar = false };
@@ -170,6 +194,7 @@ internal static class DockSamples
             await Task.Delay(400);
             single.Close();
             if (!closed || activated) throw new InvalidOperationException("Tombol X tidak menutup jendelanya saja.");
+            host.Running.Show(new(known), shown, 1); // contoh sesudahnya memakai jendela yang sama
         }
 
         if (wanted("dock-panel"))

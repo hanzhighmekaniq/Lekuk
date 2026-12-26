@@ -30,7 +30,7 @@ public sealed class DockHost : IDisposable
         Running.Changed += OnRunning;
         Glass.Changed += Refresh;
         // Jendela yang digeser tidak dikabarkan ke mana-mana; hanya dipantau bila Dock harus menghindarinya.
-        _watch.Tick += (_, _) => { foreach (var w in _windows.Values) w.CheckSpace(); };
+        _watch.Tick += (_, _) => { foreach (var w in _windows.Values.ToArray()) w.CheckSpace(); };
         app.Settings.Changed += Sync;
         app.ThemeChanged += Refresh;
         app.Tick += OnTick;
@@ -131,10 +131,10 @@ public sealed class DockHost : IDisposable
         return dock?.Tiles.FirstOrDefault(t => t.Running?.Windows.Any(w => w.Handle == window) == true) is { } tile ? dock.PlaceOf(tile) : null;
     }
 
-    private void Refresh() { foreach (var w in _windows.Values) w.Apply(); }
+    private void Refresh() { foreach (var w in _windows.Values.ToArray()) w.Apply(); }
     private void OnRunning()
     {
-        foreach (var w in _windows.Values) w.Sync();
+        foreach (var w in _windows.Values.ToArray()) w.Sync();
         Pictures.Prune();
         Peek.Renew();
         if (_on && _active != Running.Active) Photograph(_active, _active = Running.Active);
@@ -149,15 +149,15 @@ public sealed class DockHost : IDisposable
         if (now != 0 && _on && now == Running.Active && !_app.IsFullscreen) _ = Pictures.Take(now);
     }
 
-    private void OnSystem() { foreach (var w in _windows.Values) w.RefreshStatus(); }
+    private void OnSystem() { foreach (var w in _windows.Values.ToArray()) w.RefreshStatus(); }
     private void OnMedia() { if (_app.Settings.Current.DockItems.Any(i => i.Kind == DockKind.Player)) OnRunning(); }
-    private void OnForeground(nint hwnd) { foreach (var w in _windows.Values) w.CheckSpace(); }
+    private void OnForeground(nint hwnd) { foreach (var w in _windows.Values.ToArray()) w.CheckSpace(); }
     private void OnDisplay(object? sender, EventArgs e) => _watch.Dispatcher.BeginInvoke(() => { Arrange(); Refresh(); });
 
     private void OnTick()
     {
         _taskbar.Keep();
-        foreach (var w in _windows.Values) { w.CheckSpace(); w.RefreshStatus(); }
+        foreach (var w in _windows.Values.ToArray()) { w.CheckSpace(); w.RefreshStatus(); }
         if (_on && DateTime.Now.Second % 5 == 0) CheckTrash();
     }
 
@@ -215,7 +215,7 @@ public sealed class DockHost : IDisposable
         _app.Tick -= OnTick;
         SystemEvents.DisplaySettingsChanged -= OnDisplay;
         _watch.Stop();
-        foreach (var w in _windows.Values) w.Close();
+        foreach (var w in _windows.Values.ToArray()) w.Close();
         _windows.Clear();
         _on = false;
         Peek.Dispose();

@@ -221,6 +221,11 @@
     "a\\s+diario",
     "diariamente"
   ],
+  "weekly": ["los"],
+  "workday": ["d[ií]as?\\s+(?:laborables?|h[aá]bil(?:es)?)"],
+  "monthly": ["cada\\s+mes", "todos\\s+los\\s+meses", "mensualmente"],
+  "yearly": ["cada\\s+año", "todos\\s+los\\s+años", "anualmente"],
+  "and": ["y"],
   "every": [
     "cada",
     "todas\\s+las",

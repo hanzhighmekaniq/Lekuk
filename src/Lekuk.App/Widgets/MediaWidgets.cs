@@ -14,7 +14,7 @@ namespace Lekuk.App.Widgets;
 /// <summary>Lagu yang diputar beserta tombolnya.</summary>
 public sealed class MusicWidget : WidgetView
 {
-    private readonly ImageBrush _cover = new() { Stretch = Stretch.UniformToFill };
+    private readonly CoverArt _cover = new() { CornerRadius = new CornerRadius(12) };
     private readonly TextBlock _title = Bold(15).Own(), _artist = Dim("", 13).Own(), _hint = Hint(T("Tidak ada lagu yang diputar"));
     private readonly Grid _body = new();
     private Button _previous = null!, _play = null!, _next = null!;
@@ -24,12 +24,12 @@ public sealed class MusicWidget : WidgetView
     protected override void Build()
     {
         double size = IsSmall ? 62 : 132;
-        var picture = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(12), Background = _cover }.Drawn();
+        (_cover.Width, _cover.Height) = (size, size);
         var empty = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(12), Child = Make.Glyph("\uE8D6", 22) };
         empty.SetResourceReference(Border.BackgroundProperty, "Soft");
         var art = new Grid();
         art.Children.Add(empty);
-        art.Children.Add(picture);
+        art.Children.Add(_cover);
         _previous = Make.IconButton("\uE892", T("Sebelumnya"), () => _ = App.Media.Previous());
         _play = Make.IconButton("\uE768", T("Putar"), () => _ = App.Media.PlayPause());
         _next = Make.IconButton("\uE893", T("Berikutnya"), () => _ = App.Media.Next());
@@ -64,7 +64,7 @@ public sealed class MusicWidget : WidgetView
         _body.Show(media is not null);
         _hint.Show(media is null);
         if (media is null) return;
-        _cover.ImageSource = App.Media.Cover;
+        _cover.Source = App.Media.Cover;
         _title.Text = media.Title;
         _artist.Text = media.Artist;
         MusicPage.ShowPlayState(_play, media.IsPlaying);

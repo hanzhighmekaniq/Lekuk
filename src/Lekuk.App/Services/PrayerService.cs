@@ -65,13 +65,9 @@ public sealed class PrayerService
         var s = _settings.Current;
         // Lewat dari lima menit, misalnya karena laptop tidur, pengingatnya tidak lagi berguna.
         if (!s.PrayerAlerts && s.PrayerEarlyMinutes == 0 || !IsReady || now - from > TimeSpan.FromMinutes(5)) return;
-        foreach (var time in Day(DateOnly.FromDateTime(Now.DateTime)).Where(t => t.Alerts))
-        {
-            if (s.PrayerEarlyMinutes > 0 && Crossed(time.At.AddMinutes(-s.PrayerEarlyMinutes))) Warn(time);
-            if (s.PrayerAlerts && Crossed(time.At)) Announce(time);
-        }
-
-        bool Crossed(DateTimeOffset at) => at > from && at <= now;
+        foreach (var (time, early) in PrayerTimes.Due(Day, Now.DateTime, from, now, s.PrayerEarlyMinutes))
+            if (early) Warn(time);
+            else if (s.PrayerAlerts) Announce(time);
     }
 
     private void Warn(WorshipTime time)

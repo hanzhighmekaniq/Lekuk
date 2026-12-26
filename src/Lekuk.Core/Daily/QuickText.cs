@@ -4,8 +4,12 @@ using System.Text.RegularExpressions;
 
 namespace Lekuk.Core.Daily;
 
-public sealed record QuickTask(string Title, DateTime? Start = null, DateTime? Due = null, bool AllDay = false);
-public sealed record QuickReminder(string Text, int EveryMinutes, TimeOnly? At);
+public sealed record QuickTask(string Title, DateTime? Start = null, DateTime? Due = null, bool AllDay = false, Repeat? Repeat = null)
+{
+    public DateTime? When => Start ?? Due;
+}
+
+public sealed record QuickReminder(string Text, int EveryMinutes, TimeOnly? At, Repeat? Repeat = null);
 public sealed record QuickMoney(decimal Amount, string Category, string Note);
 
 /// <summary>Membaca jadwal, pengulangan, dan uang dari kalimat biasa dalam bahasa tampilan atau bahasa Inggris.</summary>
@@ -22,15 +26,16 @@ public static class QuickText
     /// <summary>Tugas yang ditulis di halaman kalender; tanpa tanggal berarti tanggal yang sedang dipilih.</summary>
     public static QuickTask TaskOn(string text, DateTime day, DateTime now)
     {
+        if (day.Date != now.Date && !Grammar.HasDate(text) && Grammar.Repeats(text)) return Task(text, day.Date);
         if (day.Date == now.Date || Grammar.HasDate(text)) return Task(text, now) is { Start: null, Due: null } plain ? plain with { Due = day.Date, AllDay = true } : Task(text, now);
         var task = Task(text, day.Date.AddSeconds(-1));
         return task is { Start: null, Due: null } ? task with { Due = day.Date, AllDay = true } : task;
     }
 
-    /// <summary>Contoh: "rapat besok jam 10 sampai 11", "bayar pajak 28 des", "angkat jemuran 10 menit lagi".</summary>
+    /// <summary>Contoh: "rapat besok jam 10 sampai 11", "bayar pajak 28 des", "angkat jemuran 10 menit lagi", "buang sampah setiap senin dan kamis".</summary>
     public static QuickTask Task(string text, DateTime now) => Grammar.Task(text, now);
 
-    /// <summary>Contoh: "minum obat setiap 2 jam", "jurnal setiap hari 21.00".</summary>
+    /// <summary>Contoh: "minum obat setiap 2 jam", "jurnal setiap hari 21.00", "senam setiap jumat jam 6".</summary>
     /// <returns>Null bila kalimatnya tidak memuat jarak pengulangan.</returns>
     public static QuickReminder? Reminder(string text) => Grammar.Reminder(text);
 
@@ -45,7 +50,7 @@ public sealed class QuickGrammar
     private const char Mark = '\u0001';
     private const string Start = @"(?<!\w)", End = @"(?!\w)", Never = "(?!)";
 
-    private readonly Regex _relative, _near, _calendar, _weekday, _clock, _moment, _lead, _tail, _begin, _daily, _every, _bareHour, _amount, _income;
+    private readonly Regex _relative, _near, _calendar, _weekday, _clock, _moment, _lead, _tail, _begin, _daily, _every, _onDays, _workdays, _monthly, _yearly, _bareHour, _amount, _income;
     private readonly (string Name, Regex Words)[] _categories;
     private readonly (Regex Phrase, int Minutes)[] _spans;
     private readonly (Regex Phrase, int Hour)[] _moments;
@@ -105,6 +110,12 @@ public sealed class QuickGrammar
             _begin = New($@"^\s*{Any(w.Begin)}{End}");
             _daily = New($@"{Start}(?:{Any(w.Daily)}|{Any(w.Every)}\s+{part}){End}");
             _every = New($@"{Start}(?:{Any(w.Every)}\s+(?:(?:(?<n>\d{{1,3}})\s*)?{unit}|(?<sp>{spans}))(?:\s+{Any(w.EveryTail)})?|{length}\s+{Any(w.EveryTail)}){End}");
+            string and = Any(w.And), again = $"(?:{Any(w.Every)}|{Any(w.Weekly)})", dayLead = $@"(?:{Any(w.DayLead)}\s+)*";
+            string dayNumber = "(?:" + string.Join('|', w.DayNumber.Select(t => t.Replace("{d}", @"(?<d>\d{1,2})")).DefaultIfEmpty(Never)) + ")";
+            _onDays = New($@"{Start}{again}\s+{dayLead}{days}(?:(?:\s*[,&/]\s*(?:{and}\s+)?|\s+{and}\s+)(?:{again}\s+)?{dayLead}{days})*{after}{End}");
+            _workdays = New($@"{Start}{again}\s+{Any(w.Workday)}{after}{End}");
+            _monthly = New($@"{Start}(?:{Any(w.Monthly)}(?:,?\s+(?:{Any(w.Loose)}\s+)?{dayNumber})?|{Any(w.Every)}\s+{dayNumber}|{dayNumber}\s+{dateLink}{Any(w.Monthly)}){after}{End}");
+            _yearly = New($@"{Start}{Any(w.Yearly)}{End}");
             _bareHour = New($@"{Mark}\s*(?<h>\d{{1,2}})(?![\w.:,/-])");
 
             // Rusia dan Polandia memisahkan ribuan dengan spasi.
@@ -129,10 +140,30 @@ public sealed class QuickGrammar
 
     public bool HasDate(string text) => Prepare(text) is var t && (_relative.IsMatch(t) || _near.IsMatch(t) || _calendar.IsMatch(t) || _weekday.IsMatch(t));
 
+    /// <summary>Kalimatnya memuat pengulangan yang bisa dipakai tugas.</summary>
+    public bool Repeats(string text) => FindRepeat(Prepare(text), true) is not null;
+
     public QuickTask Task(string text, DateTime now)
     {
-        string original = Prepare(text).Trim(), rest = original;
+        string original = Prepare(text).Trim();
+        if (FindRepeat(original, true) is not { } found) return Plain(original, original, now, null, ' ');
 
+        // Jamnya dibaca seperti pada hari biasa: "setiap senin jam 9" berarti pagi, walau sekarang sudah siang.
+        var plain = Plain(original, found.Left, now, now.Date, found.Part);
+        if (plain.Title == Capital(original)) return plain; // hanya jadwal, tanpa judul
+        if (plain.When is not { } when) (when, plain) = (now.Date, plain with { Due = now.Date, AllDay = true });
+        // Yang pertama: hari yang cocok mulai dari tanggal yang ditulis, dan jamnya belum lewat.
+        var from = plain.AllDay || when.Date > now.Date ? when.Date.AddTicks(-1) : now;
+        var first = found.Rule.Next(when, from);
+        var shift = first - when;
+        return plain with { Start = plain.Start + shift, Due = plain.Due + shift, Repeat = found.Rule.From(first) };
+    }
+
+    /// <param name="original">Kalimat utuh, dipakai sebagai judul bila tidak ada sisa selain jadwalnya.</param>
+    /// <param name="day">Hari untuk jam yang ditulis tanpa tanggal; null berarti hari terdekat yang jamnya belum lewat.</param>
+    /// <param name="part">Bagian hari yang sudah terbaca di luar <paramref name="rest"/>.</param>
+    private QuickTask Plain(string original, string rest, DateTime now, DateTime? day, char part)
+    {
         if (_relative.Match(rest) is { Success: true } relative)
         {
             int minutes = Minutes(relative);
@@ -143,12 +174,11 @@ public sealed class QuickGrammar
         }
 
         DateTime? date = null;
-        char part = ' ';
         if (_near.Match(rest) is { Success: true } near)
         {
             bool Has(string name) => near.Groups[name].Success;
             date = Has("tomorrow") ? now.Date.AddDays(1) : Has("later") ? now.Date.AddDays(2) : Has("week") ? now.Date.AddDays(7) : Has("month") ? now.Date.AddMonths(1) : now.Date;
-            part = PartOf(near);
+            if (PartOf(near) is not ' ' and var nearPart) part = nearPart;
             rest = Cut(rest, near);
         }
         else if (_calendar.Matches(rest).Select(m => (Match: m, Date: ReadDate(m, now))).FirstOrDefault(x => x.Date is not null) is { Date: not null } calendar)
@@ -159,13 +189,14 @@ public sealed class QuickGrammar
         else if (_weekday.Match(rest) is { Success: true } weekday)
         {
             int ahead = (Number(weekday, "d", 7) % 7 - (int)now.DayOfWeek + 7) % 7;
-            part = PartOf(weekday);
+            if (PartOf(weekday) is not ' ' and var weekdayPart) part = weekdayPart;
             if (weekday.Groups["eve"].Success) (ahead, part) = ((ahead + 6) % 7, 'n');
             else if (ahead == 0) ahead = 7;
             date = now.Date.AddDays(ahead);
             rest = Cut(rest, weekday);
         }
 
+        date ??= day;
         if (FindClock(rest, date, part, now) is { } clock)
         {
             rest = clock.Text;
@@ -180,21 +211,42 @@ public sealed class QuickGrammar
         QuickTask Done(string title, DateTime? start, DateTime? due, bool allDay) => title.Length == 0 ? new(Capital(original)) : new(Capital(title), start, due, allDay);
     }
 
+    /// <summary>Pengulangan menurut kalender.</summary>
+    /// <param name="tasks">Termasuk setiap hari, setiap beberapa hari, dan setiap tahun; di pengingat ketiganya dibaca dengan cara lain.</param>
+    private (Repeat Rule, string Left, char Part)? FindRepeat(string text, bool tasks)
+    {
+        if (_workdays.Match(text) is { Success: true } work) return Found(new(RepeatUnit.Week, 1, Repeat.Workdays), work);
+        var every = _every.Match(text);
+        // "setiap minggu" berarti sepekan sekali, sedangkan "setiap hari minggu" berarti hari Minggu.
+        if (_onDays.Match(text) is { Success: true } days && !(every.Success && every.Groups["uw"].Success && every.Index == days.Index && every.Length >= days.Length))
+            return Found(new(RepeatUnit.Week, 1, Enumerable.Range(1, 7).Where(i => days.Groups["d" + i].Success).Sum(i => 1 << i % 7)), days);
+        if (_monthly.Match(text) is { Success: true } month && (!month.Groups["d"].Success || int.Parse(month.Groups["d"].Value) is >= 1 and <= 31))
+            return Found(new(RepeatUnit.Month, 1, 0, month.Groups["d"].Success ? int.Parse(month.Groups["d"].Value) : 0), month);
+        if (!tasks) return null;
+        if (_yearly.Match(text) is { Success: true } year) return Found(new(RepeatUnit.Month, 12), year);
+        if (_daily.Match(text) is { Success: true } daily) return Found(new(RepeatUnit.Day), daily);
+        if (!every.Success || Minutes(every) is var minutes && (minutes % 1440 != 0 || minutes > 1440 * 120)) return null;
+        return Found(minutes % 10080 == 0 && !every.Groups["ud"].Success ? new(RepeatUnit.Week, minutes / 10080) : new(RepeatUnit.Day, minutes / 1440), every);
+
+        (Repeat, string, char)? Found(Repeat rule, Match match) => (rule, Cut(text, match), PartOf(match));
+    }
+
     public QuickReminder? Reminder(string text)
     {
         text = Prepare(text);
-        if (_daily.Match(text) is { Success: true } daily)
+        var repeat = FindRepeat(text, false);
+        var daily = _daily.Match(text);
+        if (repeat is not null || daily.Success)
         {
-            // "setiap hari jumat" berarti sepekan sekali, bukan setiap hari; belum didukung.
-            if (_weekday.Matches(text).Any(d => d.Index + d.Length > daily.Index && d.Index <= daily.Index + daily.Length + 1)) return null;
-            string rest = Cut(text, daily);
-            char part = PartOf(daily);
+            string rest = repeat?.Left ?? Cut(text, daily);
+            char part = repeat?.Part ?? PartOf(daily);
             DateTime? at = null;
             if (FindClock(rest, DateTime.UnixEpoch, part, DateTime.UnixEpoch) is { } clock) (at, rest) = (clock.Begin, clock.Text);
             else if (_bareHour.Match(rest) is { Success: true } bare && int.Parse(bare.Groups["h"].Value) <= 24)
                 (at, rest) = (At(DateTime.UnixEpoch, int.Parse(bare.Groups["h"].Value), 0, ' ', part, part == ' '), Cut(rest, bare));
             else if (part != ' ') at = DateTime.UnixEpoch.AddHours(HourOf(part));
             string title = Capital(Clean(rest, out _));
+            if (title.Length > 0 && repeat is { Rule: var rule }) return new(title, 0, TimeOnly.FromDateTime(at ?? DateTime.UnixEpoch.AddHours(HourOf('m'))), rule);
             return title.Length == 0 ? null : at is { } time ? new(title, 0, TimeOnly.FromDateTime(time)) : new(title, 1440, null);
         }
         if (_every.Match(text) is not { Success: true } match) return null;

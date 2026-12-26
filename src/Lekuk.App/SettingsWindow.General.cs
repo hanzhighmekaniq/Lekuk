@@ -8,6 +8,7 @@ using System.Windows.Input;
 using Lekuk.App.Docking;
 using Lekuk.App.Ui;
 using Lekuk.Core;
+using Lekuk.Core.Daily;
 using Lekuk.Core.Docking;
 using Lekuk.Windows;
 using Microsoft.Win32;
@@ -62,10 +63,59 @@ public partial class SettingsWindow
         Action("Simpan tata letak ini ke berkas", "Ekspor", Export);
         Action("Pakai tata letak dari berkas", "Impor", Import);
         Note("Berkasnya tidak memuat kalender, lokasi, catatan, API key, atau data pribadi lain.");
+        BuildBackup();
 
         Header("Pengenalan");
         Action("Pilihan awal, langkah demi langkah", "Ulangi", () => _app.ShowIntro());
         Action("Tur singkat di notch", "Mulai", () => { Close(); _app.ShowTour(); });
+    }
+
+    private void BuildBackup()
+    {
+        var backup = _app.Backup;
+        Header("Cadangan data");
+        Toggle("Cadangkan otomatis setiap hari", _settings.Current.BackupOn, (x, v) => x.BackupOn = v);
+
+        var now = new Button { Content = T("Cadangkan") };
+        now.Click += async (_, _) => Say(await backup.CreateAsync() ? T("Cadangan dibuat.") : T("Cadangan belum bisa dibuat. {0}", backup.Problem ?? ""));
+        var state = Make.Text("", "Dim", 12.5);
+        (state.VerticalAlignment, state.Margin) = (VerticalAlignment.Center, new Thickness(0, 0, 12, 0));
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Children = { state, now } };
+        Row("Cadangkan sekarang", line, now);
+        line.Loaded += (_, _) => { backup.Changed += Show; _ = backup.FindLastAsync(); };
+        line.Unloaded += (_, _) => backup.Changed -= Show;
+        Show();
+
+        var folder = new Button { Content = T("Ganti folder") };
+        folder.Click += (_, _) =>
+        {
+            var dialog = new OpenFolderDialog { Title = T("Pilih folder cadangan") };
+            if (dialog.ShowDialog(this) != true) return;
+            _settings.Update(x => x.BackupFolder = dialog.FolderName);
+            Build();
+        };
+        var open = new Button { Content = T("Buka folder"), Margin = new Thickness(0, 0, 8, 0) };
+        open.Click += (_, _) => { if (Directory.Exists(backup.Folder)) Shell.Open(backup.Folder); else Say(T("Belum ada cadangan.")); };
+        Row("Folder cadangan", new StackPanel { Orientation = Orientation.Horizontal, Children = { open, folder } }, folder, _settings.Current.BackupFolder.Length > 0 ? backup.Folder : null);
+        if (_settings.Current.BackupFolder.Length > 0) Action("Simpan lagi di folder bawaan", "Kembalikan", () => { _settings.Update(x => x.BackupFolder = ""); Build(); });
+
+        Action("Pulihkan dari cadangan", "Pilih cadangan", () => _ = RestoreAsync());
+        Note("Berisi catatan, tugas, keuangan, pengingat, kalender, dan pengaturan. API key tidak ikut. Empat belas cadangan terakhir disimpan; pilih folder OneDrive atau disk lain supaya tetap aman bila disk ini rusak.");
+
+        void Show()
+        {
+            now.IsEnabled = !backup.IsBusy;
+            state.Text = backup.IsBusy ? T("Sedang mencadangkan") : backup.Last is { } last ? T("Terakhir {0}", $"{TaskText.DayInline(last.At, DateTime.Now)} {TaskText.Clock(last.At)}") : T("Belum ada cadangan");
+        }
+    }
+
+    private async Task RestoreAsync()
+    {
+        var dialog = new OpenFileDialog { Title = T("Pilih cadangan"), Filter = "ZIP|*.zip" };
+        if (Directory.Exists(_app.Backup.Folder)) dialog.InitialDirectory = _app.Backup.Folder;
+        if (dialog.ShowDialog(this) != true) return;
+        if (Direction.Ask(this, T("Semua catatan, tugas, keuangan, dan pengaturan diganti dengan isi cadangan ini, lalu HanzDeck dimulai ulang. Data sekarang dicadangkan dulu. Lanjutkan?"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (await _app.Backup.RestoreAsync(dialog.FileName) is { } problem) Say(problem);
     }
 
     private async Task SetFansAsync(SettingsSwitch fans, bool on)
@@ -195,6 +245,7 @@ public partial class SettingsWindow
         {
             var updates = _app.Updates;
             update.Content = T(updates.State switch { UpdateState.Checking => "Sedang mengecek", UpdateState.Downloading => "Sedang mengunduh", _ => updates.Found is null ? "Cek pembaruan" : "Perbarui" });
+            if (updates.Percent is { } percent) update.Content = T("Mengunduh {0}%", percent);
             update.IsEnabled = updates.State is not (UpdateState.Checking or UpdateState.Downloading);
         }
     }

@@ -50,7 +50,7 @@ public partial class RemindersPage : PageView
     {
         var reminder = QuickText.Reminder(Entry.Text);
         Preview.Text = Entry.Text.Trim().Length == 0 ? "" : reminder is null ? T("Tambahkan jaraknya, misalnya: setiap 2 jam")
-            : ReminderBook.Interval(new(0, "", reminder.EveryMinutes, reminder.At, DateTime.Now));
+            : ReminderBook.Interval(new(0, "", reminder.EveryMinutes, reminder.At, DateTime.Now, Repeat: reminder.Repeat?.From(DateTime.Now)));
         Preview.Tint(reminder is null ? "FgDim" : "Fg");
     }
 

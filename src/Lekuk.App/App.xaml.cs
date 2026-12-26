@@ -55,6 +55,7 @@ public partial class App : Application
         string data = Program.CustomFolder ?? AppServices.DefaultFolder;
         if (Program.CustomFolder is null) SettingsWindow.KeepStartsWithWindows();
         new ErrorLog(data).Watch(this, () => { if (!_stopping) Restart(null); });
+        Lekuk.Core.Daily.Backups.Apply(data); // cadangan yang dipilih pengguna sebelum memulai ulang
         _services = CreateServices(data, e.Args is [Program.InLanguage, var code] ? code : null);
         // Pemasangan baru: bahasa dan tampilan dipilih dulu, baru notch-nya muncul.
         if (_services.Settings.IsNew && e.Args is not [Program.StartedByWindows]) ShowIntro(true, () => Begin(e.Args, true));

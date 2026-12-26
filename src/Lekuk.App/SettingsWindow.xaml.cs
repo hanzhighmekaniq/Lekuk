@@ -552,8 +552,9 @@ public partial class SettingsWindow : Window
         Header("Rak dan clipboard");
         Choice("Tampilan", [("Bento", ShelfStyle.Bento), ("Klasik", ShelfStyle.Classic)], s.ShelfStyle, (x, v) => x.ShelfStyle = v);
         Toggle("Mulai dengan rak kosong", s.ShelfStartEmpty, (x, v) => x.ShelfStartEmpty = v);
-        Header("Riwayat teks");
+        Header("Riwayat salinan");
         Toggle("Catat teks yang disalin", s.ClipboardEnabled, (x, v) => x.ClipboardEnabled = v);
+        Toggle("Catat juga gambar yang disalin", s.ClipboardImages, (x, v) => x.ClipboardImages = v);
         Note("Riwayat hanya ada di memori dan hilang saat HanzDeck ditutup. Isi yang ditandai rahasia oleh pengelola kata sandi tidak dicatat.");
         Range("Jumlah yang diingat", 5, 200, 5, "", s.ClipboardLimit, (x, v) => x.ClipboardLimit = v);
         Toggle("Klik langsung menempel", s.ClipboardPasteOnClick, (x, v) => x.ClipboardPasteOnClick = v);

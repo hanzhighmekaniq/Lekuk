@@ -25,7 +25,7 @@ public sealed class StageHost : IDisposable
         app.ThemeChanged += Refresh;
         dock.Running.Changed += OnRunning;
         dock.Pictures.Changed += OnPicture;
-        _watch.Tick += (_, _) => { foreach (var w in _windows.Values) w.CheckSpace(); };
+        _watch.Tick += (_, _) => { foreach (var w in _windows.Values.ToArray()) w.CheckSpace(); };
         SystemEvents.DisplaySettingsChanged += OnDisplay;
         SystemEvents.UserPreferenceChanged += OnWorkArea; // Dock dan bar memesan atau melepas tempatnya
         Sync();
@@ -75,9 +75,9 @@ public sealed class StageHost : IDisposable
         }
     }
 
-    private void Refresh() { foreach (var w in _windows.Values) w.Refresh(); }
-    private void OnWorkArea(object sender, UserPreferenceChangedEventArgs e) => _watch.Dispatcher.BeginInvoke(() => { foreach (var w in _windows.Values) w.Locate(); });
-    private void OnDisplay(object? sender, EventArgs e) => _watch.Dispatcher.BeginInvoke(() => { Arrange(); Refresh(); foreach (var w in _windows.Values) w.Locate(); });
+    private void Refresh() { foreach (var w in _windows.Values.ToArray()) w.Refresh(); }
+    private void OnWorkArea(object sender, UserPreferenceChangedEventArgs e) => _watch.Dispatcher.BeginInvoke(() => { foreach (var w in _windows.Values.ToArray()) w.Locate(); });
+    private void OnDisplay(object? sender, EventArgs e) => _watch.Dispatcher.BeginInvoke(() => { Arrange(); Refresh(); foreach (var w in _windows.Values.ToArray()) w.Locate(); });
 
     private void OnRunning()
     {
@@ -126,7 +126,7 @@ public sealed class StageHost : IDisposable
         SystemEvents.DisplaySettingsChanged -= OnDisplay;
         SystemEvents.UserPreferenceChanged -= OnWorkArea;
         _watch.Stop();
-        foreach (var w in _windows.Values) w.Close();
+        foreach (var w in _windows.Values.ToArray()) w.Close();
         _windows.Clear();
         _dock.Pictures.Changed -= OnPicture;
     }

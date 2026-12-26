@@ -28,6 +28,8 @@ public sealed class StageWindow : Window
     private sealed record CardView(Button Button, Button Close, Border Face, TextBlock Caption, KnownApp App);
     private readonly Dictionary<nint, CardView> _views = [];
     private nint[] _handles = [];
+    /// <summary>Kartu yang sedang menutup: masih terlihat, tetapi tidak lagi dihitung.</summary>
+    private readonly HashSet<UIElement> _leaving = [];
     private HashSet<nint> _visible = [];
     private readonly Border _edge = new() { Width = 3, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)) }, _area;
     private readonly TranslateTransform _slide = new();
@@ -65,6 +67,9 @@ public sealed class StageWindow : Window
 
     public string Device => _monitor.Device;
     internal (int X, int Y)? Fixed { get; init; }
+    /// <summary>Kartunya tetap bergerak walau digambar di luar layar, untuk pemeriksa tampilan.</summary>
+    internal bool Moves { get; init; }
+    internal IEnumerable<UIElement> Cards => _cards.Children.Cast<UIElement>();
     private bool OnRight => _app.Settings.Current.StageSide == StageSide.Right;
 
     public void Open()
@@ -95,12 +100,13 @@ public sealed class StageWindow : Window
         if (_layout is { } old && (old.Right != layout.Right || old.Icons != layout.Icons))
         {
             _cards.Children.Clear();
+            _leaving.Clear();
             _views.Clear();
         }
         _layout = layout;
 
         // Pergantian fokus dan judul tidak perlu membuat ulang ikon, efek, atau tombol.
-        bool moved = apps.Count != _handles.Length;
+        bool moved = apps.Count != _handles.Length, animate = _views.Count > 0 && IsVisible && !_hidden && (Fixed is null || Moves) && Motion.IsOn;
         if (moved) _handles = new nint[apps.Count];
         nint active = _dock.Running.Active;
         for (int i = 0; i < apps.Count; i++)
@@ -112,15 +118,16 @@ public sealed class StageWindow : Window
             {
                 if (view is not null) _cards.Children.Remove(view.Button);
                 _views[handle] = view = Card(app);
-                _cards.Children.Insert(i, view.Button);
+                _cards.Children.Insert(Slot(i), view.Button);
+                if (animate) Enter(view.Button);
                 moved = true;
             }
             else
             {
-                if (_cards.Children[i] != view.Button)
+                if (Slot(i) is var slot && (slot >= _cards.Children.Count || _cards.Children[slot] != view.Button))
                 {
                     _cards.Children.Remove(view.Button);
-                    _cards.Children.Insert(i, view.Button);
+                    _cards.Children.Insert(Slot(i), view.Button);
                     moved = true;
                 }
                 if (view.Caption.Text != window.Title)
@@ -138,17 +145,43 @@ public sealed class StageWindow : Window
             _handles[i] = handle;
         }
         _active = active;
-        if (_views.Count != apps.Count) RemoveMissing(_handles.ToHashSet());
+        if (_views.Count != apps.Count) RemoveMissing(_handles.ToHashSet(), animate);
         if (IsVisible != (!_full && apps.Count > 0)) this.Show(!_full && apps.Count > 0);
         if (relocate) Locate();
         if (moved || relocate) RenewVisible();
     }
 
-    private void RemoveMissing(HashSet<nint> remaining)
+    /// <summary>Letak kartu ke-<paramref name="index"/> tanpa menghitung yang sedang menutup.</summary>
+    private int Slot(int index)
+    {
+        int seen = 0;
+        for (int i = 0; i < _cards.Children.Count; i++)
+            if (!_leaving.Contains(_cards.Children[i]) && seen++ == index) return i;
+        return _cards.Children.Count;
+    }
+
+    private static void Enter(FrameworkElement card)
+    {
+        var fold = new ScaleTransform(1, 1);
+        card.LayoutTransform = fold;
+        fold.Play(ScaleTransform.ScaleYProperty, 1, 240, new System.Windows.Media.Animation.CubicEase(), from: 0, done: () => { if (card.LayoutTransform == fold) card.LayoutTransform = Transform.Identity; });
+        card.Play(OpacityProperty, 1, 240, from: 0);
+    }
+
+    private void Leave(FrameworkElement card)
+    {
+        var fold = new ScaleTransform(1, 1);
+        (card.LayoutTransform, card.IsHitTestVisible) = (fold, false);
+        _leaving.Add(card);
+        card.Play(OpacityProperty, 0, 160);
+        fold.Play(ScaleTransform.ScaleYProperty, 0, 220, new System.Windows.Media.Animation.CubicEase(), done: () => { _cards.Children.Remove(card); _leaving.Remove(card); });
+    }
+
+    private void RemoveMissing(HashSet<nint> remaining, bool animate)
     {
         foreach (var handle in _views.Keys.Where(h => !remaining.Contains(h)).ToArray())
         {
-            _cards.Children.Remove(_views[handle].Button);
+            if (animate) Leave(_views[handle].Button); else _cards.Children.Remove(_views[handle].Button);
             _views.Remove(handle);
             _visible.Remove(handle);
         }
@@ -295,7 +328,7 @@ public sealed class StageWindow : Window
         if (_hwnd == 0) return;
         if (Fixed is not null) { Slide(!_inside && tucks); return; }
         bool full = _app.IsFullscreenOn(_monitor);
-        if (full != _full) { _full = full; this.Show(!full && _cards.Children.Count > 0); }
+        if (full != _full) { _full = full; this.Show(!full && _handles.Length > 0); }
         if (!full) Slide(!_inside && (tucks || Covered()));
     }
 

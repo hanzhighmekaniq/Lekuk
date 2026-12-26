@@ -26,7 +26,7 @@ public static partial class LayoutCode
     /// <summary>Tetap milik penerima, selain <see cref="LayoutFile.Personal"/>: pilihan soal privasi, letak di layarnya, wallpaper, dan catatan dalam.</summary>
     private static readonly string[] Own =
     [
-        nameof(AppSettings.LyricsOnline), nameof(AppSettings.ClipboardEnabled), nameof(AppSettings.NotificationPreview), nameof(AppSettings.QuietMode),
+        nameof(AppSettings.LyricsOnline), nameof(AppSettings.ClipboardEnabled), nameof(AppSettings.ClipboardImages), nameof(AppSettings.NotificationPreview), nameof(AppSettings.QuietMode),
         nameof(AppSettings.FloatingLyricsX), nameof(AppSettings.FloatingLyricsY),
         nameof(AppSettings.WallpaperKind), nameof(AppSettings.WallpaperPalette), nameof(AppSettings.WallpaperSeed), nameof(AppSettings.WallpaperGrain), nameof(AppSettings.WallpaperRotation),
         nameof(AppSettings.WallpaperAllScreens), nameof(AppSettings.WallpaperTile), nameof(AppSettings.WallpaperWhole),

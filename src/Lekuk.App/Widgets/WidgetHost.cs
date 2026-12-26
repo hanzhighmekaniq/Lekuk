@@ -94,7 +94,7 @@ public sealed class WidgetHost : IDisposable
         foreach (string gone in _windows.Keys.Except(wanted.Select(w => w.Id)).ToList())
         {
             _windows.Remove(gone, out var window);
-            window!.Close();
+            window!.Leave();
         }
         foreach (var widget in wanted)
         {

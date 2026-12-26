@@ -12,7 +12,7 @@ public static class LayoutFile
     public static readonly string[] Personal =
     [
         nameof(AppSettings.Place), nameof(AppSettings.PlaceAuto), nameof(AppSettings.WeatherPlace), nameof(AppSettings.Calendars), nameof(AppSettings.CustomTimes), nameof(AppSettings.MusicWebUrl),
-        nameof(AppSettings.ChatProvider), nameof(AppSettings.ChatModels), nameof(AppSettings.ChatInstructions), nameof(AppSettings.MutedApps), nameof(AppSettings.WindowsNotifications),
+        nameof(AppSettings.ChatProvider), nameof(AppSettings.ChatModels), nameof(AppSettings.ChatInstructions), nameof(AppSettings.MutedApps), nameof(AppSettings.WindowsNotifications), nameof(AppSettings.BackupOn), nameof(AppSettings.BackupFolder),
         nameof(AppSettings.CaptureFolder), nameof(AppSettings.PrayerSoundFile), nameof(AppSettings.WallpaperImage), nameof(AppSettings.WallpaperOn), nameof(AppSettings.DockIconFolder),
         nameof(AppSettings.StartImage), nameof(AppSettings.PrompterTitle), nameof(AppSettings.PrompterHint), nameof(AppSettings.NotchMonitor), nameof(AppSettings.LastPage),
         nameof(AppSettings.Language), nameof(AppSettings.HideOnFullscreen), nameof(AppSettings.FanInvited), nameof(AppSettings.UpdateCheck),

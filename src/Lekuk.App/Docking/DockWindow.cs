@@ -196,6 +196,22 @@ public sealed class DockWindow : Window
     /// <summary>Menyamakan ikon dengan isi Dock dan aplikasi yang berjalan.</summary>
     public void Sync()
     {
+        // Selama satu penataan, Windows bisa menyela dengan kabar lain, misalnya layar yang berubah; susulannya menunggu yang ini selesai.
+        if (_syncing) { _again = true; return; }
+        _syncing = true;
+        try
+        {
+            int most = 4;
+            do { _again = false; SyncOnce(); } while (_again && --most > 0);
+        }
+        finally { _syncing = false; }
+        if (_again) Dispatcher.BeginInvoke(Sync);
+    }
+
+    private bool _syncing, _again;
+
+    private void SyncOnce()
+    {
         if (_hwnd == 0) return;
         var s = Settings;
         var wanted = _host.Entries();
@@ -232,7 +248,7 @@ public sealed class DockWindow : Window
         _tiles.AddRange(next);
         _stage.Children.Remove(_bubble);
         _stage.Children.Add(_bubble);
-        foreach (var tile in _tiles)
+        foreach (var tile in next)
         {
             tile.Build(_size, _largest, _dpi, s.DockIconFolder, Theme.IsLightFor(s.DockTheme), _host.IsTrashEmpty);
             tile.Label.Visibility = _names && tile.Kind != DockKind.Separator ? Visibility.Visible : Visibility.Collapsed;
@@ -245,7 +261,7 @@ public sealed class DockWindow : Window
 
     public void Mark()
     {
-        foreach (var tile in _tiles)
+        foreach (var tile in _tiles.ToArray())
             tile.Mark(tile.Running?.Windows.Any(w => w.Handle == _host.Running.Active) == true, tile.Running is { } app && _host.Running.IsFlashing(app));
         Wake();
     }

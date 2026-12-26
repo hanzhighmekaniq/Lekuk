@@ -93,6 +93,24 @@ public static class PrayerTimes
     public static IReadOnlyList<WorshipTime> Custom(DateOnly date, IEnumerable<CustomTime> times) =>
         [.. times.OrderBy(t => t.At).Select(t => new WorshipTime(t.Name, t.Name, new DateTimeOffset(date.ToDateTime(t.At))))];
 
+    /// <summary>Waktu yang tepat baru saja tiba, dan yang pengingat awalnya baru saja tiba.</summary>
+    /// <param name="local">Jam sekarang di kota jadwalnya.</param>
+    /// <param name="early">Berapa menit sebelumnya diingatkan; 0 berarti tidak.</param>
+    public static IEnumerable<(WorshipTime Time, bool Early)> Due(Func<DateOnly, IReadOnlyList<WorshipTime>> day, DateTime local, DateTimeOffset from, DateTimeOffset now, int early)
+    {
+        var today = DateOnly.FromDateTime(local);
+        IEnumerable<WorshipTime> times = day(today);
+        // Pengingat untuk waktu sesaat setelah tengah malam sudah berbunyi sehari sebelumnya.
+        if (early > 0 && DateOnly.FromDateTime(local.AddMinutes(early)) != today) times = times.Concat(day(today.AddDays(1)));
+        foreach (var time in times.Where(t => t.Alerts))
+        {
+            if (early > 0 && Crossed(time.At.AddMinutes(-early))) yield return (time, true);
+            if (Crossed(time.At)) yield return (time, false);
+        }
+
+        bool Crossed(DateTimeOffset at) => at > from && at <= now;
+    }
+
     public static string Name(Prayer prayer) => prayer switch
     {
         Prayer.Imsak => T("Imsak"),

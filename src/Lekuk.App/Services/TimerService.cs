@@ -71,7 +71,7 @@ public sealed class TimerService
         void Finish(Alert alert)
         {
             _file.TrySave(State);
-            _alerts.Show(alert);
+            _alerts.Show(alert with { Pulse = true });
             Changed?.Invoke();
         }
     }

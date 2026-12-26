@@ -49,7 +49,7 @@ public partial class NotchWindow : Window
     private int _displayHz;
     private nint _hwnd, _previousWindow;
     private double _top, _scale = 1, _closedWidth, _closedHeight, _canvasHeight, _offset;
-    private bool _typing, _restoreAfterAlert, _showAll, _heldByPage;
+    private bool _alertSeen, _typing, _restoreAfterAlert, _showAll, _heldByPage;
     private readonly Queue<Alert> _alerts = new();
     private readonly DispatcherTimer _alertTimer = new();
     private Alert? _alert;
@@ -82,7 +82,7 @@ public partial class NotchWindow : Window
         OpenContent.Clip = _clip;
         ClosedPart.Clip = _closedClip;
 
-        Root.MouseEnter += (_, _) => { Controller.PointerEntered(_time.Elapsed); ArmDelay(); };
+        Root.MouseEnter += (_, _) => { _alertSeen = true; Controller.PointerEntered(_time.Elapsed); ArmDelay(); };
         Root.MouseLeave += (_, _) => { Controller.PointerLeft(_time.Elapsed); ArmDelay(); };
         Root.MouseLeftButtonUp += (_, e) =>
         {
@@ -112,6 +112,7 @@ public partial class NotchWindow : Window
         Root.DragLeave += (_, _) => { Controller.PointerLeft(_time.Elapsed); ArmDelay(); };
         Root.Drop += OnDrop;
         MoreButton.Click += (_, _) => ShowAll(!_showAll);
+        MissedButton.Click += (_, _) => SelectPage(NotchPage.Notifications);
         PinButton.Click += (_, _) => TogglePin();
         SettingsButton.Click += (_, _) => _app.OpenSettings();
 
@@ -128,7 +129,9 @@ public partial class NotchWindow : Window
         _app.Tasks.Changed += UpdateIdle;
         _app.Water.Changed += UpdateIdle;
         _app.Passwords.Changed += UpdateIdle;
+        _app.Updates.Changed += UpdateIdle;
         _app.Alerts.Raised += OnAlert;
+        _app.Alerts.TodayChanged += () => { UpdateMissed(); UpdateIdle(); };
         _app.PasteIntoPrevious = PasteIntoPrevious;
         _app.FocusField = box => { BeginTyping(); box.Focus(); };
         _app.HoldNotch = held =>
@@ -372,10 +375,11 @@ public partial class NotchWindow : Window
         UpdateIdle();
     }
 
-    private void OnAiChanged(AiSession session)
+    internal void OnAiChanged(AiSession session)
     {
         var s = _app.Settings.Current;
-        if (session.NeedsAttention ? s.PeekWhenAttention : session.State is AiState.Done or AiState.Failed && s.PeekWhenDone)
+        // Dalam mode tenang statusnya cukup terlihat di bilah tertutup.
+        if (!_app.Alerts.IsQuiet && (session.NeedsAttention ? s.PeekWhenAttention : session.State is AiState.Done or AiState.Failed && s.PeekWhenDone))
             Peek(NotchPage.Ai, PeekTime);
         UpdateIdle();
     }
@@ -396,6 +400,7 @@ public partial class NotchWindow : Window
         TakeVolumeKeys();
         if (look == ClosedLook.Hidden)
         {
+            if (_alert is { } unseen && !_alertSeen) _app.Alerts.Miss(unseen);
             Controller.ForceClose();
             UpdatePin();
             Hide();
@@ -527,6 +532,8 @@ public partial class NotchWindow : Window
         var next = View(id);
         if (_view != next)
         {
+            int from = Array.IndexOf(_navPages, _page), to = Array.IndexOf(_navPages, id);
+            bool slide = _view is not null && Shape.Progress > 0.5 && from >= 0 && to >= 0;
             if (_view is not null)
             {
                 EndTyping(true);
@@ -536,6 +543,8 @@ public partial class NotchWindow : Window
             _view = next;
             next.Visibility = Visibility.Visible;
             if (Controller.IsOpen) next.Play(OpacityProperty, 1, 180, from: 0);
+            // Halaman baru datang dari sisi ikonnya di baris navigasi.
+            if (slide) ((TranslateTransform)next.RenderTransform).Play(TranslateTransform.XProperty, 0, 240, Smooth, from: to > from ? 28 : -28);
         }
         _page = id;
         PageTitle.Text = T(PageCatalog.Get(id).Title);
@@ -543,7 +552,24 @@ public partial class NotchWindow : Window
         next.SetShown(Controller.IsOpen && !HasCard);
         next.Refresh();
         UpdateGlow();
+        UpdateMissed();
         Resize();
+    }
+
+    /// <summary>Lonceng di sebelah tombol sematkan selama ada pengingat yang belum sempat dilihat.</summary>
+    private void UpdateMissed()
+    {
+        int missed = _app.Alerts.Missed;
+        bool shown = missed > 0 && _page != NotchPage.Notifications;
+        if (shown)
+        {
+            string label = T("{0} pengingat terlewat", missed);
+            MissedButton.ToolTip = label;
+            AutomationProperties.SetName(MissedButton, label);
+        }
+        if (shown == (MissedButton.Visibility == Visibility.Visible)) return;
+        MissedButton.Show(shown);
+        if (_view is not null) Resize();
     }
 
     /// <summary>Semua halaman sebagai ubin, saat ikonnya tidak muat di baris navigasi.</summary>
@@ -578,7 +604,7 @@ public partial class NotchWindow : Window
     {
         if (_views.TryGetValue(id, out var view)) return view;
         view = PageCatalog.Get(id).Create(_app);
-        view.Visibility = Visibility.Collapsed;
+        (view.Visibility, view.RenderTransform) = (Visibility.Collapsed, new TranslateTransform());
         view.ResizeRequested += () => { if (_view == view) Resize(); };
         PageHost.Children.Add(view);
         return _views[id] = view;
@@ -590,7 +616,7 @@ public partial class NotchWindow : Window
             : _showAll ? new Size(560, 78 + 74 * ((_navPages.Length + 5) / 6)) : _view!.PageSize;
         // Lebar tab yang baru harus tuntas sebelum jendelanya berubah ukuran: jendela langsung menata isinya, dan tab yang belum selesai dihitung akan terus memakai lebar lamanya.
         Nav.UpdateLayout();
-        MoreButton.Show(_showAll || Nav.DesiredSize.Width > size.Width - 40 - 8 - 2 * 34);
+        MoreButton.Show(_showAll || Nav.DesiredSize.Width > size.Width - 40 - 8 - (MissedButton.Visibility == Visibility.Visible ? 3 : 2) * 34);
         (OpenContent.Width, OpenContent.Height) = (size.Width, size.Height);
         // Selagi mulai terbuka, langsung pakai ukuran akhir agar hanya ada satu gerakan.
         bool instant = !Controller.IsOpen || Shape.Progress < 0.05;
@@ -607,7 +633,7 @@ public partial class NotchWindow : Window
 
     private void OnAlert(Alert alert)
     {
-        if (!IsVisible) return; // notch tersembunyi; ikon tray yang menampilkannya
+        if (!IsVisible) { _app.Alerts.Miss(alert); return; } // notch tersembunyi; ikon tray yang menampilkannya
         _alerts.Enqueue(alert);
         if (_alert is null) NextAlert();
     }
@@ -615,8 +641,9 @@ public partial class NotchWindow : Window
     private void NextAlert()
     {
         if (!_alerts.TryDequeue(out var alert)) return;
-        _alert = alert;
+        (_alert, _alertSeen) = (alert, Root.IsMouseOver);
         _restoreAfterAlert = false;
+        if (alert.Pulse) Pulse();
         EndTyping(true);
         if (alert.Page is { } page)
         {
@@ -641,11 +668,24 @@ public partial class NotchWindow : Window
         _alertTimer.Start();
     }
 
-    private void OnAlertTimeout()
+    internal void OnAlertTimeout()
     {
         // Jangan menghilang selagi pengguna membacanya.
         if (Root.IsMouseOver) { _alertTimer.Interval = TimeSpan.FromSeconds(1.5); return; }
+        if (_alert is { } unseen && !_alertSeen) _app.Alerts.Miss(unseen);
         FinishAlert();
+    }
+
+    /// <summary>Tiga denyut pelan setelah notch selesai terbuka, supaya terlihat dari ujung mata.</summary>
+    private void Pulse()
+    {
+        if (!Motion.IsOn) return;
+        foreach (var property in new[] { ScaleTransform.ScaleXProperty, ScaleTransform.ScaleYProperty })
+            _grip.Play(property, new DoubleAnimation(1, 1.03, TimeSpan.FromMilliseconds(300))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(450), AutoReverse = true, RepeatBehavior = new RepeatBehavior(3), FillBehavior = FillBehavior.Stop,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+            });
     }
 
     private void FinishAlert()

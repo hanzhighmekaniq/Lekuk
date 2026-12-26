@@ -68,6 +68,12 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
                     <Button x:Name="MoreButton" Style="{StaticResource IconButton}" Content="&#xE80A;" Visibility="Collapsed"
                             ToolTip="{ui:T 'Semua halaman'}" AutomationProperties.Name="{ui:T 'Semua halaman'}" />
+                    <Button x:Name="MissedButton" Style="{StaticResource IconButton}" Visibility="Collapsed">
+                        <Grid>
+                            <TextBlock Text="&#xEA8F;" />
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource Accent}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-1,-2,0" />
+                        </Grid>
+                    </Button>
                     <Button x:Name="PinButton" Style="{StaticResource IconButton}" />
                     <Button x:Name="SettingsButton" Style="{StaticResource IconButton}" Content="&#xE713;"
                             ToolTip="{ui:T 'Pengaturan HanzDeck'}" AutomationProperties.Name="{ui:T 'Pengaturan HanzDeck'}" />

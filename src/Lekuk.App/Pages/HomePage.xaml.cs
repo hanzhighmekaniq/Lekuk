@@ -57,7 +57,7 @@ public partial class HomePage : PageView
         Mini.Show(media is not null); // tempatnya dipakai lagu, jadi pindah ke bawah dalam ukuran kecil
         ShowClips();
         if (media is null) return;
-        Cover.ImageSource = App.Media.Cover;
+        Cover.Source = App.Media.Cover;
         Track.Text = media.Title;
         Artist.Text = media.Artist;
         MusicPage.ShowPlayState(Play, media.IsPlaying);

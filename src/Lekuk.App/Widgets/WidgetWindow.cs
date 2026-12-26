@@ -46,8 +46,25 @@ public sealed class WidgetWindow : Window
         HwndSource.FromHwnd(_hwnd)!.AddHook(OnMessage);
         Guard.Keep(this);
         Place();
+        var grow = new ScaleTransform();
+        (_card.RenderTransform, _card.RenderTransformOrigin) = (grow, new Point(0.5, 0.5));
         UpdateVisibility();
         ApplyLevel();
+        if (!IsVisible || !Motion.IsOn) return;
+        _card.Play(OpacityProperty, 1, 220, from: 0);
+        grow.Play(ScaleTransform.ScaleXProperty, 1, 340, Motion.Spring, from: 0.92);
+        grow.Play(ScaleTransform.ScaleYProperty, 1, 340, Motion.Spring, from: 0.92);
+    }
+
+    /// <summary>Mengecil dan memudar dulu, baru ditutup.</summary>
+    public void Leave()
+    {
+        if (!IsVisible || !Motion.IsOn) { Close(); return; }
+        IsHitTestVisible = false;
+        var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseIn };
+        _card.RenderTransform.Play(ScaleTransform.ScaleXProperty, 0.92, 170, ease);
+        _card.RenderTransform.Play(ScaleTransform.ScaleYProperty, 0.92, 170, ease);
+        _card.Play(OpacityProperty, 0, 170, done: Close);
     }
 
     /// <summary>Menerapkan pengaturan terbaru; isinya hanya dibangun ulang bila memang berubah.</summary>

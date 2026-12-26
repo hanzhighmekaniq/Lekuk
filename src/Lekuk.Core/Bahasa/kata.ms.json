@@ -196,6 +196,10 @@
     "hari-hari",
     "hari2"
   ],
+  "workday": ["hari\\s+(?:be)?kerja"],
+  "monthly": ["(?:setiap|tiap(?:-?\\s?tiap|2)?)\\s+bulan"],
+  "yearly": ["(?:setiap|tiap(?:-?\\s?tiap|2)?)\\s+tahun"],
+  "and": ["dan"],
   "every": [
     "setiap",
     "tiap(?:-?\\s?tiap|2)?",

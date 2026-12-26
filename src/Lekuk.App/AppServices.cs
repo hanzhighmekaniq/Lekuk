@@ -31,7 +31,10 @@ public sealed class AppServices : IDisposable
         Timers = new(Settings, Alerts, folder);
         Shelf = new(Settings, folder);
         Apps = new();
-        Data = new(Path.Combine(folder, "data.db"));
+        string data = Path.Combine(folder, "data.db");
+        Data = new(data, () => Backups.Rescue(data, Settings.Current.BackupFolder, Backups.DefaultFolder(folder)));
+        Data.Failed += OnDataFailed;
+        Backup = new(this);
         Tasks = new(Settings, Alerts, Data);
         Notes = new(Data);
         Battery = new(Data);
@@ -72,6 +75,7 @@ public sealed class AppServices : IDisposable
     public ShelfService Shelf { get; }
     public AppsService Apps { get; }
     public Store Data { get; }
+    public BackupService Backup { get; }
     public TaskService Tasks { get; }
     public WaterService Water { get; }
     public NoteService Notes { get; }
@@ -162,6 +166,31 @@ public sealed class AppServices : IDisposable
         System.Start();
         Input.Start();
         Passwords.Follow();
+        TellAboutData();
+    }
+
+    private void TellAboutData()
+    {
+        if (Data.IsTemporary) Alerts.Show(new(T("Data HanzDeck tidak bisa dibuka"), T("Mungkin sedang dipakai program lain atau disknya penuh. Catatan dan tugas baru hilang saat HanzDeck ditutup. Coba mulai ulang."), "\uE783")
+            { Warn = true, Persistent = true, Actions = [new(T("Mulai ulang HanzDeck"), () => Restart(null))] });
+        else if (Data.IsRescued) Alerts.Show(new(T("Data dipulihkan dari cadangan"), T("Data yang rusak disimpan sebagai data.db.rusak. Perubahan setelah cadangan terakhir mungkin tidak ada."), "\uE777") { Persistent = true });
+        else if (Data.IsReset) Alerts.Show(new(T("Data HanzDeck rusak"), T("Belum ada cadangan, jadi dimulai dari kosong. Data yang rusak disimpan sebagai data.db.rusak."), "\uE783") { Warn = true, Persistent = true });
+    }
+
+    private DateTime _toldFailure;
+
+    private void OnDataFailed()
+    {
+        if (DateTime.Now - _toldFailure < TimeSpan.FromMinutes(30) && DateTime.Now >= _toldFailure) return;
+        _toldFailure = DateTime.Now;
+        _timer.Dispatcher.BeginInvoke(() => Alerts.Show(new(T("Perubahan tidak tersimpan"), T("Disknya mungkin penuh, atau datanya sedang dipakai program lain."), "\uE783") { Warn = true, Persistent = true }));
+    }
+
+    /// <summary>Data yang sesaat tidak bisa ditulis tidak boleh menghentikan yang lain; pengguna sudah diberi tahu lewat <see cref="Store.Failed"/>.</summary>
+    private static void Guarded(Action step)
+    {
+        try { step(); }
+        catch (Microsoft.Data.Sqlite.SqliteException) { }
     }
 
     public void OpenSettings(string? section = null) => SettingsRequested?.Invoke(section);
@@ -191,16 +220,17 @@ public sealed class AppServices : IDisposable
         }
         Timers.Tick();
         var now = DateTime.Now;
-        Tasks.Tick(now);
-        Water.Tick(now);
+        Guarded(() => Tasks.Tick(now));
+        Guarded(() => Water.Tick(now));
         Reminders.Tick(now);
         Calendar.Tick(now);
         Hud.Tick(Stats.Power);
         Notices.Tick(now);
         Follower.Tick(now);
         Prayer.Tick(DateTimeOffset.Now);
-        Battery.Tick(now, Stats.Power.Percent, Stats.Power.PluggedIn);
+        Guarded(() => Battery.Tick(now, Stats.Power.Percent, Stats.Power.PluggedIn));
         Wallpaper.Tick(now);
+        Backup.Tick(now);
         Tick?.Invoke();
     }
 

@@ -175,6 +175,7 @@ public sealed class AppSettings
 
     public bool ClipboardEnabled { get; set; } = true;
     public int ClipboardLimit { get; set; } = 30;
+    public bool ClipboardImages { get; set; } = true;
     public bool ClipboardPasteOnClick { get; set; }
     public ShelfStyle ShelfStyle { get; set; } = ShelfStyle.Bento;
     public bool ShelfStartEmpty { get; set; }
@@ -255,6 +256,9 @@ public sealed class AppSettings
     public bool CaptureShowsNotch { get; set; }
 
     public bool WindowsNotifications { get; set; }
+    public bool BackupOn { get; set; } = true;
+    /// <summary>Kosong berarti folder cadangan di dalam folder data.</summary>
+    public string BackupFolder { get; set; } = "";
     public bool NotificationPreview { get; set; } = true;
     public bool NotificationPopups { get; set; } = true;
     /// <summary>Nama aplikasi yang notifikasinya tidak dimunculkan.</summary>
@@ -411,7 +415,7 @@ public sealed class AppSettings
     public AppSettings Fresh() => new AppSettings
     {
         Language = Language, Clock = Clock, Place = Place, PlaceAuto = PlaceAuto, WeatherPlace = WeatherPlace, Calendars = Calendars, CustomTimes = CustomTimes, Worship = Worship,
-        ChatProvider = ChatProvider, ChatModels = ChatModels, WallpaperOn = WallpaperOn, WallpaperKind = WallpaperKind, WallpaperImage = WallpaperImage,
+        ChatProvider = ChatProvider, ChatModels = ChatModels, BackupOn = BackupOn, BackupFolder = BackupFolder, WallpaperOn = WallpaperOn, WallpaperKind = WallpaperKind, WallpaperImage = WallpaperImage,
     }.Normalize();
 
     public AppSettings Normalize()
@@ -439,6 +443,8 @@ public sealed class AppSettings
         PomodoroLong = Math.Clamp(PomodoroLong, 5, 90);
         PomodoroLongEvery = Math.Clamp(PomodoroLongEvery, 2, 8);
         ClipboardLimit = Math.Clamp(ClipboardLimit, 5, 200);
+        BackupFolder = (BackupFolder ?? "").Trim();
+        if (!Path.IsPathFullyQualified(BackupFolder)) BackupFolder = "";
         AlertVolume = Math.Clamp(AlertVolume, 0, 100);
         TaskMorningHour = Math.Clamp(TaskMorningHour, 4, 20);
         if (Calendars is null || Calendars.Length > 8 || Calendars.Any(c => c is not { Id.Length: > 0, Name.Length: > 0 }))

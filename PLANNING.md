@@ -299,6 +299,30 @@ Installer: Inno Setup, untuk satu pengguna tanpa hak administrator, sekitar 63 M
 Belum diuji: pasang, perbarui, dan hapus di Windows bersih; terjemahan Melayu, Spanyol, dan Rusia oleh penutur aslinya.
 Installer belum ditandatangani, jadi SmartScreen bisa memberi peringatan.
 
+### Versi 1.5.0 (26 Desember 2026, 674 tes lulus)
+
+Bug yang diperbaiki:
+- Mode tenang juga menahan notch yang membuka sendiri karena status AI.
+- Kalender yang gagal diambil dicoba lagi setelah 1, 2, 4, 8, 16, lalu 30 menit, bukan langsung menunggu 30 menit.
+- Pengingat awal waktu ibadah sesaat setelah tengah malam sudah berbunyi sebelum harinya berganti.
+- Dock tidak lagi menata ulang isinya selagi sedang ditata; dulu ini sekali membuat HanzDeck berhenti saat layarnya berubah.
+- Data yang terkunci atau disk yang penuh tidak lagi menghentikan HanzDeck: pengguna diberi tahu, dan data di disk tidak disentuh.
+- Pengingat penting yang hilang sebelum dilihat ditandai terlewat: angka di notch tertutup, lonceng di notch terbuka, dan di halaman Notifikasi.
+
+Tambahan:
+- Cadangan harian (`Backups`, `BackupService`): satu ZIP per hari di `cadangan` atau folder pilihan, 14 terakhir disimpan, API key tidak ikut.
+  Pemulihan disiapkan di folder `pulihkan` dan baru ditukar saat HanzDeck dibuka lagi. Data yang rusak otomatis diganti cadangan terakhir yang utuh.
+- Tugas berulang dan pengingat mingguan atau bulanan (`Repeat`): "setiap senin dan kamis", "setiap hari kerja", "setiap tanggal 5", di kelima bahasa.
+  Kalender hanya menampilkan jadwal terdekat dari tugas berulang; berikutnya muncul setelah yang ini diselesaikan.
+- Riwayat salinan juga mengingat gambar, paling banyak 48 MB dan hanya di memori.
+- Persentase unduhan pembaruan di notch dan Pengaturan.
+- Gerakan: halaman notch bergeser searah ikonnya, sampul lagu berganti dengan memudar, tugas yang selesai dicoret lalu menutup, widget dan kartu
+  Stage Manager muncul dan menutup, serta notch berdenyut saat timer selesai.
+
+Pemeriksa tampilan `data-baru` menguji semua ini di luar layar. Gerak widget diperiksa hanya dengan `LEKUK_TERSEMBUNYI=1`, di desktop Windows terpisah.
+
+Belum diuji: menyalin gambar lewat clipboard sungguhan, FPS gerakan baru di layar asli, dan terhentinya Dock yang lama tidak berhasil diulang.
+
 ## Sumber
 
 - Claude Code hooks: https://code.claude.com/docs/en/hooks

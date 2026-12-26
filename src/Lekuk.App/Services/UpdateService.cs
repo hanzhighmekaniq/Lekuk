@@ -33,6 +33,8 @@ public sealed class UpdateService(AppServices app)
 
     public UpdateState State { get; private set; }
     public Release? Found { get; private set; }
+    /// <summary>Persen unduhan yang sedang berjalan, atau null.</summary>
+    public int? Percent { get; private set; }
     public event Action? Changed;
 
     private string Folder => Path.Combine(app.Folder, "pembaruan");
@@ -150,16 +152,27 @@ public sealed class UpdateService(AppServices app)
         using var answer = await app.Http.GetAsync(release.Setup, HttpCompletionOption.ResponseHeadersRead, limit.Token);
         answer.EnsureSuccessStatusCode();
         await using var file = new FileStream(setup, FileMode.Create, FileAccess.Write, FileShare.None);
-        await answer.Content.CopyToAsync(file, limit.Token);
+        await using var stream = await answer.Content.ReadAsStreamAsync(limit.Token);
+        long total = answer.Content.Headers.ContentLength ?? release.Size, done = 0;
+        var buffer = new byte[81920];
+        for (int n; (n = await stream.ReadAsync(buffer, limit.Token)) > 0;)
+        {
+            await file.WriteAsync(buffer.AsMemory(0, n), limit.Token);
+            done += n;
+            if (total <= 0 || State != UpdateState.Downloading || (int)Math.Min(100, done * 100 / total) is var percent && percent == Percent) continue;
+            Percent = percent;
+            Changed?.Invoke();
+        }
         return setup;
     }
 
     /// <summary>Data contoh untuk memeriksa tampilan.</summary>
     internal void Set(Release found) => (Found, State) = (found, UpdateState.Available);
+    internal void SetPercent(int? percent) { Percent = percent; Changed?.Invoke(); }
 
     private void Set(UpdateState state)
     {
-        State = state;
+        (State, Percent) = (state, null);
         Changed?.Invoke();
     }
 }

@@ -93,6 +93,14 @@ public sealed class QuickWords
     public string[] Daily { get; set; } = [];
     public string[] Every { get; set; } = [];
     public string[] EveryTail { get; set; } = [];
+    /// <summary>Kata di depan nama hari yang sudah berarti sepekan sekali: "los lunes", "по пятницам".</summary>
+    public string[] Weekly { get; set; } = [];
+    /// <summary>Senin sampai Jumat: "hari kerja".</summary>
+    public string[] Workday { get; set; } = [];
+    public string[] Monthly { get; set; } = [];
+    public string[] Yearly { get; set; } = [];
+    /// <summary>Di antara dua hari: "senin dan kamis".</summary>
+    public string[] And { get; set; } = [];
 
     // Uang
     public string[] Thousand { get; set; } = [];

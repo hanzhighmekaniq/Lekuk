@@ -36,6 +36,9 @@
         <TextBlock x:Name="Hello" Grid.ColumnSpan="3" FontFamily="Segoe Script, Segoe UI Variable Display, Segoe UI" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
         <StackPanel x:Name="RightPart" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,14,0">
             <TextBlock x:Name="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+            <Border x:Name="Missed" Background="{DynamicResource Accent}" CornerRadius="8" Height="16" MinWidth="16" Padding="4,0" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                <TextBlock x:Name="MissedText" FontSize="10.5" Foreground="{DynamicResource OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
         </StackPanel>
     </Grid>
 </UserControl>

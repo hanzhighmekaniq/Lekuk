@@ -22,20 +22,85 @@ public sealed class Store : IDisposable
         CREATE TABLE power(at TEXT NOT NULL, percent INTEGER NOT NULL, plugged INTEGER NOT NULL);
         CREATE INDEX power_at ON power(at);
         """,
+        "ALTER TABLE task ADD COLUMN repeat TEXT;",
     ];
 
     private readonly SqliteConnection _db;
 
     /// <param name="path">":memory:" untuk pengujian.</param>
-    public Store(string path)
+    /// <param name="rescue">Menaruh cadangan terakhir di <paramref name="path"/> bila datanya rusak, dan menjawab benar bila ada.</param>
+    /// <param name="patience">Berapa kali dicoba bila berkasnya sedang dipakai program lain.</param>
+    public Store(string path, Func<bool>? rescue = null, int patience = 6)
     {
-        if (path != ":memory:") Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        try { _db = Open(path); }
-        catch (SqliteException ex) when (ex.SqliteErrorCode is 11 or 26) // rusak atau bukan basis data
+        for (int attempt = 1; ; attempt++)
         {
-            File.Move(path, path + ".rusak", true);
-            _db = Open(path);
+            try
+            {
+                if (path != ":memory:") Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                try { _db = Open(path); }
+                catch (SqliteException ex) when (IsBroken(ex))
+                {
+                    SetAside(path);
+                    IsRescued = rescue?.Invoke() == true;
+                    IsReset = !IsRescued;
+                    _db = Open(path);
+                }
+                return;
+            }
+            // Terkunci, disk penuh, atau tidak boleh ditulis: HanzDeck tetap terbuka, dan datanya di disk tidak disentuh.
+            catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+            {
+                if (attempt < patience) { Thread.Sleep(60 * attempt); continue; }
+                (IsTemporary, IsRescued, IsReset) = (true, false, false);
+                _db = Open(":memory:");
+                return;
+            }
         }
+    }
+
+    /// <summary>Datanya tidak bisa dibuka, jadi yang ditulis sekarang hanya ada sampai HanzDeck ditutup.</summary>
+    public bool IsTemporary { get; }
+    /// <summary>Datanya rusak dan sudah diganti dengan cadangan terakhir.</summary>
+    public bool IsRescued { get; }
+    /// <summary>Datanya rusak dan tidak ada cadangan yang bisa dipakai, jadi dimulai dari kosong.</summary>
+    public bool IsReset { get; }
+    /// <summary>Perubahan tidak bisa disimpan, misalnya karena disknya penuh.</summary>
+    public event Action? Failed;
+
+    private static bool IsBroken(SqliteException ex) => ex.SqliteErrorCode is 11 or 26; // rusak atau bukan basis data
+
+    /// <summary>Berkas log milik data lama tidak boleh tertinggal di sebelah data yang baru.</summary>
+    private static readonly string[] Parts = ["-wal", "-shm", ""];
+
+    private static void SetAside(string path)
+    {
+        foreach (string part in Parts) if (File.Exists(path + part)) File.Move(path + part, path + ".rusak" + part, true);
+    }
+
+    internal static void Remove(string path)
+    {
+        foreach (string part in Parts) File.Delete(path + part);
+    }
+
+    /// <summary>Menyalin isi yang sudah tersimpan ke berkas lain, juga selagi dipakai, lalu memastikan salinannya utuh.</summary>
+    /// <returns>Salah bila datanya sudah rusak.</returns>
+    internal static bool Copy(string from, string to)
+    {
+        Remove(to);
+        try
+        {
+            using var source = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = from, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
+            using var target = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = to, Pooling = false }.ToString());
+            source.Open();
+            target.Open();
+            source.BackupDatabase(target);
+            using var check = target.CreateCommand();
+            check.CommandText = "PRAGMA journal_mode=DELETE;"; // tanpa WAL, seluruh isinya ada di satu berkas
+            check.ExecuteScalar();
+            check.CommandText = "PRAGMA quick_check;";
+            return check.ExecuteScalar() as string == "ok";
+        }
+        catch (SqliteException ex) when (IsBroken(ex)) { return false; }
     }
 
     private static SqliteConnection Open(string path)
@@ -71,13 +136,19 @@ public sealed class Store : IDisposable
     public int Run(string sql, params (string Name, object? Value)[] values)
     {
         using var command = Command(sql, values);
-        return command.ExecuteNonQuery();
+        return Written(command.ExecuteNonQuery);
+    }
+
+    private T Written<T>(Func<T> write)
+    {
+        try { return write(); }
+        catch (SqliteException) { Failed?.Invoke(); throw; }
     }
 
     public long Insert(string sql, params (string Name, object? Value)[] values)
     {
         using var command = Command(sql + "; SELECT last_insert_rowid();", values);
-        return (long)command.ExecuteScalar()!;
+        return Written(() => (long)command.ExecuteScalar()!);
     }
 
     public List<T> Read<T>(string sql, Func<SqliteDataReader, T> map, params (string Name, object? Value)[] values)

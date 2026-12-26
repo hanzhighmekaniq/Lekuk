@@ -341,7 +341,122 @@ public static class Diagnostics
             Save(settings, $"atur-{i:00}");
         }
         if (Wanted("periksa")) File.WriteAllLines(Path.Combine(folder, "periksa.txt"), await CheckAsync());
+        if (Wanted("data-baru")) File.WriteAllLines(Path.Combine(folder, "periksa-data.txt"), await NewerAsync());
         settings.Close();
+
+        // Tugas berulang, pengingat terlewat, unduhan, dan cadangan.
+        async Task<List<string>> NewerAsync()
+        {
+            var lines = new List<string>();
+            void Check(string name, bool ok, string detail = "") => lines.Add($"{(ok ? "OK   " : "GAGAL")} {name} {detail}");
+
+            settings.Select("Umum");
+            await Task.Delay(300);
+            settings.UpdateLayout();
+            settings.Scroll.ScrollToEnd();
+            await Task.Delay(300);
+            Save(settings, "data-baru-cadangan");
+            bool made = await app.Backup.CreateAsync();
+            string? wrong = await app.Backup.RestoreAsync(Path.Combine(folder, "contoh.ics")), right = await app.Backup.RestoreAsync(app.Backup.Last!.Path);
+            Check("cadangan dibuat, berkas lain ditolak, dan pemulihan menunggu dimulai ulang", made && wrong is not null && right is null && File.Exists(Path.Combine(folder, "pulihkan", "siap")), $"{app.Backup.Last.Size} byte, {wrong}, {right}");
+            Core.Daily.Backups.Discard(folder);
+
+            app.Settings.Update(s => (s.ShowMusicInBar, s.ShowAiInBar, s.ShowTimerInBar, s.PrayerInBar) = (false, false, false, false));
+            window.Controller.ForceClose();
+            app.Alerts.SeeAll();
+            await Task.Delay(500);
+            // Tidak dilihat sampai waktunya habis.
+            app.Alerts.Show(new(T("Timer selesai"), "", "\uE916") { Sound = AlertSound.None, Persistent = true, Pulse = true });
+            await Task.Delay(700);
+            Save(window, "data-baru-denyut");
+            window.OnAlertTimeout();
+            await Task.Delay(500);
+            int missed = app.Alerts.Missed;
+            app.Settings.Update(s => s.QuietMode = true);
+            app.Alerts.Show(new(T("Contoh peringatan")) { Persistent = true });
+            app.Alerts.Show(new(T("Contoh peringatan")));
+            window.TickNow();
+            Check("pengingat penting yang tidak dilihat atau datang saat mode tenang ditandai", (missed, app.Alerts.Missed, window.Idle.MissedText.Text) == (1, 2, "2"), $"{missed} {app.Alerts.Missed} {window.Idle.MissedText.Text}");
+            await Task.Delay(300);
+            Save(window, "data-baru-terlewat");
+
+            app.Settings.Update(s => s.PeekWhenDone = true);
+            var session = app.Ai.Sessions.Ordered().First(x => x.State == AiState.Done);
+            window.OnAiChanged(session);
+            bool silent = !window.Controller.IsOpen;
+            app.Settings.Update(s => s.QuietMode = false);
+            window.OnAiChanged(session);
+            Check("notch tidak terbuka sendiri dalam mode tenang", silent && window.Controller.IsOpen == !app.IsFullscreen, $"{silent} {window.Controller.IsOpen}, layar penuh {app.IsFullscreen}");
+            if (!window.Controller.IsPinned) window.Reveal();
+
+            window.SelectPage(NotchPage.Tasks);
+            await Task.Delay(500);
+            bool bell = window.MissedButton.IsVisible;
+            window.SelectPage(NotchPage.Notifications);
+            await Task.Delay(400);
+            bool kept = app.Alerts.Missed == 2 && !window.MissedButton.IsVisible;
+            Save(window, "data-baru-daftar");
+            window.SelectPage(NotchPage.Tasks);
+            await Task.Delay(60);
+            Save(window, "data-baru-geser");
+            Check("lonceng hilang setelah daftarnya dilihat", bell && kept && app.Alerts.Missed == 0 && !window.MissedButton.IsVisible, $"{bell} {kept} {app.Alerts.Missed}");
+
+            var tasks = window.PageHost.Children.OfType<Pages.TasksPage>().Single();
+            app.Tasks.Change((b, _) => { foreach (var t in b.Open.ToList()) if (t.Repeat is null) b.Delete(t.Id); });
+            await Task.Delay(300);
+            Save(window, "data-baru-tugas");
+            var repeating = app.Tasks.Book.Open.Single();
+            var line = (FrameworkElement)tasks.List.Children[1];
+            var tick = Find(line)!;
+            tick.IsChecked = true;
+            var next = app.Tasks.Book.Open.Single();
+            bool held = tasks.List.Children.Contains(line);
+            await Task.Delay(430);
+            double closing = line.ActualHeight;
+            Save(window, "data-baru-selesai");
+            await Task.Delay(600);
+            Check("baris yang selesai menutup dulu, lalu jadwal berikutnya muncul", held && closing > 0 && closing < 38 && !tasks.List.Children.Contains(line) && next.When > repeating.When && next.Repeat == repeating.Repeat && app.Tasks.Book.DoneToday > 0,
+                $"tinggi {closing:0}, {repeating.When:ddd dd/MM HH:mm} -> {next.When:ddd dd/MM HH:mm}");
+            Save(window, "data-baru-berikutnya");
+
+            window.Controller.ForceClose();
+            await Task.Delay(500);
+            app.Updates.SetPercent(42);
+            await Task.Delay(400);
+            Save(window, "data-baru-unduh");
+            Check("persentase unduhan tampil di notch tertutup", window.Idle.Center.Text.Contains("42"), window.Idle.Center.Text);
+            app.Updates.SetPercent(null);
+
+            // Widget sungguhan muncul di desktop, jadi hanya diperiksa di desktop Windows terpisah yang tidak terlihat.
+            if (Environment.GetEnvironmentVariable("LEKUK_TERSEMBUNYI") == "1")
+            {
+                int Open() => Application.Current.Windows.OfType<Widgets.WidgetWindow>().Count();
+                app.Settings.Update(s => (s.WidgetsOn, s.Widgets) = (true, []));
+                using var host = new Widgets.WidgetHost(app);
+                foreach (var kind in new[] { WidgetKind.Tasks, WidgetKind.Music, WidgetKind.Overview }) Widgets.WidgetHost.Add(app, kind, WidgetSize.Small);
+                await Task.Delay(500);
+                int opened = Open();
+                Widgets.WidgetHost.Remove(app, app.Settings.Current.Widgets[1].Id);
+                int during = Open();
+                await Task.Delay(450);
+                int after = Open();
+                app.Settings.Update(s => s.WidgetsOn = false);
+                app.Settings.Update(s => s.WidgetsOn = true); // dinyalakan lagi selagi yang lama masih menutup
+                await Task.Delay(600);
+                Check("widget muncul dan menutup dengan gerakan, tanpa jendela yang tertinggal", (opened, during, after, Open()) == (3, 3, 2, 2), $"{opened} {during} {after} {Open()}");
+
+                window.OnAiChanged(session);
+                Check("di luar mode tenang notch tetap mengintip", window.Controller.IsOpen || app.IsFullscreen, $"layar penuh {app.IsFullscreen}");
+            }
+            return lines;
+
+            static CheckBox? Find(DependencyObject root)
+            {
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+                    if (VisualTreeHelper.GetChild(root, i) is var child && (child as CheckBox ?? Find(child)) is { } found) return found;
+                return null;
+            }
+        }
 
         // Hal yang tidak terlihat di gambar.
         async Task<List<string>> CheckAsync()
@@ -833,6 +948,7 @@ internal static class SampleData
         app.Settings.Update(s => s.WindowsNotifications = true);
         app.Settings.Update(s => s.QuietMode = true); // hanya dicatat, tidak dimunculkan
         app.Alerts.Show(new(T("Waktunya minum"), "1.250 / 2.000 ml", "\uEB42"));
+        app.Alerts.Show(new(T("Timer selesai"), T("{0} sudah berlalu.", "10 menit"), "\uE916") { Persistent = true });
         app.Settings.Update(s => s.QuietMode = false);
         var now = DateTimeOffset.Now;
         Daily(app);
@@ -840,6 +956,9 @@ internal static class SampleData
         app.Shelf.History.Add("Halo tim, rapat besok dipindah ke pukul 10.00 di ruang Melati. Tolong bawa catatan minggu lalu ya.", now.AddMinutes(-9));
         app.Shelf.History.Add("SELECT nama, total FROM pesanan WHERE status = 'lunas'", now);
         app.Shelf.History.TogglePin(app.Shelf.History.Items[^1].Id);
+        if (Images.Decode(Cover(), 1600) is { } picture) _ = AddPicture();
+
+        async Task AddPicture() { if (await ClipPicture.MakeAsync(picture) is { } image) app.Shelf.History.Add(image, now.AddMinutes(-1)); }
         app.Shelf.AddFiles([Environment.GetFolderPath(Environment.SpecialFolder.Windows), Path.Combine(Environment.SystemDirectory, "notepad.exe"), Path.Combine(Environment.SystemDirectory, "drivers\\etc\\hosts")]);
         app.Media.Set(new MediaInfo("Spotify.exe", "Lagu Contoh yang Judulnya Cukup Panjang", "Penyanyi Contoh", "Album Contoh")
         {
@@ -864,6 +983,7 @@ internal static class SampleData
             b.Add(new("Kirim proposal ke klien", null, now.AddHours(-3)), now);
             b.Add(read.Task("rapat tim 23.55", now), now);
             b.Add(read.Task("bayar listrik besok", now), now);
+            b.Add(read.Task("buang sampah setiap senin dan kamis jam 6 pagi", now), now);
             b.Add(read.Task("servis motor sabtu 09.00-11.00", now), now);
             b.Add(new("Cari ide kado"), now);
             b.SetDone(b.Add(new("Balas email Rani"), now), true, now);
@@ -894,6 +1014,7 @@ internal static class SampleData
             b.Add(new("Berdiri dan regangkan badan", 30, null), t);
             b.Add(new("Minum vitamin", 0, new TimeOnly(7, 0)), t);
             b.Add(new("Cek pesan masuk", 120, null), t);
+            b.Add(read.Reminder("senam setiap jumat jam 6")!, t);
             b.Change(3, r => r with { Enabled = false });
         });
         app.Data.Run("DELETE FROM money");

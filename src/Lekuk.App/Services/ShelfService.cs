@@ -3,13 +3,14 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using Lekuk.App.Ui;
 using Lekuk.Core;
 using Lekuk.Core.Shelf;
 using Lekuk.Windows;
 
 namespace Lekuk.App;
 
-/// <summary>Riwayat teks dan rak berkas.</summary>
+/// <summary>Riwayat salinan dan rak berkas.</summary>
 public sealed class ShelfService : IDisposable
 {
     private readonly SettingsService _settings;
@@ -36,7 +37,7 @@ public sealed class ShelfService : IDisposable
 
     public ClipboardHistory History { get; } = new();
     public FileShelf Files { get; }
-    /// <summary>Teks yang baru saja disalin dari Lekuk, untuk tanda "Disalin" sesaat.</summary>
+    /// <summary><see cref="ClipItem.Key"/> dari yang baru saja disalin dari Lekuk, untuk tanda "Disalin" sesaat.</summary>
     public string? JustCopied { get; private set; }
     public event Action? Changed;
 
@@ -88,7 +89,21 @@ public sealed class ShelfService : IDisposable
     {
         try { Clipboard.SetDataObject(text, true); }
         catch (COMException) { return false; } // sedang dipakai aplikasi lain
-        JustCopied = text;
+        return Copied(text);
+    }
+
+    public bool Copy(ClipItem item)
+    {
+        if (item.Image is not { } image) return Copy(item.Text);
+        if (Images.Decode(image.Png, image.Width) is not { } picture) return false;
+        try { Clipboard.SetImage(picture); }
+        catch (COMException) { return false; }
+        return Copied(item.Key);
+    }
+
+    private bool Copied(string key)
+    {
+        JustCopied = key;
         _copied.Stop();
         _copied.Start();
         Changed?.Invoke();
@@ -101,15 +116,22 @@ public sealed class ShelfService : IDisposable
         Changed?.Invoke();
     }
 
-    private void ReadClipboard()
+    private async void ReadClipboard()
     {
         _read.Stop();
         try
         {
-            if (Clipboard.GetDataObject() is not { } data || !data.GetDataPresent(DataFormats.UnicodeText) || IsSecret(data)) return;
-            if (data.GetData(DataFormats.UnicodeText) is string text) History.Add(text, DateTimeOffset.Now);
+            if (Clipboard.GetDataObject() is not { } data || IsSecret(data)) return;
+            if (data.GetDataPresent(DataFormats.UnicodeText))
+            {
+                if (data.GetData(DataFormats.UnicodeText) is string text) History.Add(text, DateTimeOffset.Now);
+                return;
+            }
+            // Berkas gambar yang disalin di Explorer tetap berkas, bukan gambar.
+            if (!_settings.Current.ClipboardImages || !data.GetDataPresent(DataFormats.Bitmap) || data.GetDataPresent(DataFormats.FileDrop)) return;
+            if (Clipboard.GetImage() is { } picture && await ClipPicture.MakeAsync(picture) is { } image) History.Add(image, DateTimeOffset.Now);
         }
-        catch (Exception ex) when (ex is COMException or OutOfMemoryException)
+        catch (Exception ex) when (ex is COMException or OutOfMemoryException or ArgumentException or NotSupportedException or IOException or InvalidOperationException)
         {
             // Aplikasi yang menyalin kadang belum melepas clipboard.
             if (ex is COMException && ++_attempts < 6) _read.Start();

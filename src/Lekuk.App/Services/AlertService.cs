@@ -10,10 +10,13 @@ public sealed record AlertAction(string Label, Action Run);
 
 public sealed record Alert(string Title, string Body = "", string Icon = "\uEA8F")
 {
+    private static int _count;
+    /// <summary>Tetap sama di salinannya, untuk mencari catatannya.</summary>
+    public int Key { get; private init; } = Interlocked.Increment(ref _count);
     public IReadOnlyList<AlertAction> Actions { get; init; } = [];
     /// <summary>Null berarti nada pilihan pengguna.</summary>
     public AlertSound? Sound { get; init; }
-    /// <summary>Tetap tampil sampai ditanggapi, misalnya pengingat penting.</summary>
+    /// <summary>Penting: tampil empat kali lebih lama, dan ditandai terlewat bila tidak sempat dilihat.</summary>
     public bool Persistent { get; init; }
     public string? ImagePath { get; init; }
     public ImageSource? Picture { get; init; }
@@ -31,12 +34,17 @@ public sealed record Alert(string Title, string Body = "", string Icon = "\uEA8F
     public NotchPage? Page { get; init; }
     /// <summary>Juga dikirim sebagai notifikasi Windows, yang tetap ada di pusat notifikasinya.</summary>
     public bool Desktop { get; init; }
+    /// <summary>Notch ikut berdenyut saat pesannya muncul.</summary>
+    public bool Pulse { get; init; }
 }
+
+/// <param name="Missed">Penting, tetapi hilang sebelum sempat dilihat.</param>
+public sealed record AlertEntry(DateTime At, Alert Alert, bool Missed = false);
 
 /// <summary>Satu pintu untuk semua peringatan, supaya mode tenang dan suara berlaku seragam.</summary>
 public sealed class AlertService(SettingsService settings)
 {
-    private readonly List<(DateTime At, Alert Alert)> _today = [];
+    private readonly List<AlertEntry> _today = [];
     private readonly DispatcherTimer _repeat = new() { Interval = TimeSpan.FromSeconds(6) };
     private SoundPlayer? _player;
     private int _repeats;
@@ -44,14 +52,33 @@ public sealed class AlertService(SettingsService settings)
     public event Action<Alert>? Raised;
     public event Action? TodayChanged;
 
-    /// <summary>Peringatan hari ini, terbaru lebih dulu.</summary>
-    public IReadOnlyList<(DateTime At, Alert Alert)> Today
+    /// <summary>Peringatan hari ini, terbaru lebih dulu. Yang terlewat tetap ada sampai dilihat, juga setelah harinya berganti.</summary>
+    public IReadOnlyList<AlertEntry> Today
     {
         get
         {
-            _today.RemoveAll(x => x.At.Date != DateTime.Today);
+            _today.RemoveAll(x => x.At.Date != DateTime.Today && !x.Missed);
             return _today;
         }
+    }
+
+    public int Missed => _today.Count(x => x.Missed);
+
+    /// <summary>Peringatan ini hilang sebelum sempat dilihat.</summary>
+    public void Miss(Alert alert)
+    {
+        int index = alert.Persistent ? _today.FindIndex(x => x.Alert.Key == alert.Key) : -1;
+        if (index < 0 || _today[index].Missed) return;
+        _today[index] = _today[index] with { Missed = true };
+        TodayChanged?.Invoke();
+    }
+
+    /// <summary>Daftarnya sudah dilihat pengguna.</summary>
+    public void SeeAll()
+    {
+        if (Missed == 0) return;
+        for (int i = 0; i < _today.Count; i++) _today[i] = _today[i] with { Missed = false };
+        TodayChanged?.Invoke();
     }
 
     public void ClearToday()
@@ -69,7 +96,7 @@ public sealed class AlertService(SettingsService settings)
     {
         if (alert.Logged)
         {
-            _today.Insert(0, (DateTime.Now, alert with { Picture = null }));
+            _today.Insert(0, new(DateTime.Now, alert with { Picture = null }, alert.Persistent && IsQuiet));
             if (_today.Count > 100) _today.RemoveAt(100);
             TodayChanged?.Invoke();
         }
