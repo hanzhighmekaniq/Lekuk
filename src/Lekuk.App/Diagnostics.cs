@@ -18,6 +18,12 @@ using Lekuk.Core.Widgets;
 
 namespace Lekuk.App;
 
+/// <summary>Menu yang isinya bisa disegarkan tanpa muncul di layar.</summary>
+internal sealed class ProbeMenu : System.Windows.Forms.ContextMenuStrip
+{
+    public void Probe() => OnOpening(new System.ComponentModel.CancelEventArgs());
+}
+
 /// <summary>Pengukuran nyata dan gambar tampilan dengan data contoh.</summary>
 public static class Diagnostics
 {
@@ -352,6 +358,55 @@ public static class Diagnostics
             await Task.Delay(250);
             string after = string.Join(' ', Labels().Where(l => l is "Satu" or "Dua" or "Tiga"));
             Check("daftar di pengaturan mengikuti perubahan dari luar", (before, after) == ("Satu Dua Tiga", "Tiga Satu"), $"{before} -> {after}");
+
+            app.Settings.Update(s => s.DockItems = three);
+            await Task.Delay(250);
+            settings.UpdateLayout();
+            settings.Scroll.ScrollToEnd();
+            string Names() => string.Join(' ', app.Settings.Current.DockItems.Select(i => i.Name));
+            var sorter = settings._sorter!;
+            sorter.Hold(0);
+            sorter.Drag(8);
+            sorter.Drag(70);
+            await Task.Delay(260);
+            if (Wanted("geser-urutan")) Save(settings, "geser-urutan");
+            sorter.Drop(false);
+            await Task.Delay(300);
+            string cancelled = Names();
+            sorter.Hold(0);
+            sorter.Drag(70);
+            sorter.Drop(true);
+            await Task.Delay(500);
+            string dropped = Names();
+            settings._sorter!.Hold(2);
+            settings._sorter.Drag(-400);
+            settings._sorter.Drop(true);
+            await Task.Delay(500);
+            Check("baris digeser ke urutan baru, dan batal mengembalikannya", (cancelled, dropped, Names()) == ("Satu Dua Tiga", "Dua Satu Tiga", "Tiga Dua Satu"), $"{cancelled} | {dropped} | {Names()}");
+
+            var earlier = app.Media.Current;
+            app.Settings.Update(s => (s.FloatingLyrics, s.FloatingLyricsLocked) = (true, true));
+            app.Media.Set(earlier! with { IsPlaying = true, Position = TimeSpan.FromSeconds(84), PositionAt = DateTimeOffset.Now }, SampleData.Cover());
+            app.Media.ShowLyrics(SampleData.Song, LyricsState.Found);
+            var floating = new FloatingLyrics(app) { IsOffscreen = true };
+            floating.Update();
+            bool Through() => Windows.OverlayWindow.IsClickThrough(new System.Windows.Interop.WindowInteropHelper(floating).Handle);
+            using (var menu = new ProbeMenu())
+            {
+                var item = TrayIcon.AddLyricsLock(menu, app.Settings);
+                menu.Probe();
+                string locked = $"{item.Text} {Through()}";
+                item.PerformClick();
+                await Task.Delay(300);
+                menu.Probe();
+                string freed = $"{item.Text} {Through()}";
+                app.Settings.Update(s => s.FloatingLyrics = false);
+                menu.Probe();
+                Check("kunci lirik melayang dibuka dari menu ikon", (locked, freed, item.Available) == (T("Buka kunci lirik melayang") + " True", T("Kunci lirik melayang") + " False", false), $"{locked} | {freed} | {item.Available}");
+            }
+            floating.Close();
+            app.Media.Set(earlier, SampleData.Cover());
+            app.Media.ShowLyrics(SampleData.Lyrics, LyricsState.Found);
 
             // Tulisan sekecil teks aplikasi biasa, diperbesar seperti saat dibaca dari layar.
             var page = new DrawingVisual();

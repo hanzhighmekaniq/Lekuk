@@ -38,7 +38,7 @@ public class SurfaceTests
     public void Tema_polos_memakai_warna_tetap()
     {
         var tone = SurfaceTone.From(new(), false);
-        Assert.Equal(("#08080A", "#F5F5F7", "#8E8E96"), (tone.Top.ToString(), tone.Text.ToString(), tone.TextFaint.ToString()));
+        Assert.Equal(("#000000", "#F5F5F7", "#8E8E96"), (tone.Top.ToString(), tone.Text.ToString(), tone.TextFaint.ToString()));
     }
 
     [Fact]

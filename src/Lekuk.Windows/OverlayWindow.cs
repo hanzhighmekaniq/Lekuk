@@ -22,6 +22,8 @@ public static class OverlayWindow
     /// <summary>Klik diteruskan ke jendela di bawahnya.</summary>
     public static void SetClickThrough(nint hwnd, bool value) => Change(hwnd, WS_EX_TRANSPARENT, value);
 
+    public static bool IsClickThrough(nint hwnd) => (GetWindowLongPtr(hwnd, GWL_EXSTYLE) & WS_EX_TRANSPARENT) != 0;
+
     /// <summary>Memindahkan jendela (piksel fisik) dan menjaganya tetap paling atas.</summary>
     public static void MoveTopmost(nint hwnd, int x, int y) =>
         SetWindowPos(hwnd, -1, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);

@@ -59,16 +59,17 @@ public partial class SettingsWindow
     {
         var shown = get(_settings.Current);
         int list = WatchList(get), row = 0;
+        var sorter = Sorter(get, set, shown);
         foreach (var id in shown.Concat(Enum.GetValues<TItem>().Except(shown)))
         {
             int index = Array.IndexOf(shown, id);
             var box = new SettingsSwitch { IsChecked = index >= 0, MinWidth = 0, Margin = new Thickness(12, 0, 0, 0), IsEnabled = index < 0 || shown.Length > least };
             box.WhenToggled(on => _settings.Update(s => set(s, on ? [.. get(s).Append(id).Distinct()] : [.. get(s).Where(x => !x.Equals(id))])));
-            var panel = ListButtons(list, id, row++,
-                Move("\uE70E", "Naikkan", index > 0, () => EditList(get, set, id, (now, at) => Swap(now, at, at - 1))),
-                Move("\uE70D", "Turunkan", index >= 0 && index < shown.Length - 1, () => EditList(get, set, id, (now, at) => Swap(now, at, at + 1))),
-                box);
-            Row(name(id), panel, box);
+            string label = T(name(id));
+            var grip = Grip(list, id, row, label);
+            var line = (Border)Row(label, ListButtons(list, id, row++, box), box, leading: grip);
+            // Yang disembunyikan tidak punya urutan; tempat pegangannya tetap ada supaya namanya sejajar.
+            if (index >= 0) sorter.Add(line, grip); else grip.Visibility = Visibility.Hidden;
         }
     }
 

@@ -30,6 +30,7 @@ public sealed class TrayIcon : IDisposable
         var widgets = new Forms.ToolStripMenuItem(T("Tampilkan widget"), null, (_, _) => Widgets.WidgetHost.Enable(app, !settings.Current.WidgetsOn));
         menu.Opening += (_, _) => widgets.Checked = settings.Current.WidgetsOn;
         menu.Items.Add(widgets);
+        AddLyricsLock(menu, settings);
         menu.Items.Add(T("Layar siaga"), null, (_, _) => app.ShowStandby());
 
         var trigger = new Forms.ToolStripMenuItem(T("Buka dengan"));
@@ -58,6 +59,19 @@ public sealed class TrayIcon : IDisposable
             if (!window.IsVisible || alert.Desktop) _icon.ShowBalloonTip(5000, alert.Title, alert.Body.Length > 0 ? alert.Body : " ", Forms.ToolTipIcon.None);
         };
         _icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) window.TogglePin(); };
+    }
+
+    /// <summary>Lirik yang terkunci tembus klik, jadi kuncinya harus bisa dibuka dari luar jendelanya.</summary>
+    internal static Forms.ToolStripMenuItem AddLyricsLock(Forms.ContextMenuStrip menu, SettingsService settings)
+    {
+        var item = new Forms.ToolStripMenuItem("", null, (_, _) => settings.Update(s => s.FloatingLyricsLocked = !s.FloatingLyricsLocked));
+        menu.Opening += (_, _) =>
+        {
+            item.Available = settings.Current.FloatingLyrics;
+            item.Text = settings.Current.FloatingLyricsLocked ? T("Buka kunci lirik melayang") : T("Kunci lirik melayang");
+        };
+        menu.Items.Add(item);
+        return item;
     }
 
     private static void AddChoice(Forms.ToolStripMenuItem parent, string text, Func<bool> isChecked, Action select)

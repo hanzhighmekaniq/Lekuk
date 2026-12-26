@@ -439,10 +439,24 @@ public partial class SettingsWindow : Window
         for (int i = 0; i < controls.Length; i++)
         {
             panel.Children.Add(controls[i]);
-            if (_into is null) _parts.Add(new(list, item, index, i, controls[i]));
+            if (_into is null) _parts.Add(new(list, item, index, i + 1, controls[i]));
         }
         return panel;
     }
+
+    private RowGrip Grip(int list, object item, int index, string label)
+    {
+        var grip = new RowGrip { ToolTip = T("Tahan lalu geser untuk mengurutkan. Dengan keyboard, tekan panah atas atau bawah.") };
+        AutomationProperties.SetName(grip, T("Urutkan {0}", label));
+        if (_into is null) _parts.Add(new(list, item, index, 0, grip));
+        return grip;
+    }
+
+    private RowSorter Sorter<TItem>(Func<AppSettings, TItem[]> get, Action<AppSettings, TItem[]> set, TItem[] shown) where TItem : notnull =>
+        _sorter = new(Rows, Scroll, (from, to) => EditList(get, set, shown[from], (now, at) => Reorder.Move(now, at, at + to - from)));
+
+    /// <summary>Daftar terakhir di bagian ini, untuk pemeriksa tampilan.</summary>
+    internal RowSorter? _sorter;
 
     /// <summary>Mengubah susunan terbaru, bukan yang sedang ditampilkan: Dock misalnya juga bisa diatur dengan menyeret ikonnya.</summary>
     private void EditList<TItem>(Func<AppSettings, TItem[]> get, Action<AppSettings, TItem[]> set, TItem item, Action<List<TItem>, int> change) where TItem : notnull => _settings.Update(s =>
@@ -454,24 +468,19 @@ public partial class SettingsWindow : Window
         set(s, [.. now]);
     });
 
-    private static void Swap<TItem>(List<TItem> list, int a, int b)
-    {
-        if (b >= 0 && b < list.Count) (list[a], list[b]) = (list[b], list[a]);
-    }
-
     /// <summary>Daftar yang bisa diurutkan dan dikurangi. Halamannya dibangun ulang sendiri setelah isinya berubah.</summary>
     private void ItemList<TItem>(Func<AppSettings, TItem[]> get, Func<TItem, string> name, Action<AppSettings, TItem[]> set) where TItem : notnull
     {
         var items = get(_settings.Current);
         int list = WatchList(get);
+        var sorter = Sorter(get, set, items);
         for (int i = 0; i < items.Length; i++)
         {
             var item = items[i];
-            var panel = ListButtons(list, item, i,
-                Move("\uE70E", "Naikkan", i > 0, () => EditList(get, set, item, (now, at) => Swap(now, at, at - 1))),
-                Move("\uE70D", "Turunkan", i < items.Length - 1, () => EditList(get, set, item, (now, at) => Swap(now, at, at + 1))),
-                Move("\uE74D", "Hapus", true, () => EditList(get, set, item, (now, at) => now.RemoveAt(at))));
-            Row(name(item), panel, panel);
+            string label = T(name(item));
+            var grip = Grip(list, item, i, label);
+            var panel = ListButtons(list, item, i, Move("\uE74D", "Hapus", true, () => EditList(get, set, item, (now, at) => now.RemoveAt(at))));
+            sorter.Add((Border)Row(label, panel, panel, leading: grip), grip);
         }
     }
 
@@ -575,7 +584,7 @@ public partial class SettingsWindow : Window
         Toggle("Rata tengah", s.LyricsCentered, (x, v) => x.LyricsCentered = v);
         Toggle("Buramkan baris lain", s.LyricsBlur, (x, v) => x.LyricsBlur = v);
         Toggle("Kunci lirik melayang (klik tembus)", s.FloatingLyricsLocked, (x, v) => x.FloatingLyricsLocked = v);
-        Note("Selama tidak dikunci, liriknya bisa diseret ke mana saja.");
+        Note("Selama tidak dikunci, liriknya bisa diseret ke mana saja. Kuncinya juga bisa dibuka dengan klik kanan ikon HanzDeck di dekat jam.");
     }
 
     private void BuildAi()

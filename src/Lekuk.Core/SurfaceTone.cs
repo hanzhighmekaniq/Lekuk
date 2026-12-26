@@ -36,7 +36,7 @@ public sealed record SurfaceTone(Rgb Top, Rgb Bottom, bool IsLight, Rgb Text, Rg
     public static SurfaceTone From(AppSettings s, bool light)
     {
         bool own = s.Theme == NotchTheme.Custom;
-        Rgb top = own ? Rgb.Parse(s.SurfaceColor) : light ? new(0xF7, 0xF7, 0xF9) : new(0x08, 0x08, 0x0A), accent = Rgb.Parse(s.Accent), second = Rgb.Parse(s.SurfaceColor2);
+        Rgb top = own ? Rgb.Parse(s.SurfaceColor) : light ? new(0xF7, 0xF7, 0xF9) : Black, accent = Rgb.Parse(s.Accent), second = Rgb.Parse(s.SurfaceColor2);
         if (own) light = s.SurfaceFill == SurfaceFill.Full ? (top.Luminance + second.Luminance) / 2 > 0.3 : top.Luminance > 0.3;
         Rgb bottom = s.SurfaceFill switch { SurfaceFill.Soft => top.Mix(accent, light ? 0.2 : 0.22), SurfaceFill.Full => second, _ => top };
         if (!own && s.SurfaceFill == SurfaceFill.Plain)

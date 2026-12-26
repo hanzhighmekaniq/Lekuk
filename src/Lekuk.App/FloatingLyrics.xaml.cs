@@ -40,7 +40,7 @@ public partial class FloatingLyrics : Window
         Controls.Children.Add(Make.IconButton("\uE893", T("Lagu berikutnya"), () => _ = _app.Media.Next(), true));
         Controls.Children.Add(new Border { Width = 8 });
         Controls.Children.Add(Make.IconButton("\uE790", T("Ganti latar lirik"), () => _app.Settings.Update(s => s.LyricsBack = (LyricsBack)(((int)s.LyricsBack + 1) % 3)), true));
-        Controls.Children.Add(_lock = Make.IconButton("\uE72E", T("Kunci. Buka lagi lewat Pengaturan, Musik dan lirik."), () => _app.Settings.Update(s => s.FloatingLyricsLocked = true), true));
+        Controls.Children.Add(_lock = Make.IconButton("\uE72E", T("Kunci. Buka lagi dengan klik kanan ikon HanzDeck di dekat jam."), () => _app.Settings.Update(s => s.FloatingLyricsLocked = true), true));
         Controls.Children.Add(Make.IconButton("\uE8BB", T("Tutup lirik melayang"), () => _app.Settings.Update(s => s.FloatingLyrics = false), true));
         foreach (var button in Controls.Children.OfType<Button>()) (button.Focusable, button.Width) = (false, 30);
         _play.FontSize = 14;

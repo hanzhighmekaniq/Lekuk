@@ -12,11 +12,8 @@ public sealed class NotchShape : FrameworkElement
     public static readonly DependencyProperty OpenWidthProperty = Animated(nameof(OpenWidth), 560);
     public static readonly DependencyProperty OpenHeightProperty = Animated(nameof(OpenHeight), 208);
 
-    private static readonly Brush Sheen = new LinearGradientBrush(Color.FromArgb(17, 255, 255, 255), Colors.Transparent, 90);
+    // Tanpa garis tepi; hanya kaca yang diberi kilap, selain itu warnanya rata.
     private static readonly Brush GlassSheen = new LinearGradientBrush([new(Color.FromArgb(38, 255, 255, 255), 0), new(Color.FromArgb(10, 255, 255, 255), 0.4), new(Color.FromArgb(20, 255, 255, 255), 1)], new Point(0.2, 0), new Point(0.8, 1));
-    private static readonly Pen Rim = new(new LinearGradientBrush(
-        [new(Color.FromArgb(64, 255, 255, 255), 0), new(Color.FromArgb(16, 255, 255, 255), 0.55),
-         new(Color.FromArgb(41, 255, 255, 255), 1)], 36), 1);
     private bool _floating;
     private Brush _fill = Brushes.Black;
     private Brush? _grain;
@@ -95,7 +92,7 @@ public sealed class NotchShape : FrameworkElement
             dc.DrawRoundedRectangle(_fill, null, area, radius, radius);
             dc.DrawRoundedRectangle(_glow, null, area, radius, radius);
             if (_grain is not null) dc.DrawRoundedRectangle(_grain, null, area, radius, radius);
-            dc.DrawRoundedRectangle(_glass is null ? Sheen : GlassSheen, Rim, area, radius, radius);
+            if (_glass is not null) dc.DrawRoundedRectangle(GlassSheen, null, area, radius, radius);
         }
         else
         {
@@ -104,7 +101,7 @@ public sealed class NotchShape : FrameworkElement
             dc.DrawGeometry(_fill, null, outline);
             dc.DrawGeometry(_glow, null, outline);
             if (_grain is not null) dc.DrawGeometry(_grain, null, outline);
-            dc.DrawGeometry(_glass is null ? Sheen : GlassSheen, Rim, outline);
+            if (_glass is not null) dc.DrawGeometry(GlassSheen, null, outline);
         }
     }
 
