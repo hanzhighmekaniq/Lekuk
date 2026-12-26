@@ -50,7 +50,7 @@ public partial class SystemPage : PageView
         foreach (var dial in (Dial[])[_cpu, .. _gpus, _ram, _battery]) Dials.Children.Add(dial);
     }
 
-    public override Size PageSize => new(560, App.Stats.Hardware.FanRpm is null ? 214 : 236);
+    public override double PageHeight => App.Stats.Hardware.FanRpm is null ? 214 : 236;
 
     protected override void OnShown() => App.Stats.WantSensors();
 

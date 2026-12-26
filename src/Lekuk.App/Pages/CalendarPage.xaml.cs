@@ -38,7 +38,7 @@ public partial class CalendarPage : PageView
 
     private bool IsWeek => App.Settings.Current.CalendarWeekView;
     private DayOfWeek First => App.Settings.Current.WeekStart;
-    public override Size PageSize => new(IsWeek ? 780 : 700, 372);
+    public override double PageHeight => 372;
 
     public override void Refresh()
     {

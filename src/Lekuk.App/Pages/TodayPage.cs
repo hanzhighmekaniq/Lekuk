@@ -39,7 +39,7 @@ public sealed class TodayPage : PageView
         App.Alerts.TodayChanged += RefreshIfShown;
     }
 
-    public override Size PageSize => new(760, 50 + 6 + 32 + Card + 16);
+    public override double PageHeight => 50 + 6 + 32 + Card + 16;
 
     private void RefreshIfShown() { if (IsShown) Refresh(); }
 

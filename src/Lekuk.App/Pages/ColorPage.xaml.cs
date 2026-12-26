@@ -45,7 +45,7 @@ public partial class ColorPage : PageView
 
     private string Hex => $"#{_color.R:X2}{_color.G:X2}{_color.B:X2}";
 
-    public override Size PageSize => _state == CameraState.Running ? new(640, 282) : new(560, 238);
+    public override double PageHeight => _state == CameraState.Running ? 282 : 238;
 
     protected override void OnHidden() => Stop();
 

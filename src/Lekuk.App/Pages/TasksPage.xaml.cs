@@ -24,7 +24,7 @@ public partial class TasksPage : PageView
         ShowPreview();
     }
 
-    public override Size PageSize => new(560, 340);
+    public override double PageHeight => List.Children.Count == 0 ? 236 : Math.Clamp(50 + 6 + 42 + 26 + Tall(List) + 14, 200, 340);
 
     // Kelompoknya bergeser seiring waktu, misalnya dari hari ini menjadi terlambat.
     public override void Refresh() { if (_closing == 0 && (_stale || DateTime.Now - _builtAt > TimeSpan.FromSeconds(30))) Build(); }
@@ -86,6 +86,7 @@ public partial class TasksPage : PageView
             foreach (var task in done) List.Children.Add(Row(task, now, TaskGroup.Someday));
         }
         Empty.Show(List.Children.Count == 0);
+        RequestResize();
 
         void Heading(string text)
         {

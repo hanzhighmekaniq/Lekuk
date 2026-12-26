@@ -31,7 +31,7 @@ public partial class NotesPage : PageView
         App.Settings.Changed += () => { if (IsShown) ShowPin(); };
     }
 
-    public override Size PageSize => App.Notes.Book.Items.Count == 0 ? new(560, 232) : new(660, 344);
+    public override double PageHeight => App.Notes.Book.Items.Count == 0 ? 232 : 344;
 
     protected override void OnShown() => Build();
 

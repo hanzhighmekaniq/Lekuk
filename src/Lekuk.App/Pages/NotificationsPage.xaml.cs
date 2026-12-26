@@ -34,7 +34,7 @@ public partial class NotificationsPage : PageView
         App.Settings.Changed += Invalidate;
     }
 
-    public override Size PageSize => new(600, Math.Clamp(50 + 4 + 38 + (_rows == 0 ? 34 : _rows * 46) + (App.Notices.IsOn ? 0 : 68) + 14, 190, 336));
+    public override double PageHeight => Math.Clamp(50 + 4 + 38 + (_rows == 0 ? 34 : _rows * 46) + (App.Notices.IsOn ? 0 : 68) + 14, 190, 336);
 
     public override void Refresh() { if (_stale) Build(); }
 

@@ -463,6 +463,14 @@ public static class Diagnostics
         {
             var lines = new List<string>();
             void Check(string name, bool ok, string detail = "") => lines.Add($"{(ok ? "OK   " : "GAGAL")} {name} {detail}");
+            var sizes = Enum.GetValues<ControlSize>().SelectMany(size =>
+            {
+                app.Settings.Update(s => s.ControlSize = size);
+                return app.Settings.Current.Pages.Select(page => { window.SelectPage(page); return (page, window.OpenContent.Width); });
+            }).ToList();
+            app.Settings.Update(s => s.ControlSize = new AppSettings().ControlSize);
+            Check("semua halaman notch selebar yang sama", sizes.All(x => x.Width == NotchRules.PanelWidth), string.Join(' ', sizes.Where(x => x.Width != NotchRules.PanelWidth).Distinct()));
+
             string[] Labels() => [.. settings.RowLabels];
             DockItem[] three = [new(DockKind.App, "Satu", "1.exe"), new(DockKind.App, "Dua", "2.exe"), new(DockKind.App, "Tiga", "3.exe")];
             app.Settings.Update(s => (s.DockSeeded, s.DockItems) = (true, three));

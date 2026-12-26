@@ -9,6 +9,7 @@ public partial class HomePage : PageView
 {
     private const int NarrowShortcuts = 4, WideShortcuts = 9;
     private string _built = "";
+    private double _tall;
 
     public HomePage(AppServices app) : base(app)
     {
@@ -24,7 +25,7 @@ public partial class HomePage : PageView
 
     private bool IsWide => App.Settings.Current.HomeWide;
 
-    public override Size PageSize => IsWide ? new(780, Strip.Children.Count > 0 ? 270 : 208) : new(560, Foot.Visibility == Visibility.Visible ? 248 : 208);
+    public override double PageHeight => IsWide ? (App.Media.Current is null ? 208 : 236) + (Strip.Children.Count > 0 ? 62 : 0) : Foot.Visibility == Visibility.Visible ? 248 : 208;
 
     public override void Refresh()
     {
@@ -68,10 +69,11 @@ public partial class HomePage : PageView
     private void ShowClips()
     {
         Clips.Show(IsWide);
-        bool foot = !IsWide && (App.Settings.Current.ClipboardEnabled || Mini.Visibility == Visibility.Visible), changed = foot != (Foot.Visibility == Visibility.Visible);
+        bool foot = !IsWide && (App.Settings.Current.ClipboardEnabled || Mini.Visibility == Visibility.Visible);
         Foot.Show(foot);
-        if (changed) RequestResize();
-        SideColumn.Width = !IsWide ? GridLength.Auto : new GridLength(App.Media.Current is null ? 420 : 268);
+        if (_tall != PageHeight) { _tall = PageHeight; RequestResize(); }
+        bool playing = App.Media.Current is not null;
+        (Side.MaxWidth, Side.HorizontalAlignment) = IsWide ? (400, HorizontalAlignment.Stretch) : (320, HorizontalAlignment.Right);
         if (!IsWide)
         {
             var last = App.Shelf.History.Items.FirstOrDefault();
@@ -80,11 +82,16 @@ public partial class HomePage : PageView
             return;
         }
         Clips.Children.Clear();
-        var heading = Make.Text(T("Terakhir disalin"));
-        heading.Margin = new Thickness(10, 0, 0, 4);
-        Clips.Children.Add(heading);
-        foreach (var item in App.Shelf.History.Items.Take(3)) Clips.Children.Add(ClipRow.Create(App, item, true));
-        if (Clips.Children.Count > 1) return;
+        // Saat ada lagu, salinannya pindah ke bawah lagu itu dan cukup dua.
+        Clips.Margin = new Thickness(-10, playing ? 8 : 0, 0, 0);
+        if (!playing)
+        {
+            var heading = Make.Text(T("Terakhir disalin"));
+            heading.Margin = new Thickness(10, 0, 0, 4);
+            Clips.Children.Add(heading);
+        }
+        foreach (var item in App.Shelf.History.Items.Take(playing ? 2 : 3)) Clips.Children.Add(ClipRow.Create(App, item, true));
+        if (App.Shelf.History.Items.Any()) return;
         var empty = Make.Text(T("Teks yang Anda salin akan muncul di sini."), "Dim");
         empty.TextWrapping = TextWrapping.Wrap;
         empty.Margin = new Thickness(10, 6, 0, 0);

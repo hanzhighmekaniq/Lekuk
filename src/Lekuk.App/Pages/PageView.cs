@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using Lekuk.Core;
 
 namespace Lekuk.App.Pages;
 
@@ -12,7 +14,13 @@ public abstract class PageView(AppServices app) : UserControl
     public bool IsShown { get; private set; }
 
     /// <summary>Ukuran notch saat halaman ini terbuka, termasuk baris navigasi.</summary>
-    public virtual Size PageSize => new(560, 208);
+    public Size PageSize => new(PageWidth, PageHeight);
+
+    /// <summary>Lebarnya sama untuk semua halaman notch; hanya panel di pojok layar yang memakai lebar lain.</summary>
+    protected virtual double PageWidth => NotchRules.PanelWidth;
+
+    /// <summary>Tingginya mengikuti isi.</summary>
+    public virtual double PageHeight => 208;
 
     /// <summary>Halaman minta ukurannya dibaca ulang.</summary>
     public event Action? ResizeRequested;
@@ -37,6 +45,15 @@ public abstract class PageView(AppServices app) : UserControl
 
     /// <returns>Benar bila Esc sudah dipakai halaman, misalnya untuk membatalkan perubahan.</returns>
     public virtual bool OnEscape() => false;
+
+    /// <summary>Tinggi seluruh isi sebuah bagian, juga yang sedang digulir atau belum tampil.</summary>
+    protected static double Tall(UIElement part)
+    {
+        part.Measure(new Size(NotchRules.PanelWidth - 48, double.PositiveInfinity));
+        // Pengukuran ini bukan ukuran yang diberikan induknya, jadi induknya harus mengukur ulang.
+        (VisualTreeHelper.GetParent(part) as UIElement)?.InvalidateMeasure();
+        return part.DesiredSize.Height;
+    }
 
     protected void RequestResize() => ResizeRequested?.Invoke();
 }

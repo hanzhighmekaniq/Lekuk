@@ -58,7 +58,7 @@ public partial class AlertView : UserControl
             Actions.Children.Add(button);
         }
 
-        Measure(new Size(460, double.PositiveInfinity));
-        PageSize = new(460, Math.Ceiling(Math.Max(line ? 58 : 76, DesiredSize.Height)));
+        Measure(new Size(NotchRules.PanelWidth, double.PositiveInfinity));
+        PageSize = new(NotchRules.PanelWidth, Math.Ceiling(Math.Max(line ? 58 : 76, DesiredSize.Height)));
     }
 }

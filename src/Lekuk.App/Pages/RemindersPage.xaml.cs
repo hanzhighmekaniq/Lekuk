@@ -25,7 +25,7 @@ public partial class RemindersPage : PageView
         App.Reminders.Changed += () => { _stale = true; if (IsShown) Build(); };
     }
 
-    public override Size PageSize => new(560, Ringing.Visibility == Visibility.Visible ? 226 : 320);
+    public override double PageHeight => Ringing.Visibility == Visibility.Visible ? 226 : List.Children.Count == 0 ? 236 : Math.Clamp(50 + 6 + 42 + 26 + Tall(List) + 14, 200, 340);
     public override void Refresh() { if (_stale) Build(); }
 
     public override void Announce(Alert? alert, Action done)
@@ -60,6 +60,7 @@ public partial class RemindersPage : PageView
         List.Children.Clear();
         foreach (var item in App.Reminders.Book.Items) List.Children.Add(Row(item));
         Empty.Show(List.Children.Count == 0);
+        RequestResize();
     }
 
     private FrameworkElement Row(Reminder item)

@@ -46,7 +46,7 @@ public partial class ShelfPage : PageView
         App.Settings.Changed += () => _stale = true;
     }
 
-    public override Size PageSize => new(App.Settings.Current.ShelfStyle == ShelfStyle.Bento ? 660 : 560, 320);
+    public override double PageHeight => 320;
 
     public override void Refresh() { if (_stale) Build(); }
     protected override void OnHidden() => ShowAdding(false);

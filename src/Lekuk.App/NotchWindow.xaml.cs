@@ -19,7 +19,7 @@ namespace Lekuk.App;
 public partial class NotchWindow : Window
 {
     // Lebar kanvas tetap supaya jendela tidak bergeser saat halaman berganti; hanya tingginya yang mengikuti.
-    private const double CanvasWidth = 820, Bounce = 28, ThinHeight = 12, HeaderHeight = 50;
+    private const double CanvasWidth = NotchRules.PanelWidth + 40, Bounce = 28, ThinHeight = 12, HeaderHeight = 50;
     private const int WheelSideways = 0x020E;
     private static readonly TimeSpan PeekTime = TimeSpan.FromSeconds(5);
     private static readonly IEasingFunction Smooth = new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -593,7 +593,7 @@ public partial class NotchWindow : Window
             (name.HorizontalAlignment, name.Margin) = (HorizontalAlignment.Center, new Thickness(0, 9, 0, 0));
             content.Children.Add(name);
             var tile = Make.Clickable(content, () => { ShowAll(false); SelectPage(id); });
-            (tile.Width, tile.Height, tile.Padding) = (84, 72, new Thickness(0));
+            (tile.Width, tile.Height, tile.Padding) = (92, 72, new Thickness(0));
             AutomationProperties.SetName(tile, T(info.Title));
             AllPages.Children.Add(tile);
         }
@@ -613,7 +613,7 @@ public partial class NotchWindow : Window
     private void Resize()
     {
         var size = HasCard || _restoreAfterAlert ? AlertCard.PageSize
-            : _showAll ? new Size(560, 78 + 74 * ((_navPages.Length + 5) / 6)) : _view!.PageSize;
+            : _showAll ? new Size(NotchRules.PanelWidth, 78 + 74 * ((_navPages.Length + 6) / 7)) : _view!.PageSize;
         // Lebar tab yang baru harus tuntas sebelum jendelanya berubah ukuran: jendela langsung menata isinya, dan tab yang belum selesai dihitung akan terus memakai lebar lamanya.
         Nav.UpdateLayout();
         MoreButton.Show(_showAll || Nav.DesiredSize.Width > size.Width - 40 - 8 - (MissedButton.Visibility == Visibility.Visible ? 3 : 2) * 34);

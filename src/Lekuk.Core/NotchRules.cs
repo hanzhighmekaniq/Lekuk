@@ -15,8 +15,8 @@ public readonly record struct NotchScene(bool Fullscreen, bool Browser, bool Spl
 
 public static class NotchRules
 {
-    /// <summary>Lebar terbesar panel yang terbuka; notch tidak boleh digeser sampai panelnya keluar layar.</summary>
-    public const double PanelWidth = 780;
+    /// <summary>Lebar panel yang terbuka, sama untuk setiap halaman dan peringatan; notch tidak boleh digeser sampai panelnya keluar layar.</summary>
+    public const double PanelWidth = 700;
     public static readonly int[] GlanceChoices = [0, 5, 10, 15, 30, 60];
     public static readonly TimeSpan GlanceTime = TimeSpan.FromSeconds(6);
 

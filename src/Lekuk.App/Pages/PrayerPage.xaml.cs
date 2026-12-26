@@ -20,7 +20,7 @@ public partial class PrayerPage : PageView
 
     private IReadOnlyList<WorshipTime> Today => App.Prayer.Day(DateOnly.FromDateTime(App.Prayer.Now.DateTime));
 
-    public override Size PageSize => App.Prayer.IsReady && Today.Count > 0 ? new(680, 296) : new(560, 208);
+    public override double PageHeight => App.Prayer.IsReady && Today.Count > 0 ? 296 : 208;
 
     private void PickPlace()
     {

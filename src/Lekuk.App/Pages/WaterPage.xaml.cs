@@ -20,7 +20,7 @@ public partial class WaterPage : PageView
         App.ThemeChanged += () => _stale = true;
     }
 
-    public override Size PageSize => new(600, 262);
+    public override double PageHeight => 262;
 
     public override void Refresh()
     {

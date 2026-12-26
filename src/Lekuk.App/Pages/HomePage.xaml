@@ -11,14 +11,14 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition />
-            <ColumnDefinition x:Name="SideColumn" Width="Auto" />
         </Grid.ColumnDefinitions>
         <StackPanel VerticalAlignment="Center">
             <TextBlock x:Name="Clock" Style="{StaticResource Digits}" />
             <TextBlock x:Name="Date" Style="{StaticResource Dim}" FontSize="15" Margin="3,4,0,0" />
         </StackPanel>
 
-        <Grid x:Name="Music" Grid.Column="1" Margin="28,0,8,0" VerticalAlignment="Center" MaxWidth="260" HorizontalAlignment="Right">
+        <StackPanel x:Name="Side" Grid.Column="1" Margin="28,0,0,0" VerticalAlignment="Center">
+        <Grid x:Name="Music">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="72" />
                 <ColumnDefinition />
@@ -40,10 +40,11 @@
             </StackPanel>
         </Grid>
 
-        <StackPanel x:Name="Shortcuts" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" />
-        <StackPanel x:Name="Clips" Grid.Column="2" VerticalAlignment="Center" Margin="24,0,0,0" />
-        <StackPanel x:Name="Strip" Grid.Row="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="-12,0,0,0" />
-        <Border x:Name="Foot" Grid.Row="1" Grid.ColumnSpan="3" MinHeight="42" CornerRadius="12" Background="{DynamicResource Faint}" Margin="-12,0,-2,2" Padding="2">
+        <StackPanel x:Name="Shortcuts" Orientation="Horizontal" />
+        <StackPanel x:Name="Clips" />
+        </StackPanel>
+        <StackPanel x:Name="Strip" Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="-12,0,0,0" />
+        <Border x:Name="Foot" Grid.Row="1" Grid.ColumnSpan="2" MinHeight="42" CornerRadius="12" Background="{DynamicResource Faint}" Margin="-12,0,-2,2" Padding="2">
             <DockPanel>
                 <StackPanel x:Name="Mini" DockPanel.Dock="Right" Orientation="Horizontal" Margin="6,0,4,0" />
                 <TextBlock Text="&#xE8C8;" Style="{StaticResource Icon}" FontSize="13" Foreground="{DynamicResource FgFaint}" Margin="13,0,0,0" />

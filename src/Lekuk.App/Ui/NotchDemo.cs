@@ -30,7 +30,7 @@ public sealed class NotchDemo : Grid
         _app = app;
         _back = new(app, _shape);
         _app.Stats.Sample();
-        (Height, VerticalAlignment) = (270, VerticalAlignment.Top);
+        (Height, VerticalAlignment) = (284, VerticalAlignment.Top);
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/HanzDeck;component/Ui/Implicit.xaml", UriKind.Relative) });
         SetResourceReference(TextElement.ForegroundProperty, "Fg");
         SetResourceReference(TextElement.FontFamilyProperty, "TextFont");
@@ -74,7 +74,7 @@ public sealed class NotchDemo : Grid
         _back.Apply(_app.NotchMonitor, 1);
         _shape.Margin = _closed.Margin = _open.Margin = new Thickness(0, floating ? s.TopMargin : 0, 0, 0);
         _idle.Height = s.ClosedHeight;
-        (_shape.OpenWidth, _shape.OpenHeight) = (_open.Width, _open.Height) = (_page.PageSize.Width, _page.PageSize.Height);
+        (_shape.OpenWidth, _shape.OpenHeight) = (_open.Width, _open.Height) = (_page.PageSize.Width, Math.Min(_page.PageHeight, Height));
         Animate(NotchShape.ClosedHeightProperty, s.ClosedHeight, 200);
         _page.Refresh();
         Update();

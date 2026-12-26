@@ -392,8 +392,8 @@ public partial class SettingsWindow : Window
     {
         var s = _settings.Current;
         Header("Beranda");
-        Choice("Lebar halaman", [("Biasa", false), ("Melebar", true)], s.HomeWide, (x, v) => x.HomeWide = v);
-        Note("Mode melebar menambahkan teks yang terakhir disalin dan baris pintasan di bawah jam.");
+        Choice("Isi halaman", [("Ringkas", false), ("Lengkap", true)], s.HomeWide, (x, v) => x.HomeWide = v);
+        Note("Mode lengkap menambahkan teks yang terakhir disalin dan baris pintasan di bawah jam.");
         Header("Hari ini");
         (string, WidgetKind)[] kinds = [.. WidgetGrid.ForNotch.Select(k => (WidgetText.Name(k), k))];
         // Memilih widget yang sudah tampil di sebelahnya menukar letak keduanya.

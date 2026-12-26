@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Lekuk.App.Ui;
+using Lekuk.Core;
 using Lekuk.Core.Control;
 using Lekuk.Windows;
 
@@ -13,7 +14,12 @@ namespace Lekuk.App.Pages;
 /// <summary>Pusat Kontrol: sakelar perangkat, penggeser, musik, dan menu daya.</summary>
 public sealed class ControlPage : PageView
 {
-    private const double Gap = 8;
+    private const int NotchColumns = 6;
+    /// <summary>Di notch, lebar ubinnya selalu sama; pilihan ukuran hanya mengubah tingginya. Kelipatan empat supaya tepat di piksel pada skala 125, 150, dan 175 persen.</summary>
+    private const double NotchUnit = 100;
+    private const double Gap = 8, NotchSide = (NotchRules.PanelWidth - NotchColumns * NotchUnit - (NotchColumns - 1) * Gap) / 2;
+    /// <summary>Sisa ruang di kanan, supaya pembulatan piksel tidak menurunkan ubin terakhir ke baris berikutnya.</summary>
+    private const double Spare = 6;
     private const ushort Win = 0x5B, K = 0x4B;
 
     private readonly int _columns;
@@ -36,11 +42,12 @@ public sealed class ControlPage : PageView
     /// <param name="columns">6 di notch, 4 untuk panel ramping di pojok layar.</param>
     /// <param name="leave">Menutup tempat halaman ini berada; bawaannya notch.</param>
     /// <param name="focus">Memberi fokus ke kolom ketik di dalam daftarnya.</param>
-    public ControlPage(AppServices app, int columns = 6, Action? leave = null, Action<Control>? focus = null) : base(app)
+    public ControlPage(AppServices app, int columns = NotchColumns, Action? leave = null, Action<Control>? focus = null) : base(app)
     {
-        (_columns, _side, _leave, _focus) = (columns, columns == 6 ? 24 : 16, leave ?? (() => App.CloseNotch()), focus ?? (box => App.FocusField(box)));
+        (_columns, _side, _leave, _focus) = (columns, columns == NotchColumns ? NotchSide : 16, leave ?? (() => App.CloseNotch()), focus ?? (box => App.FocusField(box)));
         var root = _root = new Grid { Margin = new Thickness(_side, 4, _side - Gap, 0) };
         _tiles.VerticalAlignment = _empty.VerticalAlignment = VerticalAlignment.Top;
+        _tiles.Margin = new Thickness(0, 0, -Spare, 0);
         _empty.TextWrapping = TextWrapping.Wrap;
         root.Children.Add(_tiles);
         root.Children.Add(_power);
@@ -56,8 +63,10 @@ public sealed class ControlPage : PageView
         ShowPower(false);
     }
 
-    private (double W, double H) Unit => _size switch { ControlSize.Small => (88, 54), ControlSize.Large => (112, 76), _ => (100, 64) };
-    public override Size PageSize => new(_columns * Unit.W + (_columns - 1) * Gap + 2 * _side, _list is { } list ? 50 + 4 + list.Tall + 10 : _power.IsVisible || _power.Visibility == Visibility.Visible ? 190 : _height);
+    private bool InNotch => _columns == NotchColumns;
+    private (double W, double H) Unit => _size switch { ControlSize.Small => (InNotch ? NotchUnit : 88, 54), ControlSize.Large => (InNotch ? NotchUnit : 112, 76), _ => (InNotch ? NotchUnit : 100, 64) };
+    protected override double PageWidth => _columns * Unit.W + (_columns - 1) * Gap + 2 * _side;
+    public override double PageHeight => _list is { } list ? 50 + 4 + list.Tall + 10 : _power.Visibility == Visibility.Visible ? 190 : _height;
 
     public override void Refresh()
     {
@@ -308,7 +317,7 @@ public sealed class ControlPage : PageView
         }
         panel.Children.Add(number);
         panel.Children.Add(slider);
-        return Sized(Card(panel), _columns == 6 ? 3 : _columns);
+        return Sized(Card(panel), InNotch ? 3 : _columns);
     }
 
     private Border Music()

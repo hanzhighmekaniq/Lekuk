@@ -37,7 +37,7 @@ public class NotchRulesTests
     [Theory]
     [InlineData(8, 1536, 0)]        // hampir di tengah: menempel ke tengah
     [InlineData(200, 1536, 200)]
-    [InlineData(-900, 1536, -378)]  // panelnya tetap di layar
+    [InlineData(-900, 1536, -418)]  // panelnya tetap di layar
     [InlineData(300, 700, 0)]       // layar sempit
     public void Geseran_dibatasi_supaya_panel_tetap_di_layar(double wanted, double width, double expected) => Assert.Equal(expected, NotchRules.Offset(wanted, width, 1));
 

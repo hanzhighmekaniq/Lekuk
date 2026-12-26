@@ -46,10 +46,10 @@ public partial class ChatPage : PageView
 
     private bool HasTalk => App.Chat.Talk.Entries.Count > 0;
 
-    public override Size PageSize => _choosing ? new(600, 424)
-        : HasTalk ? new(640, 430)
-        : !App.Chat.IsReady ? new(560, 218)
-        : new(600, 50 + 2 + 40 + (ClipPart.IsVisible ? 126 : 28) + 10 + Math.Max(45, Box.ActualHeight) + 14);
+    public override double PageHeight => _choosing ? (Filter.Visibility == Visibility.Visible ? 424 : Math.Clamp(50 + 2 + 40 + Tall(Providers) + Math.Max(Tall(ModelList), Tall(ModelNote)) + 14, 208, 424))
+        : HasTalk ? 430
+        : !App.Chat.IsReady ? 218
+        : 50 + 2 + 40 + (ClipPart.IsVisible ? 126 : 28) + 10 + Math.Max(45, Box.ActualHeight) + 14;
 
     protected override void OnShown() { App.Chat.IsWatched = true; _stale = true; }
 
@@ -122,7 +122,7 @@ public partial class ChatPage : PageView
         ClipPart.Show(copied is not null);
         ClipText.Text = copied is null ? "" : ClipboardHistory.Preview(copied);
         UpdateSend();
-        if (_choosing) { ShowProviders(); _ = ShowModelsAsync(); }
+        if (_choosing) { ShowProviders(); _ = FitModelsAsync(); }
 
         List.Children.Clear();
         _answer = null;
@@ -255,6 +255,15 @@ public partial class ChatPage : PageView
                 Filter.Text = "";
                 App.Chat.Use(provider.Id);
             }));
+    }
+
+    /// <summary>Notch mengikuti panjang daftar modelnya, juga setelah daftarnya selesai diambil.</summary>
+    private async Task FitModelsAsync()
+    {
+        var showing = ShowModelsAsync();
+        RequestResize();
+        await showing;
+        if (_choosing) RequestResize();
     }
 
     private async Task ShowModelsAsync()

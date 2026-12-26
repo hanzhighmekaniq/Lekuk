@@ -40,7 +40,7 @@ public partial class TimerPage : PageView
         (state.Pomodoro.Clock.IsActive && !state.Timer.IsActive ? PomodoroTab : state.Stopwatch.IsRunning ? StopwatchTab : TimerTab).IsChecked = true;
     }
 
-    public override Size PageSize => new(560, 270);
+    public override double PageHeight => 270;
 
     protected override void OnShown() => UpdateClock();
     protected override void OnHidden() => _clock.Stop();

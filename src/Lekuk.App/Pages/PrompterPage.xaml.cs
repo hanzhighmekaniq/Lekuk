@@ -57,7 +57,7 @@ public partial class PrompterPage : PageView
 
     private bool HasScript => App.Prompter.Text.Length > 0;
 
-    public override Size PageSize => HasScript ? new(700, 322) : new(620, 236);
+    public override double PageHeight => HasScript ? 322 : 236;
 
     protected override void OnShown() { _stale = true; }
 

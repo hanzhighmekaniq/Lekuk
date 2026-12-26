@@ -43,7 +43,7 @@ public partial class MusicPage : PageView
         App.Settings.Changed += RefreshIfShown;
     }
 
-    public override Size PageSize => App.Media.Current is null ? new(560, 208) : new(560, _words is not null ? 360 : _synced ? 340 : 270);
+    public override double PageHeight => App.Media.Current is null ? 208 : _words is not null ? 360 : _synced ? 340 : 270;
 
     protected override void OnShown() => UpdateClock();
     protected override void OnHidden() { _clock.Stop(); Cassette.Spin(false); }

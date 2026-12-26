@@ -18,7 +18,7 @@ public partial class WeatherPage : PageView
         App.ThemeChanged += () => _built = "";
     }
 
-    public override Size PageSize => App.Weather.State == WeatherState.Ready ? new(680, 328) : new(560, 208);
+    public override double PageHeight => App.Weather.State == WeatherState.Ready ? 328 : 208;
 
     // Kota di halaman ini mengikuti kota salat, kecuali pengguna memilih kota cuaca sendiri.
     private void PickPlace()

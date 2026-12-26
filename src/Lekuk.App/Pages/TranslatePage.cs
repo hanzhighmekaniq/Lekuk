@@ -89,7 +89,7 @@ public sealed class TranslatePage : PageView
         App.Chat.Changed += () => { if (IsShown) Refresh(); };
     }
 
-    public override Size PageSize => App.Chat.IsReady ? new(700, 316) : new(560, 208);
+    public override double PageHeight => App.Chat.IsReady ? 316 : 208;
     public override void OnSelected() { if (App.Chat.IsReady) App.FocusField(_box); }
     protected override void OnShown() { Refresh(); RequestResize(); }
 

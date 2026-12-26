@@ -34,7 +34,7 @@ public partial class MoneyPage : PageView
     }
 
     private string Currency => App.Settings.Current.Currency;
-    public override Size PageSize => new(680, 358);
+    public override double PageHeight => 358;
     public override void Refresh() { if (_stale) Build(); }
 
     private void ShowPreview()
