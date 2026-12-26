@@ -23,6 +23,18 @@ public sealed class SystemStats
     public (double UsedGB, double TotalGB)? Disk { get; private set; }
     /// <summary>Suhu, kipas, dan GPU; hanya dibaca selama ada tampilan yang memintanya.</summary>
     public HardwareState Hardware { get; private set; } = HardwareState.Empty;
+    public const int MostGpus = 2, MostFans = 4;
+    /// <summary>Satu menit terakhir. Yang berasal dari sensor hanya terisi selama ada tampilan yang memintanya.</summary>
+    public LoadHistory CpuPast { get; } = new();
+    public LoadHistory MemoryPast { get; } = new();
+    public LoadHistory TemperaturePast { get; } = new();
+    public LoadHistory GpuTemperaturePast { get; } = new();
+    public LoadHistory[] GpuPast { get; } = [.. Enumerable.Range(0, MostGpus).Select(_ => new LoadHistory())];
+    public LoadHistory[] FanPast { get; } = [.. Enumerable.Range(0, MostFans).Select(_ => new LoadHistory())];
+    /// <summary>Suhu tertinggi sejak HanzDeck dibuka.</summary>
+    public int? Hottest { get; private set; }
+    public int? HottestGpu { get; private set; }
+
     public SystemSnapshot Snapshot => new(Power.Percent, Cpu, Memory?.Percent) { Temperature = Hardware.Temperature, Gpu = Hardware.Main?.Load, GpuTemperature = Hardware.Main?.Temperature };
 
     public static string? Degrees(int? celsius) => celsius is { } c ? $"{c}°" : null;
@@ -39,8 +51,22 @@ public sealed class SystemStats
         Power = PowerInfo.Read();
         Cpu = _load.SampleCpu() ?? Cpu;
         Memory = SystemLoad.ReadMemory();
+        bool sensing = _sensorsWanted > 0 || _sampled;
         if (_sensorsWanted > 0) { _sensorsWanted--; ReadSensors(); }
+        Remember(DateTime.Now, sensing ? Hardware : HardwareState.Empty);
         if (_networkWanted > 0) { _networkWanted--; Network = _network.Sample() ?? Network; }
+    }
+
+    internal void Remember(DateTime now, HardwareState hardware)
+    {
+        CpuPast.Add(now, Cpu);
+        MemoryPast.Add(now, Memory?.Percent);
+        TemperaturePast.Add(now, hardware.Temperature);
+        GpuTemperaturePast.Add(now, hardware.Main?.Temperature);
+        for (int i = 0; i < MostGpus; i++) GpuPast[i].Add(now, hardware.Gpus.ElementAtOrDefault(i)?.Load);
+        for (int i = 0; i < MostFans; i++) FanPast[i].Add(now, i < hardware.Fans.Length ? hardware.Fans[i] : null);
+        if (hardware.Temperature is { } t) Hottest = Math.Max(Hottest ?? t, t);
+        if (hardware.Main?.Temperature is { } g) HottestGpu = Math.Max(HottestGpu ?? g, g);
     }
 
     /// <summary>Dipanggil tampilan yang memperlihatkan suhu, kipas, atau GPU, setiap kali menggambar.</summary>

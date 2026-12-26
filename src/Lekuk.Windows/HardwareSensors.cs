@@ -148,7 +148,7 @@ public sealed class HardwareSensors : IDisposable
         nint Add(string path) => PdhAddEnglishCounter(_query, path, 0, out nint counter) == 0 ? counter : 0;
     }
 
-    private static List<(string Name, double Value)> Values(nint counter)
+    internal static List<(string Name, double Value)> Values(nint counter)
     {
         var list = new List<(string, double)>();
         if (counter == 0) return list;
@@ -195,9 +195,9 @@ public sealed class HardwareSensors : IDisposable
     [DllImport("gdi32.dll")] private static extern int D3DKMTQueryAdapterInfo(ref AdapterQuery query);
     [DllImport("gdi32.dll")] private static extern int D3DKMTQueryStatistics([In, Out] byte[] query);
     [DllImport("gdi32.dll")] private static extern int D3DKMTCloseAdapter(ref uint adapter);
-    [DllImport("pdh.dll", EntryPoint = "PdhOpenQueryW", CharSet = CharSet.Unicode)] private static extern int PdhOpenQuery(string? source, nint user, out nint query);
-    [DllImport("pdh.dll", EntryPoint = "PdhAddEnglishCounterW", CharSet = CharSet.Unicode)] private static extern int PdhAddEnglishCounter(nint query, string path, nint user, out nint counter);
-    [DllImport("pdh.dll")] private static extern int PdhCollectQueryData(nint query);
+    [DllImport("pdh.dll", EntryPoint = "PdhOpenQueryW", CharSet = CharSet.Unicode)] internal static extern int PdhOpenQuery(string? source, nint user, out nint query);
+    [DllImport("pdh.dll", EntryPoint = "PdhAddEnglishCounterW", CharSet = CharSet.Unicode)] internal static extern int PdhAddEnglishCounter(nint query, string path, nint user, out nint counter);
+    [DllImport("pdh.dll")] internal static extern int PdhCollectQueryData(nint query);
     [DllImport("pdh.dll", EntryPoint = "PdhGetFormattedCounterArrayW")] private static extern int PdhGetFormattedCounterArray(nint counter, uint format, ref int size, out int count, nint items);
-    [DllImport("pdh.dll")] private static extern int PdhCloseQuery(nint query);
+    [DllImport("pdh.dll")] internal static extern int PdhCloseQuery(nint query);
 }

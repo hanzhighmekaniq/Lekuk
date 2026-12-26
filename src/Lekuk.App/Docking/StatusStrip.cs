@@ -117,7 +117,7 @@ public sealed class StatusStrip : StackPanel
         button = new Button { Content = content, Height = _height - 4, Padding = new Thickness(7, 0, 7, 0), MinWidth = 30, Focusable = false, VerticalAlignment = VerticalAlignment.Center, Tag = item };
         button.SetResourceReference(StyleProperty, "BarButton");
         bool panel = item is BarItem.Control or BarItem.Wifi or BarItem.Bluetooth or BarItem.Search;
-        button.Click += (_, e) => { e.Handled = true; if (!panel && item is not (BarItem.Assistant or BarItem.Notifications or BarItem.Clock or BarItem.Weather or BarItem.Cpu or BarItem.Ram or BarItem.Temperature or BarItem.Gpu or BarItem.Fan)) Shade?.Close(null); click(AreaOf(button)); };
+        button.Click += (_, e) => { e.Handled = true; if (!panel && item is not (BarItem.Assistant or BarItem.Notifications or BarItem.Clock or BarItem.Weather)) Shade?.Close(null); click(AreaOf(button)); };
         if (panel) button.MouseWheel += (_, e) =>
         {
             if (Shade is not { } at) return;
@@ -266,7 +266,7 @@ public sealed class StatusStrip : StackPanel
         var label = Label(12.5);
         (label.Margin, label.Width) = (new Thickness(5, 0, 0, 0), width);
         System.Windows.Documents.Typography.SetNumeralAlignment(label, FontNumeralAlignment.Tabular);
-        var button = Put(item, Line(glyph, label), item == BarItem.Network ? OpenNetwork : area => OpenPanel(NotchPage.System, area));
+        var button = Put(item, Line(glyph, label), item == BarItem.Network ? OpenNetwork : area => LoadPanel.Open(_app, _host, Panel(LoadPanel.Width), item, area, _above, () => OpenPanel(NotchPage.System, area)));
         button.ToolTip = NameOf(item);
         _updates.Add(() =>
         {

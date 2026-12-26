@@ -8,8 +8,6 @@ namespace Lekuk.App.Pages;
 /// <summary>Beban dan suhu prosesor, kartu grafis, memori, dan baterai.</summary>
 public partial class SystemPage : PageView
 {
-    private const int MostGpus = 2;
-
     /// <summary>Satu cincin dengan angka di tengah, nama, dan rinciannya.</summary>
     private sealed class Dial : StackPanel
     {
@@ -42,7 +40,7 @@ public partial class SystemPage : PageView
     }
 
     private readonly Dial _cpu = new(), _ram = new(), _battery = new();
-    private readonly Dial[] _gpus = [.. Enumerable.Range(0, MostGpus).Select(_ => new Dial())];
+    private readonly Dial[] _gpus = [.. Enumerable.Range(0, SystemStats.MostGpus).Select(_ => new Dial())];
 
     public SystemPage(AppServices app) : base(app)
     {
@@ -60,7 +58,7 @@ public partial class SystemPage : PageView
         if (IsShown) s.WantSensors();
         var hardware = s.Hardware;
         _cpu.Set(s.Cpu, "CPU", Join(SystemStats.Degrees(hardware.Temperature), hardware.CpuGHz is { } speed ? string.Create(Culture, $"{speed:0.0} GHz") : null), HardwareState.IsHot(hardware.Temperature));
-        for (int i = 0; i < MostGpus; i++)
+        for (int i = 0; i < SystemStats.MostGpus; i++)
         {
             var gpu = hardware.Gpus.ElementAtOrDefault(i);
             _gpus[i].Show(gpu is not null);

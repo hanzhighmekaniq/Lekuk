@@ -330,6 +330,17 @@ Belum diuji: menyalin gambar lewat clipboard sungguhan, FPS gerakan baru di laya
 - Ukuran ubin Pusat Kontrol di notch hanya mengubah tingginya. Beranda "Melebar" menjadi "Isi halaman: Lengkap".
 - Pemeriksa `periksa` memastikan tidak ada halaman yang lebarnya berbeda.
 
+### Versi 1.5.2 (26 Desember 2026, 684 tes lulus): panel CPU, RAM, GPU, suhu, dan kipas
+
+- Tiap angka di bar atas membuka panelnya sendiri (`LoadPanel`), bukan lagi halaman Sistem yang sama. Halaman itu ada di "Lihat semua".
+- Susunannya seragam: angka, grafik satu menit (`LoadHistory`, `LineGraph`), lalu aplikasi penyebabnya (`ProcessLoad`, `AppUse`). RPM dan suhu di dua grafik sejajar, bukan satu grafik berskala ganda.
+- Proses hanya dibaca selama panelnya terbuka: sekitar 9 ms tiap 1,5 detik. Proses satu aplikasi dijumlahkan, dan bagian Windows menjadi satu baris.
+- Tombol tutup hanya ada pada aplikasi yang punya jendela, bertanya dulu, dan menutup seperti tombol silang. Urutan barisnya diam selama mouse di atasnya.
+- Pemeriksa: `dock-beban-gelap`, `dock-beban-terang`, dan `dock-beban-hidup` (proses sungguhan, hanya dengan `LEKUK_TERSEMBUNYI=1`; hasilnya di `beban.txt`).
+- Bug diperbaiki: klik ketiga pada ikon Dock tidak membuka lagi jendela yang baru diperkecil (`RunningApps.Active`). Pemeriksanya `dock-klik`.
+
+Belum diuji: menutup aplikasi lewat tombolnya, dan panelnya di layar asli.
+
 ## Sumber
 
 - Claude Code hooks: https://code.claude.com/docs/en/hooks

@@ -47,6 +47,9 @@ public sealed record HardwareState(int? Temperature, double? CpuGHz, GpuState[] 
     /// <summary>Mendekati batas aman laptop dan kartu grafis pada umumnya.</summary>
     public static bool IsHot(int? temperature) => temperature >= 95;
 
+    /// <summary>Laptop yang sedang bekerja wajar di 60 sampai 80 derajat, jadi baru disebut hangat setelahnya.</summary>
+    public static Heat HeatOf(int temperature) => IsHot(temperature) ? Heat.Hot : temperature >= 80 ? Heat.Warm : Heat.Normal;
+
     /// <summary>Putaran setiap kipas; kosong bila tidak bisa dibaca.</summary>
     public int[] Fans { get => field.Length > 0 ? field : [.. Gpus.Select(g => g.FanRpm).OfType<int>()]; init; } = [];
 
