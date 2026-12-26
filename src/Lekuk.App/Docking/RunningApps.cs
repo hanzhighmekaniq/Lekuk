@@ -30,7 +30,11 @@ public sealed class RunningApps : IDisposable
     public AppMatch Match { get; private set; } = new([]);
 
     /// <summary>Jendela aplikasi yang sedang dipakai; 0 saat desktop yang aktif. Panel milik Lekuk sendiri tidak dihitung.</summary>
-    public nint Active { get; private set; }
+    /// <remarks>
+    /// Yang diperkecil tidak pernah dihitung aktif. Setelah diperkecil, fokus bisa jatuh ke taskbar yang disembunyikan atau tidak ke mana-mana,
+    /// jadi tidak ada kabar jendela penggantinya; tanpa ini klik berikutnya di Dock memperkecilnya lagi, bukan membukanya.
+    /// </remarks>
+    public nint Active { get => field != 0 && AppWindows.IsMinimized(field) ? 0 : field; private set; }
 
     /// <summary>Letak ikon sebuah jendela di layar, tujuan animasi saat jendelanya diperkecil.</summary>
     public Func<nint, ScreenRect?>? IconOf { get; set; }
@@ -118,6 +122,7 @@ public sealed class RunningApps : IDisposable
         int what = (int)w;
         if (what == ShellEvents.MinimizeTarget)
         {
+            Soon(); // penanda aktifnya ikut padam
             if (!_app.Settings.Current.DockMinimize || IconOf?.Invoke(ShellEvents.Minimizing(l)) is not { } place) return 0;
             ShellEvents.Aim(l, place);
             handled = true;
