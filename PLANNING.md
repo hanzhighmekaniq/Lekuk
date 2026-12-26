@@ -323,7 +323,7 @@ Pemeriksa tampilan `data-baru` menguji semua ini di luar layar. Gerak widget dip
 
 Belum diuji: menyalin gambar lewat clipboard sungguhan, FPS gerakan baru di layar asli, dan terhentinya Dock yang lama tidak berhasil diulang.
 
-### Sesudah 1.5.0: lebar notch seragam
+### Versi 1.5.1 (26 Desember 2026, 674 tes lulus): lebar notch seragam
 
 - Semua halaman, daftar semua halaman, dan kartu peringatan selebar `NotchRules.PanelWidth` (700). Halaman hanya menentukan `PageHeight`; tingginya mengikuti isi.
 - Panel di pojok layar (Pusat Kontrol dan Cari dari bar atas) tetap ramping lewat `PageWidth`.
